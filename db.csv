@@ -1,0 +1,23 @@
+MANUFACTURER,MODEL,ONVIF-S,SUPPORTED RESOLUTION,RESOLUTION,CC STREAM RESOLUTION,CAMERA TYPE,EQUIVALENT VERKADA CAMERA,DATASHEET,NOTES
+Hanwha Techwin,PNM-9081VQ,X,X,4 x 5MP,,,,https://drive.google.com/file/d/1AurIbwunO-rBPfpxMRKC5CqgKMUMpYMm/view?usp=drive_link,4 5MP lenses
+Hanwha Techwin,TNV-7010RC,X,X,3MP,,,,https://hanwhavisionamerica.com/wp-content/uploads/attachments/d/a/datasheet_tnv-7010rc_190725.pdf,
+Hanwha Techwin,XND-6081RF,X,X,2MP,,,,https://hanwhavisionamerica.com/product/xnd-6081rf/,
+Hanwha Techwin,PNF-9010RV,X,X,9MP | 12MP,,,,https://drive.google.com/file/d/1LwphFdrC2Wf0iGR7imADqp7YtwDAXMdH/view?usp=drive_link,
+Hanwha Techwin,PNM-9030,X,X,15MP,,,,https://drive.google.com/file/d/1n-pKRPUccmh3MhaX3fZkDOjQ260wKKJ_/view?usp=drive_link,Supports dropping to 4K or 5MP
+Hanwha Techwin,LND-6071R,X,X,2MP,,,,https://drive.google.com/file/d/1VVI_g5xRbDqPJsLkDgfxLTRyA-c4r_o8/view?usp=drive_link,
+Hanwha Techwin,LNV-6071R,X,X,2MP,,,,https://drive.google.com/file/d/1Zav1qu-q2bCeSk_zCHkrVX3zcMSVKW3J/view?usp=drive_link,
+Hanwha Techwin,XND-L6080R,X,X,2MP,,,,https://hanwhavisionamerica.com/product/xnd-l6080/,
+Hanwha Techwin,SNV-8081R,X,X,5MP,,,,https://drive.google.com/file/d/17WM-W0O2zDJ8OJyimUhuTmFTCjfOO791/view?usp=drive_link,
+Hanwha Techwin,PND-9080RN,X,X,4K,,,,https://hanwhavisionamerica.com/product/pnd-9080r/,
+Hanwha Techwin,PNM-9000VD,X,X,5MP x 2,,,,https://hanwhavisionamerica.com/product/pnm-9000vd/,
+Hanwha Techwin,PNM-9084QZ,X,X,2MP x 4,,,,https://hanwhavisionamerica.com/product/pnm-9084qz/,
+Hanwha Techwin,XNV-6080R,X,X,2MP,,,,https://hanwhavisionamerica.com/product/xnv-6080r/,
+Hanwha Techwin,SND7080,O,X,3MP,,,,https://drive.google.com/file/d/19AgFX1ZNK1QOiyzf793dyzTp275MpNp4/view?usp=drive_link,Datasheet lists ONVIF but not type S
+Axis,P1204,O,X,1MP,,,,https://www.axis.com/dam/public/f0/f7/5c/axis-p1204--user-manual-en-US-56875.pdf,"Datasheet lists ONVIF, but not type S"
+Axis,M3037,X,X,5MP,,,,https://www.axis.com/dam/public/c1/5f/81/datasheet-axis-m3037-pve-network-camera-en-US-269601.pdf,
+Axis,Q1602,O,X,1MP,,,,https://www.use-ip.co.uk/datasheets/967/axis_q1602_network_camera_0437001.pdf,
+Axis,P5515E,X,X,2MP,,,,https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf,
+Axis,P3367VE,X,X,2MP,,,,https://www.axis.com/dam/public/8d/a4/6f/datasheet-axis-p3367-ve-network-camera-en-US-270463.pdf,
+Sony,SNC-DH140T,X,X,1MP,,,,https://pro.sony/s3/cms-static-content/file/68/1237489802768.pdf,
+Hanwha Techwin,PNM-9085RQZ,,,5MP x 4,,,,https://hanwhavisionamerica.com/product/pnm-9085rqz/,
+Arecont Vision,AV20185DN-HB,,,,,,,https://drive.google.com/file/d/1cqxtUiajrqFeznsFv6kAn9JKXf_uUabd/view,

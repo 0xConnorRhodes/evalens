@@ -1,4 +1,5 @@
 require 'csv'
+require 'fzf'
 require 'pry'
 
 input_file = 'input.csv'

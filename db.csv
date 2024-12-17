@@ -1,4 +1,4 @@
-MANUFACTURER,MODEL,ONVIF-S,SUPPORTED RESOLUTION,RESOLUTION,CC STREAM RESOLUTION,CAMERA TYPE,EQUIVALENT VERKADA CAMERA,DATASHEET,NOTES
+Manufacturer,Model,ONVIF-S,Supported Resolution,Resolution,CC Stream Resolution,Camera Type,Equivalent Verkada Camera,Datasheet,Notes
 Hanwha Techwin,PNM-9081VQ,X,X,4 x 5MP,,,,https://drive.google.com/file/d/1AurIbwunO-rBPfpxMRKC5CqgKMUMpYMm/view?usp=drive_link,4 5MP lenses
 Hanwha Techwin,TNV-7010RC,X,X,3MP,,,,https://hanwhavisionamerica.com/wp-content/uploads/attachments/d/a/datasheet_tnv-7010rc_190725.pdf,
 Hanwha Techwin,XND-6081RF,X,X,2MP,,,,https://hanwhavisionamerica.com/product/xnd-6081rf/,
@@ -18,6 +18,10 @@ Axis,M3037,X,X,5MP,,,,https://www.axis.com/dam/public/c1/5f/81/datasheet-axis-m3
 Axis,Q1602,O,X,1MP,,,,https://www.use-ip.co.uk/datasheets/967/axis_q1602_network_camera_0437001.pdf,
 Axis,P5515E,X,X,2MP,,,,https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf,
 Axis,P3367VE,X,X,2MP,,,,https://www.axis.com/dam/public/8d/a4/6f/datasheet-axis-p3367-ve-network-camera-en-US-270463.pdf,
+Axis,P3245-LV,X,X,1080p,5MP,indoor dome,CD32,https://www.axis.com/dam/public/c2/46/e9/datasheet-axis-p3245%E2%80%93lv-network-camera-en-US-350798.pdf,
+Axis,P3245-LVE,X,X,1080p,5MP,outdoor dome,CD32-E,https://www.axis.com/dam/public/2d/6c/79/datasheet-axis-p3245-lve-network-camera-en-US-443267.pdf,
+Axis,P3265-LV,X,X,2MP,5MP,indoor dome,CD32,https://www.axis.com/dam/public/76/bc/cf/datasheet-axis-p3265-lv-dome-camera-en-US-359780.pdf,
+Axis,Q3819-PVE,X,X,,4K,fisheye,CF83-E,https://www.axis.com/dam/public/5e/a9/eb/datasheet-axis-q3819-pve-panoramic-camera-en-US-339022.pdf,
 Sony,SNC-DH140T,X,X,1MP,,,,https://pro.sony/s3/cms-static-content/file/68/1237489802768.pdf,
 Hanwha Techwin,PNM-9085RQZ,,,5MP x 4,,,,https://hanwhavisionamerica.com/product/pnm-9085rqz/,
 Arecont Vision,AV20185DN-HB,,,,,,,https://drive.google.com/file/d/1cqxtUiajrqFeznsFv6kAn9JKXf_uUabd/view,

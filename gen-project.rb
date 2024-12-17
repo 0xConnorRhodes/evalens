@@ -20,18 +20,4 @@ data = data.map do |hash|
   hash.slice(*keys_filter)
 end
 
-# custom
-data.reject! { |hash| hash["MODEL"].nil? }
-data = data.map do |hash|
-  make, model = hash["MODEL"].split(' ', 2)
-  hash["MAKE"] = make
-  hash["MODEL"] = model
-  hash
-end
-
-data = data.group_by { |hash| hash["MODEL"] }
-  .map { |model, items| items.first.merge("COUNT" => items.length) }
-
-# end custom
-
 binding.pry

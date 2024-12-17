@@ -41,4 +41,11 @@ end
 # end
 # end temp
 
-binding.pry
+CSV.open('project.csv', 'w') do |csv|
+  csv << data.first.keys.map(&:upcase)
+  data.each do |hash|
+    csv << hash.values
+  end
+end
+
+# binding.pry

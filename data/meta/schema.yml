@@ -9,3 +9,4 @@
   onvif_s: boolean
   on_hcl: boolean
   rtsp: boolean
+  optical_zoom: boolean

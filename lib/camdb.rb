@@ -3,6 +3,8 @@ require 'yaml'
 require 'pry'
 
 class CamDb
+  attr_reader :data
+
   def initialize(manufacturers = nil)
     if manufacturers
       @manufacturers = manufacturers
@@ -16,8 +18,7 @@ class CamDb
     # (and maybe otehr things like boolean should be checked against the value in schema.yml)
 
     @data_dir = File.join(__dir__, '../data')
-
-    return @data = build_dataset
+    @data = build_dataset
   end
 
   private

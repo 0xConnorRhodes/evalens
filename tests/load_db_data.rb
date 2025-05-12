@@ -1,6 +1,11 @@
 require_relative '../lib/camdb'
 require 'pry'
 
-data = db = CamDb.new()
+db = CamDb.new([
+  "axis",
+  "hanwha"
+])
+
+data = db.data
 
 binding.pry

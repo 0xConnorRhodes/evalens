@@ -5,10 +5,12 @@
   v_equivalent: CH52-E
   release_year: 2015
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/axis/p3707-pe.pdf
+
 - manufacturer: Axis
   model: 3225-LV Mk II
   form_factor: fixed dome
   resolution: 2MP
+
 - manufacturer: Axis
   model: P3925-R
   environment: outdoor

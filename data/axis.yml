@@ -83,3 +83,54 @@
   form_factor: dome
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/94/69/a3/datasheet-axis-p3245-lve-network-camera-en-US-463431.pdf
+
+- manufacturer: Axis
+  model: Q1602
+  environment: indoor
+  form_factor: bullet
+  resolution: 0.5MP
+  datasheet: https://www.axis.com/dam/public/ad/5f/53/axis-q1602--user-manual-en-US-97092.pdf
+  notes: >
+    this camera is specifically designed for external housing
+
+- manufacturer: Axis
+  model: M3046-V
+  environment: indoor
+  form_factor: mini dome
+  resolution: 4MP
+  datasheet: https://www.axis.com/dam/public/01/ca/b7/datasheet-axis-m3046-v-network-camera-en-US-463391.pdf
+
+- manufacturer: Axis
+  model: P3245-LV
+  environment: indoor
+  form_factor: dome
+  resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/c2/46/e9/datasheet-axis-p3245%E2%80%93lv-network-camera-en-US-350798.pdf
+
+- manufacturer: Axis
+  model: P5515-E
+  environment: outdoor
+  form_factor: PTZ
+  resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf
+
+- manufacturer: Axis
+  model: P5515-E
+  environment: outdoor
+  form_factor: PTZ
+  resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf
+
+- manufacturer: Axis
+  model: P3301
+  environment: indoor
+  form_factor: dome
+  resolution: 0.3MP
+  datasheet: https://www.barcodesinc.com/media/pdf/Axis/p3301.pdf?srsltid=AfmBOooIgPDFygTwUPNT7_AVTaZTopr314pZcbIR4MDu4bRFsUndPKBG
+
+- manufacturer: Axis
+  model: Q3709-PVE
+  environment: outdoor
+  form_factor: 3 lens multisensor
+  resolution: 4K
+  datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf

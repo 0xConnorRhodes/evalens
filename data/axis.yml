@@ -16,3 +16,56 @@
   environment: outdoor
   form_factor: mini dome
   resolution: 2MP
+
+- manufacturer: Axis
+  model: P1204
+  environment: indoor
+  form_factor: split camera
+  resolution: 1MP
+
+- manufacturer: Axis
+  model: Q3708-PVE
+  environment: outdoor
+  form_factor: 3 lens multisensor
+  resolution: 5MP
+  notes: >
+    Verified these come in as 3 5MP streams with a district 
+    an elementary school onsite in 2505
+
+- manufacturer: Axis
+  model: M3027-PVE
+  environment: outdoor
+  form_factor: fisheye
+  resolution: 5MP
+  datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
+  notes: >
+    per datasheet, channel count should be 1
+
+- manufacturer: Axis
+  model: M3037-PVE
+  environment: outdoor
+  form_factor: fisheye
+  resolution: 5MP
+  datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
+  notes: >
+    per datasheet, channel count should be 1
+
+- manufacturer: Axis
+  model: P3364-VE
+  environment: outdoor
+  form_factor: dome
+  resolution: 1MP
+  datasheet: https://www.axis.com/dam/public/8c/90/dc/axis-p3364-ve-network-camera-en-US-209922.pdf
+
+- manufacturer: Axis
+  model: P5655-E
+  environment: outdoor
+  form_factor: PTZ
+  resolution: 2MP
+
+- manufacturer: Axis
+  model: P3717-PLE
+  environment: outdoor
+  form_factor: 4 lens multisensor
+  resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/38/84/6a/datasheet-axis-p3717-ple-network-camera-en-US-463423.pdf

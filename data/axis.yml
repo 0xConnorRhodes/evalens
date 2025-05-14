@@ -134,3 +134,19 @@
   form_factor: 3 lens multisensor
   resolution: 4K
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
+
+- manufacturer: Axis
+  model: F44
+  form_factor: 4 channel video encoder
+  resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
+  notes: >
+    2MP is the maximum channel resolution.  This product is designed to take streams from multiple access cameras 
+    and consolidate them down to one Ethernet port where they are streamed as if from one multi-sensor. 
+
+- manufacturer: Axis
+  model: Q3709-PVE
+  environment: outdoor
+  form_factor: 3 lens multisensor
+  resolution: 4K
+  datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf

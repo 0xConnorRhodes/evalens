@@ -23,13 +23,11 @@ class CamDb
 
   private
     def build_dataset
-      # TODO: build combined yaml dataset
       data = []
       @manufacturers.each do |manufacturer|
         new_data = YAML.load_file(File.join(@data_dir, "#{manufacturer}.yml"))
-        # data.merge(new_data)
         data += new_data
       end
-      data
+      data.map {|i| i.transform_keys(&:to_sym)}
     end
 end

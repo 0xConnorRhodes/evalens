@@ -88,7 +88,7 @@
   form_factor: dome
   channel_count: 1
   resolution: 4K
-  other_matches:
+  also_matches:
     - "PND-9080RN"
 
 - manufacturer: Hanwha
@@ -104,7 +104,23 @@
   resolution: 2MP
 
 - manufacturer: Hanwha
-  model: 
+  model: PNM-9085RQZ
   form_factor: 4 lens multisensor
   channel_count: 4
+  resolution: 5MP
+
+- manufacturer: Hanwha
+  model: XNV-6080R
+  form_factor: dome
+  channel_count: 1
   resolution: 2MP
+  also_matches:
+    - "XNV-6080/R"
+
+- manufacturer: Hanwha
+  model: SND-7080
+  form_factor: dome
+  channel_count: 1
+  resolution: 3MP
+  also_matches:
+    - "SND7080"

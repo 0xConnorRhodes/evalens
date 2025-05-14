@@ -1,0 +1,8 @@
+- manufacturer: Sony
+  model: SNC-DH140
+  form_factor: dome
+  channel_count: 1
+  resolution: 1.3MP
+  datasheet: https://netcamcenter.com/en/products/ip-cameras/snc-dh140?srsltid=AfmBOoobVZVSQit_KWFhjYttxadrheGuHRkDzNvYhPGQa0wtsxg7B7j6
+  also_matches:
+    - "SNC-DH140/140T"

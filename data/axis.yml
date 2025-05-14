@@ -69,3 +69,17 @@
   form_factor: 4 lens multisensor
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/38/84/6a/datasheet-axis-p3717-ple-network-camera-en-US-463423.pdf
+
+- manufacturer: Axis
+  model: P3245-V
+  environment: indoor
+  form_factor: dome
+  resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/50/72/3c/datasheet-axis-p3245%E2%80%93v-network-camera-en-US-463435.pdf
+
+- manufacturer: Axis
+  model: P3245-LVE
+  environment: outdoor
+  form_factor: dome
+  resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/94/69/a3/datasheet-axis-p3245-lve-network-camera-en-US-463431.pdf

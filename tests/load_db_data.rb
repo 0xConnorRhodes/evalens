@@ -3,7 +3,7 @@ require 'pry'
 
 db = CamDb.new([
   "axis",
-  "hanwha"
+  "sony"
 ])
 
 data = db.data

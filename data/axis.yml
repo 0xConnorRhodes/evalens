@@ -7,9 +7,12 @@
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/axis/p3707-pe.pdf
 
 - manufacturer: Axis
-  model: 3225-LV Mk II
+  model: P3225-LV Mk II
   form_factor: fixed dome
   resolution: 2MP
+  datasheet: https://www.axis.com/dam/public/3e/42/06/datasheet-axis-p3225-ve-mk-ii-network-camera-en-US-283012.pdf
+  also_matches:
+    - "P3225-LV"
 
 - manufacturer: Axis
   model: P3925-R
@@ -38,6 +41,8 @@
   form_factor: fisheye
   resolution: 5MP
   datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
+  also_matches:
+    - "M3027"
   notes: >
     per datasheet, channel count should be 1
 
@@ -47,6 +52,8 @@
   form_factor: fisheye
   resolution: 5MP
   datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
+  also_matches:
+    - "M3037"
   notes: >
     per datasheet, channel count should be 1
 
@@ -56,6 +63,8 @@
   form_factor: dome
   resolution: 1MP
   datasheet: https://www.axis.com/dam/public/8c/90/dc/axis-p3364-ve-network-camera-en-US-209922.pdf
+  also_matches:
+    - "P3364"
 
 - manufacturer: Axis
   model: P5655-E
@@ -113,6 +122,8 @@
   form_factor: PTZ
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf
+  also_matches:
+    - "P5515E"
 
 - manufacturer: Axis
   model: P5515-E

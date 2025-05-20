@@ -6,10 +6,11 @@ class CamDb
   attr_reader :data
 
   def initialize(manufacturers = nil)
+    @data_dir = File.join(__dir__, '../data')
     if manufacturers
       @manufacturers = manufacturers
     else
-      available_manufacturers = Dir.glob('data/*.yml').map { |f| File.basename(f, '.yml') }
+      available_manufacturers = Dir.glob("#{@data_dir}/*.yml").map { |f| File.basename(f, '.yml') }
       @manufacturers = fzf(available_manufacturers, '-m')
     end
 
@@ -17,7 +18,6 @@ class CamDb
     # verify that the values of these keys, like form factor, matches form_factors 
     # (and maybe otehr things like boolean should be checked against the value in schema.yml)
 
-    @data_dir = File.join(__dir__, '../data')
     @data = build_dataset
   end
 

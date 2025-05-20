@@ -123,6 +123,10 @@
   form_factor: dome
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/50/72/3c/datasheet-axis-p3245%E2%80%93v-network-camera-en-US-463435.pdf
+  dates:
+    release:
+      year: 2019
+      source: https://www.axis.com/dam/public/39/25/8e/axis-p3245-lve-network-camera-en-US-114877.pdf
 
 - manufacturer: Axis
   model: P3245-LVE
@@ -130,6 +134,10 @@
   form_factor: dome
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/94/69/a3/datasheet-axis-p3245-lve-network-camera-en-US-463431.pdf
+  dates:
+    release:
+      year: 2019
+      source: https://www.axis.com/dam/public/39/25/8e/axis-p3245-lve-network-camera-en-US-114877.pdf
 
 - manufacturer: Axis
   model: Q1602
@@ -139,6 +147,10 @@
   datasheet: https://www.axis.com/dam/public/ad/5f/53/axis-q1602--user-manual-en-US-97092.pdf
   notes: >
     this camera is specifically designed for external housing
+  dates:
+    release:
+      source: https://securitytoday.com/articles/2012/08/22/axis-launches-ip-camera-with-dynamic-capture-wdr-and-lightfinder-technologies.aspx?admgarea=ht.airport
+      year: 2012
 
 - manufacturer: Axis
   model: M3046-V
@@ -146,6 +158,10 @@
   form_factor: mini dome
   resolution: 4MP
   datasheet: https://www.axis.com/dam/public/01/ca/b7/datasheet-axis-m3046-v-network-camera-en-US-463391.pdf
+  dates:
+    release:
+      year: 2017
+      source: https://www.axis.com/ftp/pub/axis/software/MPQT/M3046-V_1_8MM/6_15_7_2/M3046-V_1.8MM_6_15_7_2_release_notes.txt#:~:text=FIRMWARE%20RELEASE%20NOTES%20======================%20Products%20affected:%20AXIS,File%20name:%20M3046%2DV_1.8mm_6.15.7.2.bin%20Preceding%20release:%206.15.7.1%20%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D
 
 - manufacturer: Axis
   model: P3245-LV
@@ -153,6 +169,10 @@
   form_factor: dome
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/c2/46/e9/datasheet-axis-p3245%E2%80%93lv-network-camera-en-US-350798.pdf
+  dates:
+    release:
+      source: https://www.axis.com/dam/public/eb/b1/12/axis-p3245-lv-network-camera-en-US-114875.pdf
+      year: 2019
 
 - manufacturer: Axis
   model: P5515-E
@@ -162,13 +182,10 @@
   datasheet: https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf
   also_matches:
     - "P5515E"
-
-- manufacturer: Axis
-  model: P5515-E
-  environment: outdoor
-  form_factor: PTZ
-  resolution: 2MP
-  datasheet: https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf
+  dates:
+    release:
+      year: 2015
+      source: https://www.securityworldmarket.com/int/Newsarchive/axis-launches-entry-level-hdtv-cameras
 
 - manufacturer: Axis
   model: P3301

@@ -143,7 +143,7 @@
   model: Q3709-PVE
   environment: outdoor
   form_factor: 3 lens multisensor
-  resolution: 4K
+  resolution: 8MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
 
 - manufacturer: Axis
@@ -159,7 +159,7 @@
   model: Q3709-PVE
   environment: outdoor
   form_factor: 3 lens multisensor
-  resolution: 4K
+  resolution: 8MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
 
 - manufacturer: Axis

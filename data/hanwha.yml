@@ -43,13 +43,13 @@
   model: PNF-9010RV
   form_factor: fisheye
   channel_count: 1
-  resolution: 4K
+  resolution: 8MP
 
 - manufacturer: Hanwha
   model: PNM-9030
   form_factor: 180 panoramic
   channel_count: 1
-  resolution: 4K
+  resolution: 8MP
 
 - manufacturer: Hanwha
   model: LND-6071R
@@ -87,7 +87,7 @@
   model: PND-9080R
   form_factor: dome
   channel_count: 1
-  resolution: 4K
+  resolution: 8MP
   also_matches:
     - "PND-9080RN"
 

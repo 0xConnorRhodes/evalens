@@ -3,21 +3,32 @@
   form_factor: 4 lens multisensor
   resolution: 2MP
   v_equivalent: CH52-E
-  release_year: 2015
+  dates: 
+    release:
+      year: 2016
+      source: https://objects.eanixter.com/PD432692.PDF
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/axis/p3707-pe.pdf
 
 - manufacturer: Axis
-  model: P3225-LV Mk II
+  model: P3225-LV
   form_factor: fixed dome
   resolution: 2MP
-  datasheet: https://www.axis.com/dam/public/3e/42/06/datasheet-axis-p3225-ve-mk-ii-network-camera-en-US-283012.pdf
-  also_matches:
-    - "P3225-LV"
+  datasheet: https://www.axis.com/dam/public/6e/92/c1/axis-p3225-lve-network-camera-en-US-203792.pdf
+  dates:
+    release:
+      year: 2016
+      source: https://www.axis.com/dam/public/e6/c3/89/eol-statement-for-axis-p3224-lv-lve-and-axis-p3225-lv-lve-network-cameras-en-US-104668.pdf
+    notes: >
+      it was discontinued in 2016, so it's at least that old. likely 2010-ish
 
 - manufacturer: Axis
   model: P3925-R
   environment: outdoor
   form_factor: mini dome
+  dates:
+    release:
+      year: 2021
+      source: https://shop.canex.sk/wp-content/uploads/2025/01/axis-p3925-r-network-camera-en-US-336034.pdf
   resolution: 2MP
 
 - manufacturer: Axis
@@ -25,12 +36,20 @@
   environment: indoor
   form_factor: split camera
   resolution: 1MP
+  dates:
+    release:
+      source: https://www.axis.com/ftp/pub_soft/MPQT/P1204/5_40_12_2/P1204_5_40_12_2_release_notes.txt
+      year: 2013
 
 - manufacturer: Axis
   model: Q3708-PVE
   environment: outdoor
   form_factor: 3 lens multisensor
   resolution: 5MP
+  dates:
+    release:
+      year: 2016
+      source: https://www.securityinfowatch.com/video-surveillance/product/12191083/axis-communications-axis-multi-sensor-panoramic-cameras
   notes: >
     Verified these come in as 3 5MP streams with a district 
     an elementary school onsite in 2505
@@ -41,6 +60,9 @@
   form_factor: fisheye
   resolution: 5MP
   datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
+  release_info:
+    source: https://www.securityinfowatch.com/video-surveillance/product/11526552/axis-communications-axis-m3027-pve-fixed-dome-network-camera
+    year: 2014
   also_matches:
     - "M3027"
   notes: >
@@ -52,6 +74,10 @@
   form_factor: fisheye
   resolution: 5MP
   datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
+  dates:
+    release:
+      source: https://www.axis.com/files/press_releases/pr_m3037pve_en_1507..pdf
+      year: 2015
   also_matches:
     - "M3037"
   notes: >
@@ -62,6 +88,10 @@
   environment: outdoor
   form_factor: dome
   resolution: 1MP
+  dates:
+    discontinued:
+      year: 2017
+      source: https://www.axis.com/dam/public/5b/22/1d/eol-statement-for-p3364-lv-and-p3364-lve-network-cameras-en-US-109308.pdf
   datasheet: https://www.axis.com/dam/public/8c/90/dc/axis-p3364-ve-network-camera-en-US-209922.pdf
   also_matches:
     - "P3364"
@@ -71,6 +101,10 @@
   environment: outdoor
   form_factor: PTZ
   resolution: 2MP
+  dates:
+    release:
+      year: 2019
+      source: https://www.traffictechnologytoday.com/news/smart-parking/axis-launches-high-performance-ptz-network-camera.html
 
 - manufacturer: Axis
   model: P3717-PLE
@@ -78,6 +112,10 @@
   form_factor: 4 lens multisensor
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/38/84/6a/datasheet-axis-p3717-ple-network-camera-en-US-463423.pdf
+  dates:
+    release:
+      year: 2018
+      source: https://www.asmag.com/showpost/27317.aspx
 
 - manufacturer: Axis
   model: P3245-V

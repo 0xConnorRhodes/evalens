@@ -193,6 +193,10 @@
   form_factor: dome
   resolution: 0.3MP
   datasheet: https://www.barcodesinc.com/media/pdf/Axis/p3301.pdf?srsltid=AfmBOooIgPDFygTwUPNT7_AVTaZTopr314pZcbIR4MDu4bRFsUndPKBG
+  dates:
+    release:
+      year: 2008
+      source: https://www.securityinfowatch.com/video-surveillance/press-release/10551475/axis-communications-axis-announces-axis-p3301-new-generation-of-network-camera-with-h264-performance
 
 - manufacturer: Axis
   model: Q3709-PVE
@@ -200,6 +204,10 @@
   form_factor: 3 lens multisensor
   resolution: 8MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
+  dates:
+    release:
+      year: 2015
+      source: https://www.axis.com/files/press_releases/us/pr_3878_en_us_20150415.pdf
 
 - manufacturer: Axis
   model: F44
@@ -209,6 +217,10 @@
   notes: >
     2MP is the maximum channel resolution.  This product is designed to take streams from multiple access cameras 
     and consolidate them down to one Ethernet port where they are streamed as if from one multi-sensor. 
+  dates:
+    release:
+      year: 2014
+      source: https://ixtenso.com/technology/axis-launches-innovative-four-in-one-flexible-camera-unit-onto-market.html
 
 - manufacturer: Axis
   model: Q3709-PVE
@@ -216,6 +228,10 @@
   form_factor: 3 lens multisensor
   resolution: 8MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
+  dates:
+    release:
+      year: 2015
+      source: https://www.axis.com/files/press_releases/us/pr_3878_en_us_20150415.pdf
 
 - manufacturer: Axis
   model: P3224-LV
@@ -225,6 +241,10 @@
   datasheet: https://www.axis.com/dam/public/b7/bd/68/axis-p3224-lv-network-camera-en-US-203789.pdf
   also_matches:
     - "P3224-LV/P3224-LVE"
+  dates:
+    eos:
+      year: 2021
+      source: https://www.axis.com/products/axis-p3224-lv/support
 
 - manufacturer: Axis
   model: P3214-V
@@ -233,6 +253,10 @@
   datasheet: https://www.axis.com/dam/public/b7/bd/68/axis-p3224-lv-network-camera-en-US-203789.pdf
   also_matches:
     - "P3214-V/P3214-VE"
+  dates:
+    release:
+      source: https://www.axis.com/ftp/pub_soft/pubtool/unpublished/MPQT/P3214/5_80_1_2/P3214_5_80_1_2_release_notes.txt
+      year: 2016
 
 - manufacturer: Axis
   model: P3346
@@ -242,6 +266,10 @@
   datasheet: https://www.use-ip.co.uk/datasheets/636/axis_p3346ve_9mm_fixed_dome_ip_camera_with_vr_casing_0371001.pdf
   also_matches:
     - "P3346/P3346V/P3346VE"
+  dates:
+    release:
+      source: https://www.axis.com/files/press_releases/pr_p3346_en_1010.pdf
+      year: 2010
 
 - manufacturer: Axis
   model: P3367-VE
@@ -251,6 +279,10 @@
   datasheet: https://www.axis.com/dam/public/8d/a4/6f/datasheet-axis-p3367-ve-network-camera-en-US-270463.pdf
   also_matches:
     - "P3367/P3367V/P3367VE"
+  dates:
+    discontinued:
+      source: https://www.axis.com/dam/public/64/2f/18/product-discontinuation-statement--axis-p3367-v-ve-and-axis-p3374-vlv-network-cameras-en-US-339027.pdf
+      year: 2021
 
 - manufacturer: Axis
   model: P5534-E
@@ -260,3 +292,7 @@
   datasheet: https://www.barcodesinc.com/media/pdf/Axis/p5534e.pdf?srsltid=AfmBOooUw0WpSoK9umD3RAhvdA17cywZPHfw0m3vG5nQdsqYCkUCmM_e
   also_matches:
     - "P5534/P5534E"
+  dates:
+    release:
+    source: https://www.axis.com/ftp/pub/axis/software/MPQT/P5534-E/5_40_9_4/P5534-E_5_40_9_4_release_notes.txt
+    year: 2013

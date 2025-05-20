@@ -102,6 +102,8 @@
   form_factor: 4 lens multisensor
   channel_count: 4
   resolution: 2MP
+  also_matches:
+    - "PNM-9084RQZ"
 
 - manufacturer: Hanwha
   model: PNM-9085RQZ

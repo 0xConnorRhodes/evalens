@@ -1,0 +1,7 @@
+- manufacturer: Verkada
+  model: CH52-E
+  form_factor: 4 lens multisensor
+  resolution: 5MP
+  environment: outdoor
+  varifocal: true
+  datasheet: https://docs.verkada.com/docs/video-security-ch52-e-datasheet.pdf

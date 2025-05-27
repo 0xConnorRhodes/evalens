@@ -3,6 +3,7 @@
   form_factor: dome
   environment: indoor
   channel_count: 1
+  varifocal: true
   resolution: 2MP
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-S2231L_2A-174FA-BB_1641888778.1711.pdf
 

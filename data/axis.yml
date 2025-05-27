@@ -2,7 +2,9 @@
   model: P3707-PE
   form_factor: 4 lens multisensor
   resolution: 2MP
-  v_equivalent: CH52-E
+  environment: outdoor
+  channel_count: 4
+  varifocal: true
   dates: 
     release:
       year: 2016
@@ -11,8 +13,10 @@
 
 - manufacturer: Axis
   model: P3225-LV
-  form_factor: fixed dome
+  form_factor: dome
   resolution: 2MP
+  environment: outdoor
+  varifocal: true
   datasheet: https://www.axis.com/dam/public/6e/92/c1/axis-p3225-lve-network-camera-en-US-203792.pdf
   dates:
     release:
@@ -25,17 +29,20 @@
   model: P3925-R
   environment: outdoor
   form_factor: mini dome
+  resolution: 2MP
+  varifocal: false
+  datasheet: https://www.axis.com/dam/public/b6/4e/9c/datasheet-axis-p3925-r-network-camera-en-US-374273.pdf
   dates:
     release:
       year: 2021
       source: https://shop.canex.sk/wp-content/uploads/2025/01/axis-p3925-r-network-camera-en-US-336034.pdf
-  resolution: 2MP
 
 - manufacturer: Axis
   model: P1204
   environment: indoor
   form_factor: split camera
   resolution: 1MP
+  datasheet: https://www.use-ip.co.uk/datasheets/1343/axis_p1204_miniature_hdtv_network_camera_0531001.pdf
   dates:
     release:
       source: https://www.axis.com/ftp/pub_soft/MPQT/P1204/5_40_12_2/P1204_5_40_12_2_release_notes.txt
@@ -88,6 +95,7 @@
   environment: outdoor
   form_factor: dome
   resolution: 1MP
+  varifocal: true
   dates:
     discontinued:
       year: 2017
@@ -122,6 +130,7 @@
   environment: indoor
   form_factor: dome
   resolution: 2MP
+  varifocal: false
   datasheet: https://www.axis.com/dam/public/50/72/3c/datasheet-axis-p3245%E2%80%93v-network-camera-en-US-463435.pdf
   dates:
     release:
@@ -131,6 +140,7 @@
 - manufacturer: Axis
   model: P3245-LVE
   environment: outdoor
+  varifocal: true
   form_factor: dome
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/94/69/a3/datasheet-axis-p3245-lve-network-camera-en-US-463431.pdf
@@ -157,17 +167,19 @@
   environment: indoor
   form_factor: mini dome
   resolution: 4MP
+  varifocal: false
   datasheet: https://www.axis.com/dam/public/01/ca/b7/datasheet-axis-m3046-v-network-camera-en-US-463391.pdf
   dates:
     release:
       year: 2017
-      source: https://www.axis.com/ftp/pub/axis/software/MPQT/M3046-V_1_8MM/6_15_7_2/M3046-V_1.8MM_6_15_7_2_release_notes.txt#:~:text=FIRMWARE%20RELEASE%20NOTES%20======================%20Products%20affected:%20AXIS,File%20name:%20M3046%2DV_1.8mm_6.15.7.2.bin%20Preceding%20release:%206.15.7.1%20%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D%2D
+      source: https://www.axis.com/ftp/pub/axis/software/MPQT/M3046-V_1_8MM/6_15_7_2/M3046-V_1.8MM_6_15_7_2_release_notes.txt
 
 - manufacturer: Axis
   model: P3245-LV
   environment: indoor
   form_factor: dome
   resolution: 2MP
+  varifocal: true
   datasheet: https://www.axis.com/dam/public/c2/46/e9/datasheet-axis-p3245%E2%80%93lv-network-camera-en-US-350798.pdf
   dates:
     release:
@@ -192,6 +204,7 @@
   environment: indoor
   form_factor: dome
   resolution: 0.3MP
+  varifocal: true
   datasheet: https://www.barcodesinc.com/media/pdf/Axis/p3301.pdf?srsltid=AfmBOooIgPDFygTwUPNT7_AVTaZTopr314pZcbIR4MDu4bRFsUndPKBG
   dates:
     release:
@@ -238,6 +251,8 @@
   form_factor: dome
   resolution: 1MP
   channel_count: 1
+  environment: indoor
+  varifocal: true
   datasheet: https://www.axis.com/dam/public/b7/bd/68/axis-p3224-lv-network-camera-en-US-203789.pdf
   also_matches:
     - "P3224-LV/P3224-LVE"
@@ -250,6 +265,8 @@
   model: P3214-V
   form_factor: dome
   resolution: 1MP
+  varifocal: true
+  environment: indoor
   datasheet: https://www.axis.com/dam/public/b7/bd/68/axis-p3224-lv-network-camera-en-US-203789.pdf
   also_matches:
     - "P3214-V/P3214-VE"
@@ -263,6 +280,8 @@
   form_factor: dome
   resolution: 2MP
   channel_count: 1
+  environment: outdoor
+  varifocal: true
   datasheet: https://www.use-ip.co.uk/datasheets/636/axis_p3346ve_9mm_fixed_dome_ip_camera_with_vr_casing_0371001.pdf
   also_matches:
     - "P3346/P3346V/P3346VE"
@@ -276,6 +295,8 @@
   form_factor: dome
   resolution: 5MP
   channel_count: 1
+  environment: outdoor
+  varifocal: true
   datasheet: https://www.axis.com/dam/public/8d/a4/6f/datasheet-axis-p3367-ve-network-camera-en-US-270463.pdf
   also_matches:
     - "P3367/P3367V/P3367VE"
@@ -286,7 +307,7 @@
 
 - manufacturer: Axis
   model: P5534-E
-  form_factor: ptz
+  form_factor: PTZ
   resolution: 1MP
   channel_count: 1
   datasheet: https://www.barcodesinc.com/media/pdf/Axis/p5534e.pdf?srsltid=AfmBOooUw0WpSoK9umD3RAhvdA17cywZPHfw0m3vG5nQdsqYCkUCmM_e

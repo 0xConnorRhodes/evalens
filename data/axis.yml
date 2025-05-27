@@ -67,9 +67,10 @@
   form_factor: fisheye
   resolution: 5MP
   datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
-  release_info:
-    source: https://www.securityinfowatch.com/video-surveillance/product/11526552/axis-communications-axis-m3027-pve-fixed-dome-network-camera
-    year: 2014
+  dates:
+    release:
+      year: 2014
+      source: https://www.securityinfowatch.com/video-surveillance/product/11526552/axis-communications-axis-m3027-pve-fixed-dome-network-camera
   also_matches:
     - "M3027"
   notes: >
@@ -315,5 +316,5 @@
     - "P5534/P5534E"
   dates:
     release:
-    source: https://www.axis.com/ftp/pub/axis/software/MPQT/P5534-E/5_40_9_4/P5534-E_5_40_9_4_release_notes.txt
-    year: 2013
+      source: https://www.axis.com/ftp/pub/axis/software/MPQT/P5534-E/5_40_9_4/P5534-E_5_40_9_4_release_notes.txt
+      year: 2013

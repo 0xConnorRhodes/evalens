@@ -46,12 +46,18 @@
   form_factor: fisheye
   channel_count: 1
   resolution: 8MP
+  datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/DataSheet_PNF-9010RPNF-9010RVPNF-9010RVM_170406_EN.pdf
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: PNM-9030
   form_factor: 180 panoramic
   channel_count: 1
   resolution: 8MP
+  datasheet: https://hanwhavisionamerica.com/product/pnm-9030v/
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: LND-6071R
@@ -141,5 +147,9 @@
   form_factor: dome
   channel_count: 1
   resolution: 3MP
+  datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/DataSheet_SND-7080SND-7080F_200213_EN.pdf
+  onvif:
+    notes: not listed on datasheet
+  rtsp: supported on datasheet
   also_matches:
     - "SND7080"

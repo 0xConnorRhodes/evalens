@@ -86,6 +86,8 @@
   form_factor: fisheye
   resolution: 5MP
   datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
+  onvif:
+    profile_s: true
   dates:
     release:
       source: https://www.axis.com/files/press_releases/pr_m3037pve_en_1507..pdf
@@ -197,6 +199,8 @@
   form_factor: PTZ
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf
+  onvif:
+    profile_s: true
   also_matches:
     - "P5515E"
   dates:
@@ -222,6 +226,8 @@
   form_factor: 3 lens multisensor
   resolution: 8MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
+  onvif:
+    profile_s: true
   dates:
     release:
       year: 2015
@@ -313,6 +319,8 @@
   environment: outdoor
   varifocal: true
   datasheet: https://www.axis.com/dam/public/8d/a4/6f/datasheet-axis-p3367-ve-network-camera-en-US-270463.pdf
+  onvif:
+    profile_s: true
   also_matches:
     - "P3367/P3367V/P3367VE"
   dates:

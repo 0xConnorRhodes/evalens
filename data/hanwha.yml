@@ -83,6 +83,9 @@
   form_factor: dome
   channel_count: 1
   resolution: 2MP
+  datasheet: https://www.hanwhavision.com/en/products/camera/network/dome/xnd-l6080r/
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: SNV-8081R
@@ -99,12 +102,18 @@
   form_factor: 2 lens multisensor
   channel_count: 2
   resolution: 2MP
+  datasheet: https://hanwhavisionamerica.com/product/pnm-7000vd/
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: PND-9080R
   form_factor: dome
   channel_count: 1
   resolution: 8MP
+  datasheet: https://hanwhavisionamerica.com/product/pnd-9080r/
+  onvif:
+    profile_s: true
   also_matches:
     - "PND-9080RN"
 

@@ -3,6 +3,8 @@
   form_factor: dome
   channel_count: 1
   resolution: 1.3MP
-  datasheet: https://netcamcenter.com/en/products/ip-cameras/snc-dh140?srsltid=AfmBOoobVZVSQit_KWFhjYttxadrheGuHRkDzNvYhPGQa0wtsxg7B7j6
+  datasheet: https://netcamcenter.com/media/documents/docu_snysncdh140.pdf
+  onvif:
+    notes: onvif listed, profile S not listed
   also_matches:
     - "SNC-DH140/140T"

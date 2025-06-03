@@ -26,6 +26,8 @@
   channel_count: 1
   resolution: 3MP
   datasheet: https://hanwhavision.eu/wp-content/uploads/2023/01/EN-TNV-7010RC_E_DS_16082021.pdf
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: XND-6081RF
@@ -56,6 +58,9 @@
   form_factor: dome
   channel_count: 1
   resolution: 2MP
+  datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/datasheet_lnd-6071r_180810.pdf
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: LNV-6071R
@@ -63,6 +68,9 @@
   form_factor: dome
   channel_count: 1
   resolution: 2MP
+  datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/datasheet_lnv-6071r_180810.pdf
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: XND-L6080R
@@ -75,6 +83,9 @@
   form_factor: dome
   channel_count: 1
   resolution: 5MP
+  datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/DataSheet_SNV-8081R_160215_EN.pdf
+  onvif:
+    profile_s: true
 
 - manufacturer: Hanwha Techwin
   model: PNM-7000VD
@@ -102,6 +113,9 @@
   form_factor: 4 lens multisensor
   channel_count: 4
   resolution: 2MP
+  datasheet: https://hanwhavisionamerica.com/product/pnm-9084qz/
+  onvif:
+    profile_s: true
   also_matches:
     - "PNM-9084RQZ"
 
@@ -116,6 +130,9 @@
   form_factor: dome
   channel_count: 1
   resolution: 2MP
+  datasheet: https://hanwhavisionamerica.com/product/xnv-6080r/
+  onvif:
+    profile_s: true
   also_matches:
     - "XNV-6080/R"
 

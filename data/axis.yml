@@ -43,6 +43,8 @@
   form_factor: split camera
   resolution: 1MP
   datasheet: https://www.use-ip.co.uk/datasheets/1343/axis_p1204_miniature_hdtv_network_camera_0531001.pdf
+  rtsp:
+    supported: true
   onvif:
     notes: listed, no profile S
   dates:
@@ -292,6 +294,8 @@
   environment: outdoor
   varifocal: true
   datasheet: https://www.use-ip.co.uk/datasheets/636/axis_p3346ve_9mm_fixed_dome_ip_camera_with_vr_casing_0371001.pdf
+  rtsp:
+    supported: true
   onvif:
     notes: onvif listed but no profile_s mentioned
   also_matches:
@@ -322,6 +326,8 @@
   resolution: 1MP
   channel_count: 1
   datasheet: https://www.barcodesinc.com/media/pdf/Axis/p5534e.pdf?srsltid=AfmBOooUw0WpSoK9umD3RAhvdA17cywZPHfw0m3vG5nQdsqYCkUCmM_e
+  rtsp:
+    supported: true
   onvif:
     notes: onvif listed, profile s not mentioned
   also_matches:

@@ -150,6 +150,7 @@
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/DataSheet_SND-7080SND-7080F_200213_EN.pdf
   onvif:
     notes: not listed on datasheet
-  rtsp: supported on datasheet
+  rtsp:
+    supported: true
   also_matches:
     - "SND7080"

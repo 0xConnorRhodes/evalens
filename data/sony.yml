@@ -4,6 +4,8 @@
   channel_count: 1
   resolution: 1.3MP
   datasheet: https://netcamcenter.com/media/documents/docu_snysncdh140.pdf
+  rtsp:
+    supported: true
   onvif:
     notes: onvif listed, profile S not listed
   also_matches:

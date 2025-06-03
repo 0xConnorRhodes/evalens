@@ -1,17 +1,17 @@
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3707-PE
   form_factor: 4 lens multisensor
   resolution: 2MP
   environment: outdoor
   channel_count: 4
   varifocal: true
-  dates: 
+  dates:
     release:
       year: 2016
       source: https://objects.eanixter.com/PD432692.PDF
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/axis/p3707-pe.pdf
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3225-LV
   form_factor: dome
   resolution: 2MP
@@ -25,7 +25,7 @@
     notes: >
       it was discontinued in 2016, so it's at least that old. likely 2010-ish
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3925-R
   environment: outdoor
   form_factor: mini dome
@@ -37,7 +37,7 @@
       year: 2021
       source: https://shop.canex.sk/wp-content/uploads/2025/01/axis-p3925-r-network-camera-en-US-336034.pdf
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P1204
   environment: indoor
   form_factor: split camera
@@ -48,7 +48,7 @@
       source: https://www.axis.com/ftp/pub_soft/MPQT/P1204/5_40_12_2/P1204_5_40_12_2_release_notes.txt
       year: 2013
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: Q3708-PVE
   environment: outdoor
   form_factor: 3 lens multisensor
@@ -58,10 +58,10 @@
       year: 2016
       source: https://www.securityinfowatch.com/video-surveillance/product/12191083/axis-communications-axis-multi-sensor-panoramic-cameras
   notes: >
-    Verified these come in as 3 5MP streams with a district 
+    Verified these come in as 3 5MP streams with a district
     an elementary school onsite in 2505
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: M3027-PVE
   environment: outdoor
   form_factor: fisheye
@@ -76,7 +76,7 @@
   notes: >
     per datasheet, channel count should be 1
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: M3037-PVE
   environment: outdoor
   form_factor: fisheye
@@ -91,7 +91,7 @@
   notes: >
     per datasheet, channel count should be 1
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3364-VE
   environment: outdoor
   form_factor: dome
@@ -105,7 +105,7 @@
   also_matches:
     - "P3364"
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P5655-E
   environment: outdoor
   form_factor: PTZ
@@ -115,7 +115,7 @@
       year: 2019
       source: https://www.traffictechnologytoday.com/news/smart-parking/axis-launches-high-performance-ptz-network-camera.html
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3717-PLE
   environment: outdoor
   form_factor: 4 lens multisensor
@@ -126,7 +126,7 @@
       year: 2018
       source: https://www.asmag.com/showpost/27317.aspx
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3245-V
   environment: indoor
   form_factor: dome
@@ -138,7 +138,7 @@
       year: 2019
       source: https://www.axis.com/dam/public/39/25/8e/axis-p3245-lve-network-camera-en-US-114877.pdf
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3245-LVE
   environment: outdoor
   varifocal: true
@@ -150,7 +150,7 @@
       year: 2019
       source: https://www.axis.com/dam/public/39/25/8e/axis-p3245-lve-network-camera-en-US-114877.pdf
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: Q1602
   environment: indoor
   form_factor: bullet
@@ -163,7 +163,7 @@
       source: https://securitytoday.com/articles/2012/08/22/axis-launches-ip-camera-with-dynamic-capture-wdr-and-lightfinder-technologies.aspx?admgarea=ht.airport
       year: 2012
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: M3046-V
   environment: indoor
   form_factor: mini dome
@@ -175,7 +175,7 @@
       year: 2017
       source: https://www.axis.com/ftp/pub/axis/software/MPQT/M3046-V_1_8MM/6_15_7_2/M3046-V_1.8MM_6_15_7_2_release_notes.txt
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3245-LV
   environment: indoor
   form_factor: dome
@@ -187,7 +187,7 @@
       source: https://www.axis.com/dam/public/eb/b1/12/axis-p3245-lv-network-camera-en-US-114875.pdf
       year: 2019
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P5515-E
   environment: outdoor
   form_factor: PTZ
@@ -200,7 +200,7 @@
       year: 2015
       source: https://www.securityworldmarket.com/int/Newsarchive/axis-launches-entry-level-hdtv-cameras
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3301
   environment: indoor
   form_factor: dome
@@ -212,7 +212,7 @@
       year: 2008
       source: https://www.securityinfowatch.com/video-surveillance/press-release/10551475/axis-communications-axis-announces-axis-p3301-new-generation-of-network-camera-with-h264-performance
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: Q3709-PVE
   environment: outdoor
   form_factor: 3 lens multisensor
@@ -223,20 +223,20 @@
       year: 2015
       source: https://www.axis.com/files/press_releases/us/pr_3878_en_us_20150415.pdf
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: F44
   form_factor: 4 channel video encoder
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
   notes: >
-    2MP is the maximum channel resolution.  This product is designed to take streams from multiple access cameras 
-    and consolidate them down to one Ethernet port where they are streamed as if from one multi-sensor. 
+    2MP is the maximum channel resolution.  This product is designed to take streams from multiple access cameras
+    and consolidate them down to one Ethernet port where they are streamed as if from one multi-sensor.
   dates:
     release:
       year: 2014
       source: https://ixtenso.com/technology/axis-launches-innovative-four-in-one-flexible-camera-unit-onto-market.html
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: Q3709-PVE
   environment: outdoor
   form_factor: 3 lens multisensor
@@ -247,7 +247,7 @@
       year: 2015
       source: https://www.axis.com/files/press_releases/us/pr_3878_en_us_20150415.pdf
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3224-LV
   form_factor: dome
   resolution: 1MP
@@ -262,7 +262,7 @@
       year: 2021
       source: https://www.axis.com/products/axis-p3224-lv/support
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3214-V
   form_factor: dome
   resolution: 1MP
@@ -276,7 +276,7 @@
       source: https://www.axis.com/ftp/pub_soft/pubtool/unpublished/MPQT/P3214/5_80_1_2/P3214_5_80_1_2_release_notes.txt
       year: 2016
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3346
   form_factor: dome
   resolution: 2MP
@@ -291,7 +291,7 @@
       source: https://www.axis.com/files/press_releases/pr_p3346_en_1010.pdf
       year: 2010
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P3367-VE
   form_factor: dome
   resolution: 5MP
@@ -306,7 +306,7 @@
       source: https://www.axis.com/dam/public/64/2f/18/product-discontinuation-statement--axis-p3367-v-ve-and-axis-p3374-vlv-network-cameras-en-US-339027.pdf
       year: 2021
 
-- manufacturer: Axis
+- manufacturer: Axis Communications
   model: P5534-E
   form_factor: PTZ
   resolution: 1MP

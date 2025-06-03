@@ -1,10 +1,10 @@
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: XND-6081RV
   form_factor: dome
   optical_zoom: true
   resolution: 2MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNM-9020V
   environment: outdoor
   form_factor: 180 panoramic
@@ -14,76 +14,76 @@
     as of 2505 this comes in as one ultrawide stream
     that is letterboxed on grids
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNM-9081VQ
   form_factor: 4 lens multisensor
   channel_count: 4
   resolution: 5MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: TNV-7010RC
   form_factor: corner mount camera
   channel_count: 1
   resolution: 3MP
   datasheet: https://hanwhavision.eu/wp-content/uploads/2023/01/EN-TNV-7010RC_E_DS_16082021.pdf
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: XND-6081RF
   form_factor: flush mount dome
   channel_count: 1
   resolution: 2MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: XNV-6080R
   form_factor: dome
   channel_count: 1
   resolution: 2MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNF-9010RV
   form_factor: fisheye
   channel_count: 1
   resolution: 8MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNM-9030
   form_factor: 180 panoramic
   channel_count: 1
   resolution: 8MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: LND-6071R
   form_factor: dome
   channel_count: 1
   resolution: 2MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: LNV-6071R
   environment: outdoor
   form_factor: dome
   channel_count: 1
   resolution: 2MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: XND-L6080R
   form_factor: dome
   channel_count: 1
   resolution: 2MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: SNV-8081R
   form_factor: dome
   channel_count: 1
   resolution: 5MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNM-7000VD
   environment: outdoor
   form_factor: 2 lens multisensor
   channel_count: 2
   resolution: 2MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PND-9080R
   form_factor: dome
   channel_count: 1
@@ -91,13 +91,13 @@
   also_matches:
     - "PND-9080RN"
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNM-9000VD
   form_factor: 2 lens multisensor
   channel_count: 2
   resolution: 5MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNM-9084QZ
   form_factor: 4 lens multisensor
   channel_count: 4
@@ -105,13 +105,13 @@
   also_matches:
     - "PNM-9084RQZ"
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: PNM-9085RQZ
   form_factor: 4 lens multisensor
   channel_count: 4
   resolution: 5MP
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: XNV-6080R
   form_factor: dome
   channel_count: 1
@@ -119,7 +119,7 @@
   also_matches:
     - "XNV-6080/R"
 
-- manufacturer: Hanwha
+- manufacturer: Hanwha Techwin
   model: SND-7080
   form_factor: dome
   channel_count: 1

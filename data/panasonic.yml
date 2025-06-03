@@ -1,4 +1,4 @@
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S2231L
   form_factor: dome
   environment: indoor
@@ -7,7 +7,7 @@
   resolution: 2MP
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-S2231L_2A-174FA-BB_1641888778.1711.pdf
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S2236L
   form_factor: dome
   channel_count: 1
@@ -15,28 +15,28 @@
   resolution: 2MP
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-11/WV-S2236L%20_%20i-PRO%20Global_R3_231129.pdf
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S8530N
   form_factor: 4 lens multisensor
   resolution: 8MP
   channel_count: 4
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-04/WV-S8530N%20_%20i-PRO%20Global_s_R1_230405.pdf
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S2531LN
   form_factor: dome
   channel_count: 1
   resolution: 2MP
   datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2016-09/WV-S2531LN_2A-172EA.pdf
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-X8570N
   form_factor: 4 lens multisensor
   resolution: 8MP
   channel_count: 4
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-04/WV-X8570N%20_%20i-PRO%20US_s_R1_230405.pdf
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S2131L
   form_factor: dome
   resolution: 2MP
@@ -44,7 +44,7 @@
   environment: indoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2131l
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S2136LA
   form_factor: dome
   resolution: 2MP
@@ -52,7 +52,7 @@
   environment: indoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2136la
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S22700-V2L
   form_factor: dome
   resolution: 8MP
@@ -60,7 +60,7 @@
   environment: indoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s22700-v2l
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S2536L
   form_factor: dome
   resolution: 2MP
@@ -68,7 +68,7 @@
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2536l
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S2536LN
   form_factor: dome
   resolution: 2MP
@@ -76,7 +76,7 @@
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2536ln
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S25700-V2L
   form_factor: dome
   resolution: 8MP
@@ -84,7 +84,7 @@
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s25700-v2l
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S25700-V2LN
   form_factor: dome
   resolution: 4K
@@ -92,7 +92,7 @@
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s25700-v2ln
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S8544
   form_factor: 4 lens multisensor
   resolution: 4MP
@@ -100,15 +100,15 @@
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8544
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S8574L
-  form_factor: 
-  resolution: 
-  channel_count: 
-  environment: 
-  datasheet: 
+  form_factor:
+  resolution:
+  channel_count:
+  environment:
+  datasheet:
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S8574L
   form_factor: 4 lens multisensor
   resolution: 8MP
@@ -116,7 +116,7 @@
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8574l
 
-- manufacturer: Panasonic
+- manufacturer: i-PRO/Panasonic
   model: WV-S85402-V2L
   form_factor: 2 lens multisensor
   resolution: 4MP

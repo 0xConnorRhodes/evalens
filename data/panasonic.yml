@@ -11,6 +11,7 @@
   model: WV-S2236L
   form_factor: dome
   channel_count: 1
+  varifocal: true
   environment: indoor
   resolution: 2MP
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-11/WV-S2236L%20_%20i-PRO%20Global_R3_231129.pdf
@@ -18,23 +19,37 @@
 - manufacturer: i-PRO/Panasonic
   model: WV-S8530N
   form_factor: 4 lens multisensor
+  varifocal: true
   resolution: 8MP
+  environment: outdoor
   channel_count: 4
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-04/WV-S8530N%20_%20i-PRO%20Global_s_R1_230405.pdf
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2531LN
   form_factor: dome
+  environment: outdoor
+  varifocal: true
   channel_count: 1
   resolution: 2MP
   datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2016-09/WV-S2531LN_2A-172EA.pdf
 
 - manufacturer: i-PRO/Panasonic
   model: WV-X8570N
+  varifocal: false
   form_factor: 4 lens multisensor
   resolution: 8MP
   channel_count: 4
+  environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-04/WV-X8570N%20_%20i-PRO%20US_s_R1_230405.pdf
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S3131L
+  environment: indoor
+  form_factor: mini-dome
+  resolution: 2MP
+  varifocal: false
+  datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s3131l
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2131L
@@ -42,7 +57,24 @@
   resolution: 2MP
   channel_count: 1
   environment: indoor
+  varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2131l
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S8531N
+  form_factor: 4 lens multisensor
+  resolution: 2MP
+  varifocal: true
+  environment: outdoor
+  datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8531n
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S2570L
+  resolution: 8MP
+  form_factor: dome
+  varifocal: true
+  environment: outdoor
+  datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2570l
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2136LA
@@ -50,7 +82,17 @@
   resolution: 2MP
   channel_count: 1
   environment: indoor
+  varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2136la
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S2270L
+  varifocal: true
+  environment: indoor
+  form_factor: dome
+  resolution: 8MP
+  channel_count: 1
+  datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2270l
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S22700-V2L
@@ -58,11 +100,13 @@
   resolution: 8MP
   channel_count: 1
   environment: indoor
+  varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s22700-v2l
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2536L
   form_factor: dome
+  varifocal: true
   resolution: 2MP
   channel_count: 1
   environment: outdoor
@@ -74,11 +118,13 @@
   resolution: 2MP
   channel_count: 1
   environment: outdoor
+  varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2536ln
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S25700-V2L
   form_factor: dome
+  varifocal: true
   resolution: 8MP
   channel_count: 1
   environment: outdoor
@@ -90,11 +136,29 @@
   resolution: 4K
   channel_count: 1
   environment: outdoor
+  varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s25700-v2ln
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-X8571N
+  resolution: 8MP
+  form_factor: 4 lens multisensor
+  environment: outdoor
+  varifocal: false
+  datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-x8571n
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-U85402-V2L
+  resolution: 4MP
+  form_factor: 2 lens multisensor
+  varifocal: true
+  environment: outdoor
+  datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-u85402-v2l
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8544
   form_factor: 4 lens multisensor
+  varifocal: true
   resolution: 4MP
   channel_count: 4
   environment: outdoor
@@ -102,6 +166,7 @@
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8574L
+  varifocal: false
   form_factor:
   resolution:
   channel_count:
@@ -122,4 +187,5 @@
   resolution: 4MP
   channel_count: 2
   environment: outdoor
+  varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s85402-v2l

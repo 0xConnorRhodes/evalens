@@ -67,9 +67,11 @@ def main():
         print(f"Error: Input file '{args.input_csv}' does not exist.")
         sys.exit(1)
 
-    # Configure FZF environment to force preview window to top
+    # Configure FZF environment:
+    # --layout=reverse: Puts the prompt/input at the top of the screen
+    # --preview-window=down:30%: Puts the preview pane at the bottom
     current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
-    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --preview-window=up:30%"
+    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=down:30%"
 
     # 1. Read Headers and Prompt for Model Column
     try:

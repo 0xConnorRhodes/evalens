@@ -69,9 +69,8 @@ def main():
 
     # Configure FZF environment:
     # --layout=reverse: Puts the prompt/input at the top of the screen
-    # --preview-window=down:30%: Puts the preview pane at the bottom
     current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
-    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=down:30%"
+    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=down:80%"
 
     # 1. Read Headers and Prompt for Model Column
     try:
@@ -88,17 +87,27 @@ def main():
     # Python script to format CSV as a table for the preview
     # We use python inside the preview to ensure it works cross-platform without 'column' utility dependencies
     preview_script = f"""
-import csv, itertools
+import csv, itertools, os
 try:
     with open(r'{csv_path}', encoding='utf-8-sig') as f:
         reader = csv.reader(f)
-        rows = list(itertools.islice(reader, 20))
+        
+        # Get preview height from fzf env var, default to 20 if missing
+        height = int(os.environ.get('FZF_PREVIEW_LINES', '20'))
+        
+        # Read only as many rows as can fit
+        rows = list(itertools.islice(reader, height))
+        
         if rows:
             # Calculate max width for each column
             widths = [max(len(c) for c in col) for col in zip(*rows)]
             # Print rows formatted
             for row in rows:
                 print("  ".join(cell.ljust(width) for cell, width in zip(row, widths)))
+                
+            # Pad out remaining lines with blanks to ensure window is filled
+            for _ in range(height - len(rows)):
+                print()
 except Exception:
     pass
 """

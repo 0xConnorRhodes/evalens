@@ -116,24 +116,77 @@ def load_verkada_db(data_dir: Optional[Path] = None) -> dict:
 
 
 # ============================================================================
+# Database Query Function
+# ============================================================================
+
+def find_verkada_match(verkada_db: dict, criteria: dict) -> str:
+    """
+    Find first Verkada model matching all specified criteria.
+
+    Args:
+        verkada_db: Dictionary mapping model names to specifications
+        criteria: Dictionary of field-value pairs to match
+                 (e.g., {"resolution": "5MP", "environment": "outdoor", "varifocal": True})
+
+    Returns:
+        Model name of first matching Verkada camera, or empty string if no match
+
+    Examples:
+        criteria = {"resolution": "5MP", "environment": "outdoor", "varifocal": True}
+        → Returns "CD53-E" (if it matches all criteria)
+
+        criteria = {"resolution": "8MP"}
+        → Returns first 8MP Verkada model found
+    """
+    for model_name, specs in verkada_db.items():
+        # Check if all criteria match
+        all_match = True
+        for field, expected_value in criteria.items():
+            actual_value = specs.get(field)
+
+            # Handle string comparison (case-insensitive)
+            if isinstance(expected_value, str) and isinstance(actual_value, str):
+                if expected_value.lower() != actual_value.lower():
+                    all_match = False
+                    break
+            # Handle boolean and other types (exact match)
+            elif actual_value != expected_value:
+                all_match = False
+                break
+
+        if all_match:
+            return model_name
+
+    # No match found
+    return ""
+
+
+# ============================================================================
 # Matching Rules Engine
 # ============================================================================
 
 # To add a new matching rule:
-# 1. Define a helper function for your condition (optional)
-# 2. Add a tuple to MATCHING_RULES: (rule_name, condition_function, verkada_model)
-# Rules are evaluated top-to-bottom, first match wins
+# 1. Add a dictionary to MATCHING_RULES with:
+#    - "name": A descriptive name for the rule
+#    - "input_conditions": List of lambda functions that check the input camera specs
+#    - "verkada_criteria": Dictionary of field-value pairs to match in Verkada database
+# 2. Rules are evaluated top-to-bottom, first match wins
+# 3. More specific rules should be placed before general rules
 #
 # Example:
-#   def check_outdoor_multisensor(specs: dict) -> bool:
-#       return (specs.get("Environment", "").lower() == "outdoor" and
-#               "multisensor" in specs.get("Form Factor", "").lower())
-#
-#   MATCHING_RULES = [
-#       ("outdoor_multisensor", check_outdoor_multisensor, "CH52-E"),
-#       ("resolution_5mp_or_less", lambda specs: check_resolution_lte(specs, 5.0), "CD43"),
-#       ...
-#   ]
+#   {
+#       "name": "outdoor_multisensor_8mp",
+#       "input_conditions": [
+#           lambda specs: specs.get("Environment", "").lower() == "outdoor",
+#           lambda specs: "multisensor" in specs.get("Form Factor", "").lower(),
+#           lambda specs: check_resolution_gt(specs, 5.0),
+#       ],
+#       "verkada_criteria": {
+#           "environment": "outdoor",
+#           "form_factor": "4 lens multisensor",
+#           "resolution": "8MP",
+#       }
+#   }
 
 
 def check_resolution_lte(specs: dict, threshold: float) -> bool:
@@ -150,29 +203,103 @@ def check_resolution_gt(specs: dict, threshold: float) -> bool:
     return resolution is not None and resolution > threshold
 
 
+# Matching rules in new declarative format
+# More specific rules first, then general fallback rules
 MATCHING_RULES = [
-    ("resolution_5mp_or_less", lambda specs: check_resolution_lte(specs, 5.0), "CD43"),
-    ("resolution_over_5mp", lambda specs: check_resolution_gt(specs, 5.0), "CD63"),
-    # Add more rules here - they will be evaluated in order
+    # Specific rule: Outdoor dome cameras with 5MP or less and varifocal lens
+    {
+        "name": "outdoor_dome_5mp_varifocal",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_lte(specs, 5.0),
+            lambda specs: specs.get("Environment", "").lower() == "outdoor",
+            lambda specs: specs.get("Lens Type", "").lower() == "varifocal",
+        ],
+        "verkada_criteria": {
+            "form_factor": "dome",
+            "resolution": "5MP",
+            "environment": "outdoor",
+            "varifocal": True,
+        }
+    },
+    {
+        "name": "indoor_dome_5mp_varifocal",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_lte(specs, 5.0),
+            lambda specs: specs.get("Environment", "").lower() == "indoor",
+            lambda specs: specs.get("Lens Type", "").lower() == "varifocal",
+        ],
+        "verkada_criteria": {
+            "form_factor": "dome",
+            "resolution": "5MP",
+            "environment": "indoor",
+            "varifocal": True,
+        }
+    },
+
+    # # General fallback rules based on resolution
+    # # These match CD43 (5MP indoor dome) and CD63 (8MP indoor dome) as defaults
+    # {
+    #     "name": "resolution_5mp_or_less",
+    #     "input_conditions": [
+    #         lambda specs: check_resolution_lte(specs, 5.0),
+    #     ],
+    #     "verkada_criteria": {
+    #         "resolution": "5MP",
+    #         "environment": "indoor",
+    #         "form_factor": "dome",
+    #     }
+    # },
+    # {
+    #     "name": "resolution_over_5mp",
+    #     "input_conditions": [
+    #         lambda specs: check_resolution_gt(specs, 5.0),
+    #     ],
+    #     "verkada_criteria": {
+    #         "resolution": "8MP",
+    #         "environment": "indoor",
+    #         "form_factor": "dome",
+    #     }
+    # },
 ]
 
 
-def match_verkada_equivalent(camera_specs: dict) -> str:
+def match_verkada_equivalent(camera_specs: dict, verkada_db: Optional[dict] = None) -> str:
     """
     Determine Verkada equivalent based on camera specifications.
 
     Args:
         camera_specs: Dictionary containing camera specifications
                      (keys: Model, Count, Lens Type, Environment, Form Factor, Resolution)
+        verkada_db: Dictionary mapping Verkada model names to specifications
+                   (if None, will be loaded automatically)
 
     Returns:
-        Verkada model name (e.g., "CD43", "CD63") or empty string if no match
+        Verkada model name (e.g., "CD43", "CD53-E", "CD63") or empty string if no match
     """
-    # Evaluate rules in order, return first match
-    for rule_name, condition_func, verkada_model in MATCHING_RULES:
+    # Load Verkada database if not provided
+    if verkada_db is None:
         try:
-            if condition_func(camera_specs):
-                return verkada_model
+            verkada_db = load_verkada_db()
+        except Exception:
+            # If database can't be loaded, return empty string
+            return ""
+
+    # Evaluate rules in order, return first match
+    for rule in MATCHING_RULES:
+        try:
+            # Check if all input conditions are satisfied
+            all_conditions_met = all(
+                condition(camera_specs)
+                for condition in rule["input_conditions"]
+            )
+
+            if all_conditions_met:
+                # Query Verkada database with the criteria
+                verkada_model = find_verkada_match(verkada_db, rule["verkada_criteria"])
+                if verkada_model:
+                    return verkada_model
         except Exception:
             # If a rule fails, continue to next rule
             continue
@@ -184,6 +311,10 @@ def match_verkada_equivalent(camera_specs: dict) -> str:
 # ============================================================================
 # Integration Function
 # ============================================================================
+
+# Cache for Verkada database to avoid reloading on every call
+_verkada_db_cache = None
+
 
 def get_verkada_equivalent(
     resolution: str,
@@ -205,6 +336,16 @@ def get_verkada_equivalent(
     Returns:
         Verkada model name or empty string
     """
+    global _verkada_db_cache
+
+    # Load database once and cache it
+    if _verkada_db_cache is None:
+        try:
+            _verkada_db_cache = load_verkada_db()
+        except Exception:
+            # If database can't be loaded, return empty string
+            return ""
+
     camera_specs = {
         "Resolution": resolution,
         "Environment": environment,
@@ -212,7 +353,7 @@ def get_verkada_equivalent(
         "Lens Type": lens_type,
     }
 
-    return match_verkada_equivalent(camera_specs)
+    return match_verkada_equivalent(camera_specs, _verkada_db_cache)
 
 
 # ============================================================================
@@ -239,6 +380,13 @@ def add_verkada_equivalents(
     """
     if not input_csv.exists():
         raise FileNotFoundError(f"Input CSV file not found: {input_csv}")
+
+    # Load Verkada database once at the start
+    try:
+        verkada_db = load_verkada_db()
+    except Exception:
+        # If database can't be loaded, proceed without matching
+        verkada_db = {}
 
     # Generate output filename if not provided
     if output_csv is None:
@@ -276,7 +424,7 @@ def add_verkada_equivalents(
             "Resolution": row.get("Resolution", ""),
         }
 
-        row["Verkada Equivalent"] = match_verkada_equivalent(camera_specs)
+        row["Verkada Equivalent"] = match_verkada_equivalent(camera_specs, verkada_db)
 
     # Write output CSV
     with open(output_csv, "w", newline="", encoding="utf-8") as f:

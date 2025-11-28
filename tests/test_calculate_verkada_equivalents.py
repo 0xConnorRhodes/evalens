@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 from src.calculate_verkada_equivalents import (
     parse_resolution,
     load_verkada_db,
+    find_verkada_match,
     match_verkada_equivalent,
     get_verkada_equivalent,
     add_verkada_equivalents,
@@ -177,6 +178,119 @@ class TestCSVProcessingProperties(unittest.TestCase):
             # Should not raise exception
             output_csv = add_verkada_equivalents(input_csv)
             self.assertTrue(output_csv.exists())
+
+
+class TestDatabaseQueryProperties(unittest.TestCase):
+    """Property-based tests for database query function."""
+
+    # Feature: verkada-equivalent-matcher, Property 11: Dynamic database query correctness
+    @given(
+        resolution=st.sampled_from(["5MP", "8MP"]),
+        environment=st.sampled_from(["indoor", "outdoor"]),
+        varifocal=st.booleans()
+    )
+    @settings(max_examples=100)
+    def test_dynamic_database_query_correctness(self, resolution, environment, varifocal):
+        """For any matching rule criteria, returned model should satisfy all criteria."""
+        # Create a test database with cameras matching various criteria
+        test_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor", "varifocal": False},
+            "CD53-E": {"resolution": "5MP", "environment": "outdoor", "varifocal": True},
+            "CD63": {"resolution": "8MP", "environment": "indoor", "varifocal": False},
+            "CD73": {"resolution": "8MP", "environment": "outdoor", "varifocal": True},
+        }
+
+        criteria = {
+            "resolution": resolution,
+            "environment": environment,
+            "varifocal": varifocal,
+        }
+
+        result = find_verkada_match(test_db, criteria)
+
+        if result:
+            # If a match was found, verify it satisfies all criteria
+            matched_specs = test_db[result]
+            for field, expected_value in criteria.items():
+                actual_value = matched_specs[field]
+                if isinstance(expected_value, str):
+                    self.assertEqual(expected_value.lower(), actual_value.lower())
+                else:
+                    self.assertEqual(expected_value, actual_value)
+
+    # Feature: verkada-equivalent-matcher, Property 13: Multi-field criteria matching
+    @given(
+        form_factor=st.sampled_from(["dome", "bullet", "4 lens multisensor"]),
+        resolution=st.sampled_from(["5MP", "8MP"]),
+        environment=st.sampled_from(["indoor", "outdoor"]),
+        varifocal=st.booleans()
+    )
+    @settings(max_examples=100)
+    def test_multi_field_criteria_matching(self, form_factor, resolution, environment, varifocal):
+        """For any rule with multiple criteria, returned model must match ALL fields."""
+        # Create a comprehensive test database
+        test_db = {
+            "CD43": {"form_factor": "dome", "resolution": "5MP", "environment": "indoor", "varifocal": False},
+            "CD53-E": {"form_factor": "dome", "resolution": "5MP", "environment": "outdoor", "varifocal": True},
+            "CD63": {"form_factor": "bullet", "resolution": "8MP", "environment": "indoor", "varifocal": False},
+            "CD73": {"form_factor": "bullet", "resolution": "8MP", "environment": "outdoor", "varifocal": True},
+            "CH52-E": {"form_factor": "4 lens multisensor", "resolution": "8MP", "environment": "outdoor", "varifocal": False},
+        }
+
+        # Test with all four criteria
+        criteria = {
+            "form_factor": form_factor,
+            "resolution": resolution,
+            "environment": environment,
+            "varifocal": varifocal,
+        }
+
+        result = find_verkada_match(test_db, criteria)
+
+        if result:
+            # Verify the matched model satisfies ALL criteria
+            matched_specs = test_db[result]
+            self.assertEqual(matched_specs["form_factor"].lower(), form_factor.lower())
+            self.assertEqual(matched_specs["resolution"].lower(), resolution.lower())
+            self.assertEqual(matched_specs["environment"].lower(), environment.lower())
+            self.assertEqual(matched_specs["varifocal"], varifocal)
+
+
+class TestDatabaseIndependenceProperties(unittest.TestCase):
+    """Property-based tests for database independence."""
+
+    # Feature: verkada-equivalent-matcher, Property 12: Database independence
+    def test_database_independence(self):
+        """Adding new models to database should not break existing rule evaluation."""
+        # Original database
+        original_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
+            "CD63": {"resolution": "8MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
+        }
+
+        # Test camera specs
+        camera_specs_5mp = {"Resolution": "2MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+        camera_specs_8mp = {"Resolution": "8MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+
+        # Get results with original database
+        result_5mp_original = match_verkada_equivalent(camera_specs_5mp, original_db)
+        result_8mp_original = match_verkada_equivalent(camera_specs_8mp, original_db)
+
+        # Extended database with new models
+        extended_db = {
+            **original_db,
+            "CD53-E": {"resolution": "5MP", "environment": "outdoor", "form_factor": "dome", "varifocal": True},
+            "CH52-E": {"resolution": "5MP", "environment": "outdoor", "form_factor": "4 lens multisensor", "varifocal": True},
+            "CD73": {"resolution": "8MP", "environment": "outdoor", "form_factor": "dome", "varifocal": True},
+        }
+
+        # Get results with extended database
+        result_5mp_extended = match_verkada_equivalent(camera_specs_5mp, extended_db)
+        result_8mp_extended = match_verkada_equivalent(camera_specs_8mp, extended_db)
+
+        # Results should be the same - adding new models shouldn't break existing matching
+        self.assertEqual(result_5mp_original, result_5mp_extended)
+        self.assertEqual(result_8mp_original, result_8mp_extended)
 
 
 class TestModuleImportProperties(unittest.TestCase):
@@ -414,6 +528,151 @@ class TestCSVProcessing(unittest.TestCase):
             # Should not raise exception
             output_csv = add_verkada_equivalents(input_csv)
             self.assertTrue(output_csv.exists())
+
+
+class TestDatabaseQueryFunction(unittest.TestCase):
+    """Unit tests for database query function."""
+
+    def test_single_criterion_match(self):
+        """Test matching with a single criterion."""
+        test_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor"},
+            "CD63": {"resolution": "8MP", "environment": "indoor"},
+        }
+
+        result = find_verkada_match(test_db, {"resolution": "5MP"})
+        self.assertEqual(result, "CD43")
+
+        result = find_verkada_match(test_db, {"resolution": "8MP"})
+        self.assertEqual(result, "CD63")
+
+    def test_multiple_criteria_match(self):
+        """Test matching with multiple criteria."""
+        test_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor", "varifocal": False},
+            "CD53-E": {"resolution": "5MP", "environment": "outdoor", "varifocal": True},
+            "CD63": {"resolution": "8MP", "environment": "indoor", "varifocal": False},
+        }
+
+        result = find_verkada_match(test_db, {
+            "resolution": "5MP",
+            "environment": "outdoor",
+            "varifocal": True
+        })
+        self.assertEqual(result, "CD53-E")
+
+    def test_no_match(self):
+        """Test when no cameras match criteria."""
+        test_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor"},
+            "CD63": {"resolution": "8MP", "environment": "indoor"},
+        }
+
+        result = find_verkada_match(test_db, {"resolution": "12MP"})
+        self.assertEqual(result, "")
+
+        result = find_verkada_match(test_db, {
+            "resolution": "5MP",
+            "environment": "outdoor"
+        })
+        self.assertEqual(result, "")
+
+    def test_case_insensitive_string_matching(self):
+        """Test case-insensitive matching for string values."""
+        test_db = {
+            "CD43": {"resolution": "5MP", "environment": "Indoor"},
+            "CD63": {"resolution": "8MP", "environment": "Outdoor"},
+        }
+
+        result = find_verkada_match(test_db, {"environment": "indoor"})
+        self.assertEqual(result, "CD43")
+
+        result = find_verkada_match(test_db, {"environment": "OUTDOOR"})
+        self.assertEqual(result, "CD63")
+
+    def test_boolean_field_matching(self):
+        """Test exact matching for boolean fields."""
+        test_db = {
+            "CD43": {"resolution": "5MP", "varifocal": False},
+            "CD53-E": {"resolution": "5MP", "varifocal": True},
+        }
+
+        result = find_verkada_match(test_db, {"varifocal": True})
+        self.assertEqual(result, "CD53-E")
+
+        result = find_verkada_match(test_db, {"varifocal": False})
+        self.assertEqual(result, "CD43")
+
+
+class TestNewRuleFormatIntegration(unittest.TestCase):
+    """Integration tests for new declarative rule format."""
+
+    def test_outdoor_dome_5mp_varifocal_rule(self):
+        """Test the outdoor dome 5MP varifocal rule matches CD53-E."""
+        # Load actual Verkada database
+        verkada_db = load_verkada_db()
+
+        # Camera matching the specific rule
+        camera_specs = {
+            "Form Factor": "dome",
+            "Resolution": "5MP",
+            "Environment": "outdoor",
+            "Lens Type": "varifocal",
+        }
+
+        result = match_verkada_equivalent(camera_specs, verkada_db)
+
+        # Should match CD53-E (outdoor dome 5MP varifocal)
+        self.assertEqual(result, "CD53-E")
+
+    def test_rule_ordering_specific_before_general(self):
+        """Test that specific rules are evaluated before general rules."""
+        verkada_db = load_verkada_db()
+
+        # This camera matches both the specific outdoor dome rule AND the general 5MP rule
+        # The specific rule should win
+        outdoor_dome_varifocal = {
+            "Form Factor": "dome",
+            "Resolution": "5MP",
+            "Environment": "outdoor",
+            "Lens Type": "varifocal",
+        }
+
+        result = match_verkada_equivalent(outdoor_dome_varifocal, verkada_db)
+        self.assertEqual(result, "CD53-E")  # Specific rule match
+
+        # This camera only matches the general 5MP rule
+        indoor_camera = {
+            "Form Factor": "dome",
+            "Resolution": "5MP",
+            "Environment": "indoor",
+            "Lens Type": "fixed",
+        }
+
+        result = match_verkada_equivalent(indoor_camera, verkada_db)
+        self.assertEqual(result, "CD43")  # General rule match
+
+    def test_with_various_database_configurations(self):
+        """Test matching works with different database configurations."""
+        # Minimal database
+        minimal_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
+        }
+
+        camera_specs = {"Resolution": "5MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+        result = match_verkada_equivalent(camera_specs, minimal_db)
+        self.assertEqual(result, "CD43")
+
+        # Extended database
+        extended_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
+            "CD53-E": {"resolution": "5MP", "environment": "outdoor", "form_factor": "dome", "varifocal": True},
+            "CD63": {"resolution": "8MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
+        }
+
+        # Should still match CD43 for general 5MP query
+        result = match_verkada_equivalent(camera_specs, extended_db)
+        self.assertEqual(result, "CD43")
 
 
 class TestCLI(unittest.TestCase):

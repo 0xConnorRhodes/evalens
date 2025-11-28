@@ -170,8 +170,7 @@ def find_verkada_match(verkada_db: dict, criteria: dict) -> str:
 #    - "name": A descriptive name for the rule
 #    - "input_conditions": List of lambda functions that check the input camera specs
 #    - "verkada_criteria": Dictionary of field-value pairs to match in Verkada database
-# 2. Rules are evaluated top-to-bottom, first match wins
-# 3. More specific rules should be placed before general rules
+# 2. Rule matching must not overlap. The script will error otherwise
 #
 # Example:
 #   {
@@ -207,7 +206,6 @@ def check_resolution_gt(specs: dict, threshold: float) -> bool:
 # More specific rules first, then general fallback rules
 # IMPORTANT: Rules must be mutually exclusive - only one rule should match any given camera
 MATCHING_RULES = [
-    # Specific rule: Outdoor dome cameras with 5MP or less and varifocal lens
     {
         "name": "outdoor_dome_5mp_varifocal",
         "input_conditions": [
@@ -223,7 +221,6 @@ MATCHING_RULES = [
             "varifocal": True,
         }
     },
-    # Indoor dome cameras with 5MP or less and varifocal lens
     {
         "name": "indoor_dome_5mp_varifocal",
         "input_conditions": [
@@ -239,7 +236,6 @@ MATCHING_RULES = [
             "varifocal": True,
         }
     },
-    # Outdoor dome cameras with 5MP or less and fixed lens (non-varifocal)
     {
         "name": "outdoor_dome_5mp_fixed",
         "input_conditions": [
@@ -255,7 +251,6 @@ MATCHING_RULES = [
             "varifocal": False,
         }
     },
-    # Indoor dome cameras with 5MP or less and fixed lens (non-varifocal)
     {
         "name": "indoor_dome_5mp_fixed",
         "input_conditions": [
@@ -271,7 +266,6 @@ MATCHING_RULES = [
             "varifocal": False,
         }
     },
-    # Outdoor dome cameras with resolution between 5MP and 8.3MP
     {
         "name": "outdoor_dome_8mp",
         "input_conditions": [
@@ -286,7 +280,6 @@ MATCHING_RULES = [
             "environment": "outdoor",
         }
     },
-    # Indoor dome cameras with resolution between 5MP and 8.3MP
     {
         "name": "indoor_dome_8mp",
         "input_conditions": [
@@ -301,7 +294,6 @@ MATCHING_RULES = [
             "environment": "indoor",
         }
     },
-    # 2 lens multisensor with 5MP or less
     {
         "name": "5mp_2_lens_multisensor",
         "input_conditions": [
@@ -311,6 +303,29 @@ MATCHING_RULES = [
         "verkada_criteria": {
             "form_factor": "2 lens multisensor",
             "resolution": "5MP",
+        }
+    },
+    {
+        "name": "5mp_4_lens_multisensor",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "4 lens multisensor",
+            lambda specs: check_resolution_lte(specs, 5.0),
+        ],
+        "verkada_criteria": {
+            "form_factor": "4 lens multisensor",
+            "resolution": "5MP",
+        }
+    },
+    {
+        "name": "8mp_4_lens_multisensor",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "4 lens multisensor",
+            lambda specs: check_resolution_lte(specs, 8.3),
+            lambda specs: check_resolution_gt(specs, 5.0),
+        ],
+        "verkada_criteria": {
+            "form_factor": "4 lens multisensor",
+            "resolution": "8MP",
         }
     },
 ]

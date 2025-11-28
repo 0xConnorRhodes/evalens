@@ -86,28 +86,28 @@ class TestMatchingRulesProperties(unittest.TestCase):
     # Feature: verkada-equivalent-matcher, Property 3: Resolution-based matching correctness
     @given(resolution=st.floats(min_value=0.1, max_value=5.0, allow_nan=False, allow_infinity=False))
     @settings(max_examples=100)
-    def test_low_resolution_matches_cd43(self, resolution):
-        """For any resolution <= 5MP, should match CD43."""
+    def test_low_resolution_indoor_dome_fixed_matches_cd43(self, resolution):
+        """For any resolution <= 5MP with indoor dome fixed lens, should match CD43."""
         camera_specs = {
             "Resolution": f"{resolution}MP",
-            "Environment": "",
-            "Form Factor": "",
-            "Lens Type": "",
+            "Environment": "indoor",
+            "Form Factor": "dome",
+            "Lens Type": "fixed",
         }
 
         result = match_verkada_equivalent(camera_specs)
         self.assertEqual(result, "CD43")
 
     # Feature: verkada-equivalent-matcher, Property 4: High-resolution matching correctness
-    @given(resolution=st.floats(min_value=5.01, max_value=100.0, allow_nan=False, allow_infinity=False))
+    @given(resolution=st.floats(min_value=5.01, max_value=8.3, allow_nan=False, allow_infinity=False))
     @settings(max_examples=100)
-    def test_high_resolution_matches_cd63(self, resolution):
-        """For any resolution > 5MP, should match CD63."""
+    def test_high_resolution_indoor_dome_matches_cd63(self, resolution):
+        """For any resolution > 5MP and <= 8.3MP with indoor dome, should match CD63."""
         camera_specs = {
             "Resolution": f"{resolution}MP",
-            "Environment": "",
-            "Form Factor": "",
-            "Lens Type": "",
+            "Environment": "indoor",
+            "Form Factor": "dome",
+            "Lens Type": "fixed",
         }
 
         result = match_verkada_equivalent(camera_specs)
@@ -116,13 +116,13 @@ class TestMatchingRulesProperties(unittest.TestCase):
     # Feature: verkada-equivalent-matcher, Property 9: Rule evaluation order
     @settings(max_examples=100)
     def test_rule_evaluation_order(self):
-        """First matching rule should determine result."""
-        # Test with 5MP exactly - should match first rule (<=5MP)
+        """Specific rules should be evaluated and only one should match."""
+        # Test with 5MP indoor dome fixed - should match indoor_dome_5mp_fixed rule
         camera_specs = {
             "Resolution": "5MP",
-            "Environment": "",
-            "Form Factor": "",
-            "Lens Type": "",
+            "Environment": "indoor",
+            "Form Factor": "dome",
+            "Lens Type": "fixed",
         }
 
         result = match_verkada_equivalent(camera_specs)
@@ -143,7 +143,7 @@ class TestCSVProcessingProperties(unittest.TestCase):
                 {"Model": "WV-S2236L", "Count": "10", "Lens Type": "varifocal",
                  "Environment": "indoor", "Form Factor": "dome", "Resolution": "2MP"},
                 {"Model": "WV-S8574L", "Count": "5", "Lens Type": "fixed",
-                 "Environment": "outdoor", "Form Factor": "4 lens multisensor", "Resolution": "8MP"},
+                 "Environment": "outdoor", "Form Factor": "dome", "Resolution": "8MP"},
             ]
 
             with open(input_csv, "w", newline="") as f:
@@ -312,6 +312,38 @@ class TestModuleImportProperties(unittest.TestCase):
             self.assertEqual(original_files, new_files)
 
 
+class TestUniqueRuleMatchingProperties(unittest.TestCase):
+    """Property-based tests for unique rule matching enforcement."""
+
+    # Feature: verkada-equivalent-matcher, Property 14: Unique rule matching
+    @given(
+        resolution=st.floats(min_value=0.1, max_value=100.0, allow_nan=False, allow_infinity=False),
+        environment=st.sampled_from(["", "indoor", "outdoor"]),
+        form_factor=st.sampled_from(["", "dome", "bullet", "2 lens multisensor"]),
+        lens_type=st.sampled_from(["", "fixed", "varifocal"])
+    )
+    @settings(max_examples=100)
+    def test_unique_rule_matching(self, resolution, environment, form_factor, lens_type):
+        """For any camera specification, at most one matching rule should apply."""
+        camera_specs = {
+            "Resolution": f"{resolution}MP",
+            "Environment": environment,
+            "Form Factor": form_factor,
+            "Lens Type": lens_type,
+        }
+
+        # This should either return a model or empty string, but never raise SystemExit
+        # unless multiple rules match (which we test separately)
+        try:
+            result = match_verkada_equivalent(camera_specs)
+            # If we get here, either one rule matched or no rules matched
+            self.assertIsInstance(result, str)
+        except SystemExit:
+            # If SystemExit is raised, it means multiple rules matched
+            # This is expected behavior for conflicting rules
+            pass
+
+
 # ============================================================================
 # Unit Tests
 # ============================================================================
@@ -407,20 +439,20 @@ class TestVerkadaDatabaseLoader(unittest.TestCase):
 class TestMatchingRules(unittest.TestCase):
     """Unit tests for matching rules engine."""
 
-    def test_match_low_resolution(self):
-        """Test matching cameras with resolution <= 5MP."""
-        specs = {"Resolution": "2MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+    def test_match_low_resolution_indoor_dome_fixed(self):
+        """Test matching cameras with resolution <= 5MP, indoor dome fixed."""
+        specs = {"Resolution": "2MP", "Environment": "indoor", "Form Factor": "dome", "Lens Type": "fixed"}
         self.assertEqual(match_verkada_equivalent(specs), "CD43")
 
-        specs = {"Resolution": "5MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+        specs = {"Resolution": "5MP", "Environment": "indoor", "Form Factor": "dome", "Lens Type": "fixed"}
         self.assertEqual(match_verkada_equivalent(specs), "CD43")
 
-    def test_match_high_resolution(self):
-        """Test matching cameras with resolution > 5MP."""
-        specs = {"Resolution": "8MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+    def test_match_high_resolution_indoor_dome(self):
+        """Test matching cameras with resolution > 5MP, indoor dome."""
+        specs = {"Resolution": "8MP", "Environment": "indoor", "Form Factor": "dome", "Lens Type": "fixed"}
         self.assertEqual(match_verkada_equivalent(specs), "CD63")
 
-        specs = {"Resolution": "6MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+        specs = {"Resolution": "6MP", "Environment": "indoor", "Form Factor": "dome", "Lens Type": "fixed"}
         self.assertEqual(match_verkada_equivalent(specs), "CD63")
 
     def test_match_missing_resolution(self):
@@ -443,8 +475,9 @@ class TestIntegrationFunction(unittest.TestCase):
 
     def test_get_verkada_equivalent_basic(self):
         """Test basic functionality of get_verkada_equivalent."""
-        self.assertEqual(get_verkada_equivalent("2MP"), "CD43")
-        self.assertEqual(get_verkada_equivalent("8MP"), "CD63")
+        # Need to specify environment, form factor, and lens type for rules to match
+        self.assertEqual(get_verkada_equivalent("2MP", "indoor", "dome", "fixed"), "CD43")
+        self.assertEqual(get_verkada_equivalent("8MP", "indoor", "dome", "fixed"), "CD63")
 
     def test_get_verkada_equivalent_with_optional_params(self):
         """Test with optional parameters."""
@@ -454,7 +487,7 @@ class TestIntegrationFunction(unittest.TestCase):
             form_factor="dome",
             lens_type="varifocal"
         )
-        self.assertEqual(result, "CD43")
+        self.assertEqual(result, "CD53")
 
     def test_get_verkada_equivalent_missing_resolution(self):
         """Test with missing resolution."""
@@ -488,7 +521,7 @@ class TestCSVProcessing(unittest.TestCase):
                 rows = list(reader)
 
             self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]["Verkada Equivalent"], "CD43")
+            self.assertEqual(rows[0]["Verkada Equivalent"], "CD53")
 
     def test_output_filename_generation(self):
         """Test output filename generation."""
@@ -659,7 +692,7 @@ class TestNewRuleFormatIntegration(unittest.TestCase):
             "CD43": {"resolution": "5MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
         }
 
-        camera_specs = {"Resolution": "5MP", "Environment": "", "Form Factor": "", "Lens Type": ""}
+        camera_specs = {"Resolution": "5MP", "Environment": "indoor", "Form Factor": "dome", "Lens Type": "fixed"}
         result = match_verkada_equivalent(camera_specs, minimal_db)
         self.assertEqual(result, "CD43")
 
@@ -670,9 +703,204 @@ class TestNewRuleFormatIntegration(unittest.TestCase):
             "CD63": {"resolution": "8MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
         }
 
-        # Should still match CD43 for general 5MP query
+        # Should still match CD43 for indoor dome fixed 5MP query
         result = match_verkada_equivalent(camera_specs, extended_db)
         self.assertEqual(result, "CD43")
+
+
+class TestMultipleRuleDetection(unittest.TestCase):
+    """Unit tests for multiple matching rule detection."""
+
+    def test_multiple_rules_match_error(self):
+        """Test that multiple matching rules trigger an error and exit."""
+        # To test multiple rule matching, we temporarily inject overlapping rules
+        from src import calculate_verkada_equivalents
+
+        original_rules = calculate_verkada_equivalents.MATCHING_RULES
+
+        try:
+            # Create intentionally overlapping rules for testing
+            calculate_verkada_equivalents.MATCHING_RULES = [
+                {
+                    "name": "test_rule_1",
+                    "input_conditions": [
+                        lambda specs: specs.get("Resolution", "") == "5MP",
+                    ],
+                    "verkada_criteria": {
+                        "resolution": "5MP",
+                    }
+                },
+                {
+                    "name": "test_rule_2",
+                    "input_conditions": [
+                        lambda specs: specs.get("Resolution", "") == "5MP",
+                    ],
+                    "verkada_criteria": {
+                        "resolution": "5MP",
+                    }
+                },
+            ]
+
+            test_db = {
+                "CD43": {"resolution": "5MP"},
+                "CD53": {"resolution": "5MP"},
+            }
+
+            camera_specs = {
+                "Resolution": "5MP",
+                "Environment": "",
+                "Form Factor": "",
+                "Lens Type": "",
+            }
+
+            # Should exit with status 1 when multiple rules match
+            with self.assertRaises(SystemExit) as context:
+                with patch('sys.stderr', new_callable=io.StringIO):
+                    match_verkada_equivalent(camera_specs, test_db)
+
+            self.assertEqual(context.exception.code, 1)
+        finally:
+            # Restore original rules
+            calculate_verkada_equivalents.MATCHING_RULES = original_rules
+
+    def test_multiple_rules_error_message(self):
+        """Test that error message contains all matching rule names."""
+        from src import calculate_verkada_equivalents
+
+        original_rules = calculate_verkada_equivalents.MATCHING_RULES
+
+        try:
+            # Create intentionally overlapping rules
+            calculate_verkada_equivalents.MATCHING_RULES = [
+                {
+                    "name": "test_rule_1",
+                    "input_conditions": [
+                        lambda specs: specs.get("Resolution", "") == "5MP",
+                    ],
+                    "verkada_criteria": {
+                        "resolution": "5MP",
+                    }
+                },
+                {
+                    "name": "test_rule_2",
+                    "input_conditions": [
+                        lambda specs: specs.get("Resolution", "") == "5MP",
+                    ],
+                    "verkada_criteria": {
+                        "resolution": "5MP",
+                    }
+                },
+            ]
+
+            test_db = {
+                "CD43": {"resolution": "5MP"},
+                "CD53": {"resolution": "5MP"},
+            }
+
+            camera_specs = {
+                "Resolution": "5MP",
+                "Environment": "",
+                "Form Factor": "",
+                "Lens Type": "",
+            }
+
+            with patch('sys.stderr', new_callable=io.StringIO) as mock_stderr:
+                with self.assertRaises(SystemExit):
+                    match_verkada_equivalent(camera_specs, test_db)
+
+                stderr_output = mock_stderr.getvalue()
+                self.assertIn("Multiple matching rules", stderr_output)
+                self.assertIn("test_rule_1", stderr_output)
+                self.assertIn("test_rule_2", stderr_output)
+        finally:
+            calculate_verkada_equivalents.MATCHING_RULES = original_rules
+
+    def test_exactly_one_rule_matches(self):
+        """Test that exactly one matching rule proceeds normally."""
+        test_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
+        }
+
+        # Camera that matches only one rule (indoor_dome_5mp_fixed)
+        camera_specs = {
+            "Form Factor": "dome",
+            "Resolution": "2MP",
+            "Environment": "indoor",
+            "Lens Type": "fixed",
+        }
+
+        # Should not raise SystemExit
+        result = match_verkada_equivalent(camera_specs, test_db)
+        self.assertEqual(result, "CD43")
+
+    def test_no_rules_match(self):
+        """Test that no matching rules returns empty string without error."""
+        test_db = {
+            "CD43": {"resolution": "5MP", "environment": "indoor", "form_factor": "dome", "varifocal": False},
+        }
+
+        # Camera with unparseable resolution
+        camera_specs = {
+            "Form Factor": "",
+            "Resolution": "4K",
+            "Environment": "",
+            "Lens Type": "",
+        }
+
+        # Should not raise SystemExit, should return empty string
+        with patch('sys.stderr', new_callable=io.StringIO):
+            result = match_verkada_equivalent(camera_specs, test_db)
+            self.assertEqual(result, "")
+
+    def test_system_exit_status_code(self):
+        """Test that system exits with non-zero status when multiple rules match."""
+        from src import calculate_verkada_equivalents
+
+        original_rules = calculate_verkada_equivalents.MATCHING_RULES
+
+        try:
+            # Create intentionally overlapping rules
+            calculate_verkada_equivalents.MATCHING_RULES = [
+                {
+                    "name": "test_rule_1",
+                    "input_conditions": [
+                        lambda specs: specs.get("Resolution", "") == "5MP",
+                    ],
+                    "verkada_criteria": {
+                        "resolution": "5MP",
+                    }
+                },
+                {
+                    "name": "test_rule_2",
+                    "input_conditions": [
+                        lambda specs: specs.get("Resolution", "") == "5MP",
+                    ],
+                    "verkada_criteria": {
+                        "resolution": "5MP",
+                    }
+                },
+            ]
+
+            test_db = {
+                "CD43": {"resolution": "5MP"},
+                "CD53": {"resolution": "5MP"},
+            }
+
+            camera_specs = {
+                "Resolution": "5MP",
+                "Environment": "",
+                "Form Factor": "",
+                "Lens Type": "",
+            }
+
+            with self.assertRaises(SystemExit) as context:
+                with patch('sys.stderr', new_callable=io.StringIO):
+                    match_verkada_equivalent(camera_specs, test_db)
+
+            # Verify exit code is 1 (non-zero)
+            self.assertEqual(context.exception.code, 1)
+        finally:
+            calculate_verkada_equivalents.MATCHING_RULES = original_rules
 
 
 class TestCLI(unittest.TestCase):

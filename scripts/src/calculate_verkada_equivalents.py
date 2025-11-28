@@ -205,6 +205,7 @@ def check_resolution_gt(specs: dict, threshold: float) -> bool:
 
 # Matching rules in new declarative format
 # More specific rules first, then general fallback rules
+# IMPORTANT: Rules must be mutually exclusive - only one rule should match any given camera
 MATCHING_RULES = [
     # Specific rule: Outdoor dome cameras with 5MP or less and varifocal lens
     {
@@ -222,6 +223,7 @@ MATCHING_RULES = [
             "varifocal": True,
         }
     },
+    # Indoor dome cameras with 5MP or less and varifocal lens
     {
         "name": "indoor_dome_5mp_varifocal",
         "input_conditions": [
@@ -237,10 +239,44 @@ MATCHING_RULES = [
             "varifocal": True,
         }
     },
+    # Outdoor dome cameras with 5MP or less and fixed lens (non-varifocal)
+    {
+        "name": "outdoor_dome_5mp_fixed",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_lte(specs, 5.0),
+            lambda specs: specs.get("Environment", "").lower() == "outdoor",
+            lambda specs: specs.get("Lens Type", "").lower() != "varifocal",
+        ],
+        "verkada_criteria": {
+            "form_factor": "dome",
+            "resolution": "5MP",
+            "environment": "outdoor",
+            "varifocal": False,
+        }
+    },
+    # Indoor dome cameras with 5MP or less and fixed lens (non-varifocal)
+    {
+        "name": "indoor_dome_5mp_fixed",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_lte(specs, 5.0),
+            lambda specs: specs.get("Environment", "").lower() == "indoor",
+            lambda specs: specs.get("Lens Type", "").lower() != "varifocal",
+        ],
+        "verkada_criteria": {
+            "form_factor": "dome",
+            "resolution": "5MP",
+            "environment": "indoor",
+            "varifocal": False,
+        }
+    },
+    # Outdoor dome cameras with resolution between 5MP and 8.3MP
     {
         "name": "outdoor_dome_8mp",
         "input_conditions": [
             lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_gt(specs, 5.0),
             lambda specs: check_resolution_lte(specs, 8.3),
             lambda specs: specs.get("Environment", "").lower() == "outdoor",
         ],
@@ -250,10 +286,12 @@ MATCHING_RULES = [
             "environment": "outdoor",
         }
     },
+    # Indoor dome cameras with resolution between 5MP and 8.3MP
     {
         "name": "indoor_dome_8mp",
         "input_conditions": [
             lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_gt(specs, 5.0),
             lambda specs: check_resolution_lte(specs, 8.3),
             lambda specs: specs.get("Environment", "").lower() == "indoor",
         ],
@@ -263,8 +301,9 @@ MATCHING_RULES = [
             "environment": "indoor",
         }
     },
+    # 2 lens multisensor with 5MP or less
     {
-        "name": "5mp_2_lens_mutlisensor",
+        "name": "5mp_2_lens_multisensor",
         "input_conditions": [
             lambda specs: specs.get("Form Factor", "").lower() == "2 lens multisensor",
             lambda specs: check_resolution_lte(specs, 5.0),
@@ -289,6 +328,9 @@ def match_verkada_equivalent(camera_specs: dict, verkada_db: Optional[dict] = No
 
     Returns:
         Verkada model name (e.g., "CD43", "CD53-E", "CD63") or empty string if no match
+
+    Raises:
+        SystemExit: If multiple matching rules are found (exits with status code 1)
     """
     # Load Verkada database if not provided
     if verkada_db is None:
@@ -298,7 +340,9 @@ def match_verkada_equivalent(camera_specs: dict, verkada_db: Optional[dict] = No
             # If database can't be loaded, return empty string
             return ""
 
-    # Evaluate rules in order, return first match
+    # Evaluate all rules and collect matches
+    matching_rules = []
+
     for rule in MATCHING_RULES:
         try:
             # Check if all input conditions are satisfied
@@ -311,10 +355,26 @@ def match_verkada_equivalent(camera_specs: dict, verkada_db: Optional[dict] = No
                 # Query Verkada database with the criteria
                 verkada_model = find_verkada_match(verkada_db, rule["verkada_criteria"])
                 if verkada_model:
-                    return verkada_model
+                    matching_rules.append({
+                        "name": rule["name"],
+                        "model": verkada_model
+                    })
         except Exception:
             # If a rule fails, continue to next rule
             continue
+
+    # Check for multiple matches
+    if len(matching_rules) > 1:
+        rule_names = [r["name"] for r in matching_rules]
+        print(f"Error: Multiple matching rules found for camera specification:", file=sys.stderr)
+        print(f"  Camera: {camera_specs}", file=sys.stderr)
+        print(f"  Matching rules: {', '.join(rule_names)}", file=sys.stderr)
+        print(f"  Please refine the matching rules to ensure only one rule matches.", file=sys.stderr)
+        sys.exit(1)
+
+    # Return the single match or empty string
+    if len(matching_rules) == 1:
+        return matching_rules[0]["model"]
 
     # No match found
     return ""

@@ -37,3 +37,19 @@
   environment: indoor
   varifocal: false
   datasheet:
+
+- manufacturer: Verkada
+  model: CD63-E
+  form_factor: dome
+  resolution: 8MP
+  environment: outdoor
+  varifocal: true
+  datasheet:
+
+- manufacturer: Verkada
+  model: CY53-E
+  form_factor: 2 lens multisensor
+  resolution: 5MP
+  environment: outdoor
+  varifocal: true
+  datasheet:

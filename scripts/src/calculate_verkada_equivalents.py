@@ -237,6 +237,43 @@ MATCHING_RULES = [
             "varifocal": True,
         }
     },
+    {
+        "name": "outdoor_dome_8mp",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_lte(specs, 8.3),
+            lambda specs: specs.get("Environment", "").lower() == "outdoor",
+        ],
+        "verkada_criteria": {
+            "form_factor": "dome",
+            "resolution": "8MP",
+            "environment": "outdoor",
+        }
+    },
+    {
+        "name": "indoor_dome_8mp",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "dome",
+            lambda specs: check_resolution_lte(specs, 8.3),
+            lambda specs: specs.get("Environment", "").lower() == "indoor",
+        ],
+        "verkada_criteria": {
+            "form_factor": "dome",
+            "resolution": "8MP",
+            "environment": "indoor",
+        }
+    },
+    {
+        "name": "5mp_2_lens_mutlisensor",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "2 lens multisensor",
+            lambda specs: check_resolution_lte(specs, 5.0),
+        ],
+        "verkada_criteria": {
+            "form_factor": "2 lens multisensor",
+            "resolution": "5MP",
+        }
+    },
 
     # # General fallback rules based on resolution
     # # These match CD43 (5MP indoor dome) and CD63 (8MP indoor dome) as defaults

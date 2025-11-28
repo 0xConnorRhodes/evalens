@@ -167,14 +167,6 @@
 - manufacturer: i-PRO/Panasonic
   model: WV-S8574L
   varifocal: false
-  form_factor:
-  resolution:
-  channel_count:
-  environment:
-  datasheet:
-
-- manufacturer: i-PRO/Panasonic
-  model: WV-S8574L
   form_factor: 4 lens multisensor
   resolution: 8MP
   channel_count: 4

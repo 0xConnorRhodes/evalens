@@ -133,7 +133,7 @@
 - manufacturer: i-PRO/Panasonic
   model: WV-S25700-V2LN
   form_factor: dome
-  resolution: 4K
+  resolution: 8MP
   channel_count: 1
   environment: outdoor
   varifocal: true

@@ -274,31 +274,6 @@ MATCHING_RULES = [
             "resolution": "5MP",
         }
     },
-
-    # # General fallback rules based on resolution
-    # # These match CD43 (5MP indoor dome) and CD63 (8MP indoor dome) as defaults
-    # {
-    #     "name": "resolution_5mp_or_less",
-    #     "input_conditions": [
-    #         lambda specs: check_resolution_lte(specs, 5.0),
-    #     ],
-    #     "verkada_criteria": {
-    #         "resolution": "5MP",
-    #         "environment": "indoor",
-    #         "form_factor": "dome",
-    #     }
-    # },
-    # {
-    #     "name": "resolution_over_5mp",
-    #     "input_conditions": [
-    #         lambda specs: check_resolution_gt(specs, 5.0),
-    #     ],
-    #     "verkada_criteria": {
-    #         "resolution": "8MP",
-    #         "environment": "indoor",
-    #         "form_factor": "dome",
-    #     }
-    # },
 ]
 
 

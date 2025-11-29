@@ -8,4 +8,7 @@
     supported: true
   onvif_profile: unspecified
   also_matches:
-    - "SNC-DH140/140T"
+  - SNC-DH140/140T
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 1.88.00

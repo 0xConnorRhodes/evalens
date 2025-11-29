@@ -6,6 +6,9 @@
   varifocal: true
   resolution: 2MP
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-S2231L_2A-174FA-BB_1641888778.1711.pdf
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: V5.08
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2236L
@@ -15,6 +18,8 @@
   environment: indoor
   resolution: 2MP
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-11/WV-S2236L%20_%20i-PRO%20Global_R3_231129.pdf
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8530N
@@ -24,6 +29,9 @@
   environment: outdoor
   channel_count: 4
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-04/WV-S8530N%20_%20i-PRO%20Global_s_R1_230405.pdf
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '4.8'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2531LN
@@ -33,6 +41,9 @@
   channel_count: 1
   resolution: 2MP
   datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2016-09/WV-S2531LN_2A-172EA.pdf
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '5'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-X8570N
@@ -42,6 +53,8 @@
   channel_count: 4
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-04/WV-X8570N%20_%20i-PRO%20US_s_R1_230405.pdf
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S3131L
@@ -50,6 +63,9 @@
   resolution: 2MP
   varifocal: false
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s3131l
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '4.11'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2131L
@@ -59,6 +75,9 @@
   environment: indoor
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2131l
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '4.8'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8531N
@@ -67,6 +86,8 @@
   varifocal: true
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8531n
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2570L
@@ -75,6 +96,8 @@
   varifocal: true
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2570l
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2136LA
@@ -84,6 +107,9 @@
   environment: indoor
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2136la
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2270L
@@ -93,6 +119,9 @@
   resolution: 8MP
   channel_count: 1
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2270l
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '4.8'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S22700-V2L
@@ -102,6 +131,8 @@
   environment: indoor
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s22700-v2l
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2536L
@@ -111,6 +142,9 @@
   channel_count: 1
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2536l
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.3'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2536LN
@@ -120,6 +154,9 @@
   environment: outdoor
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2536ln
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.3'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S25700-V2L
@@ -129,6 +166,9 @@
   channel_count: 1
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s25700-v2l
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.33'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S25700-V2LN
@@ -138,6 +178,9 @@
   environment: outdoor
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s25700-v2ln
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.33'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-X8571N
@@ -146,6 +189,8 @@
   environment: outdoor
   varifocal: false
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-x8571n
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-U85402-V2L
@@ -154,6 +199,8 @@
   varifocal: true
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-u85402-v2l
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8544
@@ -163,6 +210,9 @@
   channel_count: 4
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8544
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.33'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8574L
@@ -172,6 +222,8 @@
   channel_count: 4
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8574l
+  verkada_hcl:
+    listed: false
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S85402-V2L
@@ -181,3 +233,5 @@
   environment: outdoor
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s85402-v2l
+  verkada_hcl:
+    listed: false

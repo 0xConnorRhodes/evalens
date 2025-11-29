@@ -150,10 +150,20 @@ except Exception as e:
         print("No model column selected. Exiting.")
         sys.exit(1)
 
-    manufacturer_col = iterfzf(headers, prompt="Select Manufacturer Column: ", **fzf_kwargs)
+    manufacturer_options = headers + ["Custom (enter your own)"]
+    manufacturer_col = iterfzf(manufacturer_options, prompt="Select Manufacturer Column: ", **fzf_kwargs)
     if not manufacturer_col:
         print("No manufacturer column selected. Exiting.")
         sys.exit(1)
+
+    # Handle custom manufacturer option
+    custom_manufacturer = None
+    if manufacturer_col == "Custom (enter your own)":
+        custom_manufacturer = input("Enter custom manufacturer name: ").strip()
+        if not custom_manufacturer:
+            print("No custom manufacturer entered. Exiting.")
+            sys.exit(1)
+        manufacturer_col = None  # Set to None since we're using custom value
 
     firmware_options = headers + ["None"]
     firmware_col = iterfzf(firmware_options, prompt="Select Firmware Column: ", **fzf_kwargs)
@@ -174,19 +184,39 @@ except Exception as e:
         reader = csv.DictReader(f)
         rows = list(reader)
 
-    model_counts = calculate_model_counts(rows, model_col, manufacturer_col, ip_col)
+    # Use custom manufacturer if provided, otherwise use column
+    if custom_manufacturer:
+        # When using custom manufacturer, we need to modify the count calculation
+        # to use the custom value instead of the column value
+        model_counts = {}
+        seen_ips = set()
+
+        for row in rows:
+            model = row.get(model_col, "").strip()
+            ip = row.get(ip_col, "").strip()
+
+            if model and ip and ip not in seen_ips:
+                seen_ips.add(ip)
+                key = (model, custom_manufacturer)
+                model_counts[key] = model_counts.get(key, 0) + 1
+    else:
+        model_counts = calculate_model_counts(rows, model_col, manufacturer_col, ip_col)
 
     if not model_counts:
         print("No valid camera models found after deduplication.")
         sys.exit(1)
 
     # 3. Determine manufacturer for YAML lookup
-    manufacturers = {manufacturer for (model, manufacturer), count in model_counts.items()}
+    if custom_manufacturer:
+        # Use the custom manufacturer value
+        manufacturers = {custom_manufacturer}
+    else:
+        manufacturers = {manufacturer for (model, manufacturer), count in model_counts.items()}
 
     if len(manufacturers) == 1:
-        # Single manufacturer detected
+        # Single manufacturer detected or custom manufacturer provided
         manufacturer = next(iter(manufacturers))
-        print(f"Detected manufacturer: {manufacturer}")
+        print(f"Using manufacturer: {manufacturer}")
 
         # Map common manufacturer names to YAML filenames
         manufacturer_mapping = {
@@ -249,7 +279,12 @@ except Exception as e:
     else:
         for row in rows:
             model = row.get(model_col, "").strip()
-            manufacturer_name = row.get(manufacturer_col, "").strip()
+
+            if custom_manufacturer:
+                manufacturer_name = custom_manufacturer
+            else:
+                manufacturer_name = row.get(manufacturer_col, "").strip()
+
             firmware = row.get(firmware_col, "").strip()
 
             if model and manufacturer_name and firmware:

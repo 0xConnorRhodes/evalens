@@ -30,3 +30,5 @@ Take a VMS export from a customer and generate output that can be pasted into th
 4. select the "Manufacturer" cell In the relevant section of the CCQ form
 5. in the sheets launch menu choose "Paste values only"
 
+### script options
+- if there is no firmware info in the vms export choose "None"

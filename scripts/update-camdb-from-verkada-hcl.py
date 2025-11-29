@@ -203,6 +203,10 @@ def update_camera_with_hcl(camera: Dict, hcl_match: Optional[Dict]) -> None:
             'listed': True
         }
 
+        # Check if notes contain "RTSP support only"
+        if hcl_match['notes'] and 'RTSP support only' in hcl_match['notes']:
+            verkada_hcl['rtsp_only'] = True
+
         # Add notes if available (strip trailing whitespace)
         if hcl_match['notes']:
             verkada_hcl['notes'] = hcl_match['notes'].rstrip()

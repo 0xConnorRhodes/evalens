@@ -55,16 +55,26 @@ def load_yaml_db(file_path: Path) -> dict:
     return lookup
 
 
-def get_compatibility_status(onvif_profile) -> str:
+def get_compatibility_status(specs) -> str:
     """
-    Determine compatibility status based on ONVIF profile.
+    Determine compatibility status based on Verkada HCL status or ONVIF profile.
 
     Args:
-        onvif_profile: ONVIF profile information from YAML (could be list, string, or other)
+        specs: Camera specifications dictionary from YAML
 
     Returns:
-        "ONVIF Profile S Conformant" if profile contains "S", otherwise "Unknown"
+        Compatibility status string based on HCL listing or ONVIF profile
     """
+    # First check if camera is listed in Verkada HCL
+    verkada_hcl = specs.get("verkada_hcl", {})
+    if verkada_hcl.get("listed"):
+        if verkada_hcl.get("rstp_only"):
+            return "Validated RTSP Camera in HCL"
+        else:
+            return "Part of the HCL"
+
+    # Fallback to ONVIF profile check
+    onvif_profile = specs.get("onvif_profile")
     if onvif_profile is None:
         return "Unknown"
 
@@ -311,15 +321,15 @@ except Exception as e:
     for (model, manufacturer_name), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):
         specs = db.get(model, {})
 
-        # Get compatibility based on ONVIF profile
-        onvif_profile = specs.get("onvif_profile")
-        compatibility = get_compatibility_status(onvif_profile)
+        # Get compatibility based on Verkada HCL status or ONVIF profile
+        compatibility = get_compatibility_status(specs)
 
         # Get firmware for this model
         firmware = model_firmware.get((model, manufacturer_name), "")
 
         # Determine additional notes
         additional_notes = ""
+        onvif_profile = specs.get("onvif_profile")
         if should_add_onvif_note(onvif_profile):
             additional_notes = "ONVIF listed in datasheet but profile unspecified"
 

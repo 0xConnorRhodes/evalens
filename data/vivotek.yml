@@ -27,18 +27,18 @@
 
 - manufacturer: Vivotek
   model: FD9367-EHTV-v2
-  form_factor:
-  resolution:
-  environment:
-  varifocal:
-  onvif_profile:
-  datasheet:
+  form_factor: dome
+  resolution: 2MP
+  environment: outdoor
+  varifocal: false
+  onvif_profile: ["G", "S", "T"]
+  datasheet: https://www.vivotek.com/products/network_cameras/dome/fd9367-ehtv-v2
 
 - manufacturer: Vivotek
   model: MA9322-EHTVL
-  form_factor:
-  resolution:
-  environment:
-  varifocal:
-  onvif_profile:
+  form_factor: 4 lens multisensor
+  resolution: 5MP
+  environment: outdoor
+  varifocal: true
+  onvif_profile: unspecified
   datasheet:

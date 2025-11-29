@@ -80,6 +80,21 @@ def get_compatibility_status(onvif_profile) -> str:
         return "Unknown"
 
 
+def should_add_onvif_note(onvif_profile) -> bool:
+    """
+    Determine if we should add a note about unspecified ONVIF profile.
+
+    Args:
+        onvif_profile: ONVIF profile information from YAML
+
+    Returns:
+        True if ONVIF profile is "unspecified", False otherwise
+    """
+    if isinstance(onvif_profile, str) and onvif_profile.lower() == "unspecified":
+        return True
+    return False
+
+
 def choose_from_camdb() -> str:
     """Placeholder function for future implementation of camdb manufacturer selection."""
     print("Choose from camdb functionality not yet implemented.")
@@ -303,6 +318,11 @@ except Exception as e:
         # Get firmware for this model
         firmware = model_firmware.get((model, manufacturer_name), "")
 
+        # Determine additional notes
+        additional_notes = ""
+        if should_add_onvif_note(onvif_profile):
+            additional_notes = "ONVIF listed in datasheet but profile unspecified"
+
         row = {
             "Manufacturer": manufacturer_name,
             "Model": model,
@@ -311,7 +331,7 @@ except Exception as e:
             "Firmware": firmware,
             " ": "",  # Blank column F (using space to differentiate)
             "Count": count,
-            "Additional Notes": "",
+            "Additional Notes": additional_notes,
         }
         output_rows.append(row)
 

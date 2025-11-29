@@ -122,7 +122,7 @@ def main():
 
     # Configure FZF environment
     current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
-    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=right:30%"
+    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=right:40%"
 
     # 1. Read Headers and Prompt for Column Mapping
     try:
@@ -170,19 +170,19 @@ except Exception as e:
             break
 
     # Column mapping
-    model_col = iterfzf(headers, prompt="Select the column containing Camera Models: ", **fzf_kwargs)
+    model_col = iterfzf(headers, prompt="Select Models Column: ", **fzf_kwargs)
     if not model_col:
         print("No model column selected. Exiting.")
         sys.exit(1)
 
-    manufacturer_col = iterfzf(headers, prompt="Select the column containing Manufacturer/Type: ", **fzf_kwargs)
+    manufacturer_col = iterfzf(headers, prompt="Select Manufacturer Column: ", **fzf_kwargs)
     if not manufacturer_col:
         print("No manufacturer column selected. Exiting.")
         sys.exit(1)
 
     # Only prompt for IP column if not auto-detected
     if not ip_col:
-        ip_col = iterfzf(headers, prompt="Select the column containing IP Address: ", **fzf_kwargs)
+        ip_col = iterfzf(headers, prompt="Select IP Address Column: ", **fzf_kwargs)
         if not ip_col:
             print("No IP address column selected. Exiting.")
             sys.exit(1)
@@ -287,7 +287,7 @@ except Exception as e:
         output_rows.append(row)
 
     # 6. Write Output
-    output_file = f"{args.input_csv.stem}-enriched{args.input_csv.suffix}"
+    output_file = f"{args.input_csv.stem}-output{args.input_csv.suffix}"
     fieldnames = ["Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent"]
 
     with open(output_file, "w", newline="") as f:

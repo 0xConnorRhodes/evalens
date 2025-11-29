@@ -6,7 +6,6 @@
   datasheet: https://netcamcenter.com/media/documents/docu_snysncdh140.pdf
   rtsp:
     supported: true
-  onvif:
-    notes: onvif listed, profile S not listed
+  onvif_profile: unspecified
   also_matches:
     - "SNC-DH140/140T"

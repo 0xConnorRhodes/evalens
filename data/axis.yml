@@ -45,8 +45,7 @@
   datasheet: https://www.use-ip.co.uk/datasheets/1343/axis_p1204_miniature_hdtv_network_camera_0531001.pdf
   rtsp:
     supported: true
-  onvif:
-    notes: listed, no profile S
+  onvif_profile: unspecified
   dates:
     release:
       source: https://www.axis.com/ftp/pub_soft/MPQT/P1204/5_40_12_2/P1204_5_40_12_2_release_notes.txt
@@ -86,8 +85,7 @@
   form_factor: fisheye
   resolution: 5MP
   datasheet: https://www.axis.com/dam/public/f1/3d/39/datasheet-axis-m3027-pve-network-camera-en-US-271755.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   dates:
     release:
       source: https://www.axis.com/files/press_releases/pr_m3037pve_en_1507..pdf
@@ -199,8 +197,7 @@
   form_factor: PTZ
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/12/d4/65/datasheet-axis-p5515-e-ptz-network-camera-en-US-269673.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   also_matches:
     - "P5515E"
   dates:
@@ -226,8 +223,7 @@
   form_factor: 3 lens multisensor
   resolution: 8MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   dates:
     release:
       year: 2015
@@ -238,8 +234,7 @@
   form_factor: 4 channel video encoder
   resolution: 2MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   notes: >
     2MP is the maximum channel resolution.  This product is designed to take streams from multiple access cameras
     and consolidate them down to one Ethernet port where they are streamed as if from one multi-sensor.
@@ -254,6 +249,7 @@
   form_factor: 3 lens multisensor
   resolution: 8MP
   datasheet: https://www.axis.com/dam/public/c4/c4/62/datasheet-axis-q3709-pve-network-camera-en-US-269422.pdf
+  onvif_profile: ["S"]
   dates:
     release:
       year: 2015
@@ -267,8 +263,7 @@
   environment: indoor
   varifocal: true
   datasheet: https://www.axis.com/dam/public/b7/bd/68/axis-p3224-lv-network-camera-en-US-203789.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   also_matches:
     - "P3224-LV/P3224-LVE"
   dates:
@@ -283,8 +278,7 @@
   varifocal: true
   environment: indoor
   datasheet: https://www.axis.com/dam/public/b7/bd/68/axis-p3224-lv-network-camera-en-US-203789.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   also_matches:
     - "P3214-V/P3214-VE"
   dates:
@@ -302,8 +296,7 @@
   datasheet: https://www.use-ip.co.uk/datasheets/636/axis_p3346ve_9mm_fixed_dome_ip_camera_with_vr_casing_0371001.pdf
   rtsp:
     supported: true
-  onvif:
-    notes: onvif listed but no profile_s mentioned
+  onvif_profile: unspecified
   also_matches:
     - "P3346/P3346V/P3346VE"
   dates:
@@ -319,8 +312,7 @@
   environment: outdoor
   varifocal: true
   datasheet: https://www.axis.com/dam/public/8d/a4/6f/datasheet-axis-p3367-ve-network-camera-en-US-270463.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   also_matches:
     - "P3367/P3367V/P3367VE"
   dates:
@@ -336,8 +328,7 @@
   datasheet: https://www.barcodesinc.com/media/pdf/Axis/p5534e.pdf?srsltid=AfmBOooUw0WpSoK9umD3RAhvdA17cywZPHfw0m3vG5nQdsqYCkUCmM_e
   rtsp:
     supported: true
-  onvif:
-    notes: onvif listed, profile s not mentioned
+  onvif_profile: unspecified
   also_matches:
     - "P5534/P5534E"
   dates:

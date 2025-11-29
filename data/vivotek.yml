@@ -1,0 +1,44 @@
+- manufacturer: Vivotek
+  model: FD9167-HT-v2
+  form_factor: dome
+  resolution: 2MP
+  environment: indoor
+  varifocal: false
+  onvif_profile: ["S", "G", "T"]
+  datasheet: https://www.vivotek.com/en-US/products/network_cameras/dome/fd9167-ht-v2?tab=spec
+
+- manufacturer: Vivotek
+  model: IB9387-EHTV-V3
+  form_factor: bullet
+  resolution: 5MP
+  environment: outdoor
+  varifocal: true
+  onvif_profile: ["G", "S", "T", "M"]
+  datasheet: https://www.vivotek.com/products/network_cameras/bullet/ib9387-ehtv-v3_--2*7-13*5_mm--
+
+- manufacturer: Vivotek
+  model: CC9380-HV-V2
+  form_factor:
+  resolution:
+  environment:
+  varifocal:
+  onvif_profile:
+  datasheet:
+
+- manufacturer: Vivotek
+  model: FD9367-EHTV-v2
+  form_factor:
+  resolution:
+  environment:
+  varifocal:
+  onvif_profile:
+  datasheet:
+
+- manufacturer: Vivotek
+  model: MA9322-EHTVL
+  form_factor:
+  resolution:
+  environment:
+  varifocal:
+  onvif_profile:
+  datasheet:

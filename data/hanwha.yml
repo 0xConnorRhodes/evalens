@@ -26,8 +26,7 @@
   channel_count: 1
   resolution: 3MP
   datasheet: https://hanwhavision.eu/wp-content/uploads/2023/01/EN-TNV-7010RC_E_DS_16082021.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: XND-6081RF
@@ -47,8 +46,7 @@
   channel_count: 1
   resolution: 8MP
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/DataSheet_PNF-9010RPNF-9010RVPNF-9010RVM_170406_EN.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: PNM-9030
@@ -56,8 +54,7 @@
   channel_count: 1
   resolution: 8MP
   datasheet: https://hanwhavisionamerica.com/product/pnm-9030v/
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: LND-6071R
@@ -65,8 +62,7 @@
   channel_count: 1
   resolution: 2MP
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/datasheet_lnd-6071r_180810.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: LNV-6071R
@@ -75,8 +71,7 @@
   channel_count: 1
   resolution: 2MP
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/datasheet_lnv-6071r_180810.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: XND-L6080R
@@ -84,8 +79,7 @@
   channel_count: 1
   resolution: 2MP
   datasheet: https://www.hanwhavision.com/en/products/camera/network/dome/xnd-l6080r/
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: SNV-8081R
@@ -93,8 +87,7 @@
   channel_count: 1
   resolution: 5MP
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/DataSheet_SNV-8081R_160215_EN.pdf
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: PNM-7000VD
@@ -103,8 +96,7 @@
   channel_count: 2
   resolution: 2MP
   datasheet: https://hanwhavisionamerica.com/product/pnm-7000vd/
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
 
 - manufacturer: Hanwha Techwin
   model: PND-9080R
@@ -112,8 +104,7 @@
   channel_count: 1
   resolution: 8MP
   datasheet: https://hanwhavisionamerica.com/product/pnd-9080r/
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   also_matches:
     - "PND-9080RN"
 
@@ -129,8 +120,7 @@
   channel_count: 4
   resolution: 2MP
   datasheet: https://hanwhavisionamerica.com/product/pnm-9084qz/
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   also_matches:
     - "PNM-9084RQZ"
 
@@ -146,8 +136,7 @@
   channel_count: 1
   resolution: 2MP
   datasheet: https://hanwhavisionamerica.com/product/xnv-6080r/
-  onvif:
-    profile_s: true
+  onvif_profile: ["S"]
   also_matches:
     - "XNV-6080/R"
 
@@ -157,8 +146,7 @@
   channel_count: 1
   resolution: 3MP
   datasheet: https://files.example.com/verkada_files/3pcam_datasheets/hanwha/DataSheet_SND-7080SND-7080F_200213_EN.pdf
-  onvif:
-    notes: not listed on datasheet
+  onvif_profile: unspecified
   rtsp:
     supported: true
   also_matches:

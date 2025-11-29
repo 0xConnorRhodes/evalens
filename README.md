@@ -8,5 +8,14 @@ yaml schema is:
 - on init, prompt with fzf to select manufacturers to be put into the in RAM db object
 - then perform key check on the big DB object that is created, and throw error if unauthorized keys present in the data.
 
+### onvif
+the key `onvif_profile` will have info on the profiles
+
+either `onvif_profile: ["S"]` or other if there are other
+
+or "unspecifed" if onvif support is listed but the profile cannot be verified
+
+or if no onvif support, "none"
+
 ## Research Workload
 - manufacturer name should be the same as the name in the HCL

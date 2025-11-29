@@ -17,5 +17,16 @@ or "unspecifed" if onvif support is listed but the profile cannot be verified
 
 or if no onvif support, "none"
 
-## Research Workload
+## Research Workflow
 - manufacturer name should be the same as the name in the HCL
+
+# Scripts
+## generate-ccq-form-from-streamsheet.py
+Take a VMS export from a customer and generate output that can be pasted into the [command connector qualification form](https://docs.google.com/spreadsheets/d/1XteX9j8IvMnqzXWwrV6G14UDZpQ7dHNWzU9RG-wadl8/edit?gid=319132717#gid=319132717)
+
+1. run the script
+2. open the output csv in Numbers
+3. Copy all cells
+4. select the "Manufacturer" cell In the relevant section of the CCQ form
+5. in the sheets launch menu choose "Paste values only"
+

@@ -14,7 +14,7 @@ The output contains camera manufacturer, model, compatibility, firmware informat
 
 Requirements:
 - Input CSV file with camera data (similar to testfiles/Verkada_cigms.csv)
-- Outputs CSV with columns: Manufacturer, Model, Compatibility, Firmware, Count, Additional Notes
+- Outputs CSV with columns: Manufacturer, Model, Compatibility, (blank), Firmware, (blank), Count, Additional Notes
 - Count calculation uses IP-based deduplication
 - Compatibility information is pulled from YAML data files based on ONVIF profiles
 """
@@ -266,7 +266,9 @@ except Exception as e:
             "Manufacturer": manufacturer_name,
             "Model": model,
             "Compatibility": compatibility,
+            "": "",  # Blank column D
             "Firmware": firmware,
+            " ": "",  # Blank column F (using space to differentiate)
             "Count": count,
             "Additional Notes": "",
         }
@@ -274,7 +276,8 @@ except Exception as e:
 
     # 6. Write Output
     output_file = f"{args.input_csv.stem}-ccq-form{args.input_csv.suffix}"
-    fieldnames = ["Manufacturer", "Model", "Compatibility", "Firmware", "Count", "Additional Notes"]
+    # add blank columns D and F to match Sergio's template sheet for pasting
+    fieldnames = ["Manufacturer", "Model", "", "Compatibility", "Firmware", " ", "Count", "Additional Notes"]
 
     with open(output_file, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)

@@ -329,9 +329,13 @@ except Exception as e:
 
         # Determine additional notes
         additional_notes = ""
-        onvif_profile = specs.get("onvif_profile")
-        if should_add_onvif_note(onvif_profile):
-            additional_notes = "ONVIF listed in datasheet but profile unspecified"
+
+        # Only add ONVIF notes if camera is not in HCL (i.e., compatibility was determined by ONVIF)
+        verkada_hcl = specs.get("verkada_hcl", {})
+        if not verkada_hcl.get("listed"):
+            onvif_profile = specs.get("onvif_profile")
+            if should_add_onvif_note(onvif_profile):
+                additional_notes = "ONVIF listed in datasheet but profile unspecified"
 
         row = {
             "Manufacturer": manufacturer_name,

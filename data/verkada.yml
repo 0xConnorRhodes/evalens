@@ -39,6 +39,14 @@
   datasheet:
 
 - manufacturer: Verkada
+  model: CD43-E
+  form_factor: dome
+  resolution: 5MP
+  environment: outdoor
+  varifocal: false
+  datasheet:
+
+- manufacturer: Verkada
   model: CD53
   form_factor: dome
   resolution: 5MP

@@ -18,12 +18,12 @@
 
 - manufacturer: Vivotek
   model: CC9380-HV-V2
-  form_factor:
-  resolution:
-  environment:
-  varifocal:
-  onvif_profile:
-  datasheet:
+  form_factor: fisheye
+  resolution: 5MP
+  environment: outdoor
+  varifocal: false
+  onvif_profile: ["G", "S", "T", "M"]
+  datasheet: https://www.vivotek.com/products/network_cameras/panoramic/cc9380-hv-v2
 
 - manufacturer: Vivotek
   model: FD9367-EHTV-v2

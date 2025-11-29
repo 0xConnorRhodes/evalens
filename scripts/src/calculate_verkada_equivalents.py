@@ -328,6 +328,26 @@ MATCHING_RULES = [
             "resolution": "8MP",
         }
     },
+    {
+        "name": "fisheye",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "fisheye",
+        ],
+        "verkada_criteria": {
+            "form_factor": "fisheye",
+        }
+    },
+    {
+        "name": "5mp_bullet",
+        "input_conditions": [
+            lambda specs: specs.get("Form Factor", "").lower() == "bullet",
+            lambda specs: check_resolution_lte(specs, 5.0),
+        ],
+        "verkada_criteria": {
+            "form_factor": "bullet",
+            "resolution": "5MP",
+        }
+    },
 ]
 
 

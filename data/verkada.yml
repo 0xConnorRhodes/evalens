@@ -15,6 +15,22 @@
   datasheet:
 
 - manufacturer: Verkada
+  model: CB52-E
+  form_factor: bullet
+  resolution: 5MP
+  environment: outdoor
+  varifocal: true
+  datasheet:
+
+- manufacturer: Verkada
+  model: CF83-E
+  form_factor: fisheye
+  resolution:
+  environment: outdoor
+  varifocal: false
+  datasheet:
+
+- manufacturer: Verkada
   model: CD43
   form_factor: dome
   resolution: 5MP

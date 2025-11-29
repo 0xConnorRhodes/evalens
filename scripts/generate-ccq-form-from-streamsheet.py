@@ -155,7 +155,8 @@ except Exception as e:
         print("No manufacturer column selected. Exiting.")
         sys.exit(1)
 
-    firmware_col = iterfzf(headers, prompt="Select Firmware Column: ", **fzf_kwargs)
+    firmware_options = headers + ["None"]
+    firmware_col = iterfzf(firmware_options, prompt="Select Firmware Column: ", **fzf_kwargs)
     if not firmware_col:
         print("No firmware column selected. Exiting.")
         sys.exit(1)
@@ -241,15 +242,20 @@ except Exception as e:
 
     # Get firmware information for each model by finding first occurrence
     model_firmware = {}
-    for row in rows:
-        model = row.get(model_col, "").strip()
-        manufacturer_name = row.get(manufacturer_col, "").strip()
-        firmware = row.get(firmware_col, "").strip()
+    if firmware_col == "None":
+        # If user selected "None", use default message for all models
+        for (model, manufacturer_name), count in model_counts.items():
+            model_firmware[(model, manufacturer_name)] = "Customer did not provide this information in their VMS export"
+    else:
+        for row in rows:
+            model = row.get(model_col, "").strip()
+            manufacturer_name = row.get(manufacturer_col, "").strip()
+            firmware = row.get(firmware_col, "").strip()
 
-        if model and manufacturer_name and firmware:
-            key = (model, manufacturer_name)
-            if key not in model_firmware:
-                model_firmware[key] = firmware
+            if model and manufacturer_name and firmware:
+                key = (model, manufacturer_name)
+                if key not in model_firmware:
+                    model_firmware[key] = firmware
 
     # Sort by count descending
     for (model, manufacturer_name), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):

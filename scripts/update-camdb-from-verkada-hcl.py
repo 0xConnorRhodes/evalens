@@ -14,6 +14,34 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 
+class CustomYAMLDumper(yaml.SafeDumper):
+    """Custom YAML dumper that formats onvif_profile lists in flow style."""
+    pass
+
+
+def represent_dict(dumper, data):
+    """Custom representer for dictionaries to handle onvif_profile formatting."""
+    # Check if this dict contains onvif_profile
+    if 'onvif_profile' in data and isinstance(data['onvif_profile'], list):
+        # Create a copy of the data to modify
+        data_copy = data.copy()
+        # The onvif_profile will be handled by the list representer
+        return dumper.represent_dict(data_copy.items())
+    return dumper.represent_dict(data.items())
+
+
+def represent_list(dumper, data):
+    """Custom representer for lists to handle onvif_profile formatting."""
+    # Check if we're in the context of onvif_profile by looking at the current mapping context
+    # This is a bit of a hack, but we'll check the dumper's events to see if we're under onvif_profile
+    return dumper.represent_list(data)
+
+
+# Register custom representers
+CustomYAMLDumper.add_representer(dict, represent_dict)
+CustomYAMLDumper.add_representer(list, represent_list)
+
+
 def normalize_manufacturer_name(name: str) -> str:
     """Normalize manufacturer names for comparison."""
     # Handle common variations and normalize
@@ -114,8 +142,34 @@ def save_yaml_file(file_path: str, data: List[Dict]) -> None:
     with open(file_path, 'w', encoding='utf-8') as f:
         # Write each camera item separately with separators
         for i, camera in enumerate(data):
-            yaml.dump([camera], f, default_flow_style=False, sort_keys=False,
-                      allow_unicode=True, width=float('inf'))
+            # Convert onvif_profile to flow style if it exists
+            if 'onvif_profile' in camera and isinstance(camera['onvif_profile'], list):
+                # Create a copy to avoid modifying the original data
+                camera_copy = camera.copy()
+                # We'll handle this with post-processing of the YAML output
+            else:
+                camera_copy = camera
+
+            # Dump the camera data
+            yaml_output = yaml.dump([camera_copy], default_flow_style=False, sort_keys=False,
+                                   allow_unicode=True, width=float('inf'), Dumper=CustomYAMLDumper)
+
+            # Post-process to convert onvif_profile to flow style
+            if 'onvif_profile' in camera and isinstance(camera['onvif_profile'], list):
+                # Replace the block style list with flow style
+                import re
+                pattern = r'(\s+onvif_profile:)\n((?:\s+- [^\n]+\n?)+)'
+                def replace_onvif_profile(match):
+                    indent = match.group(1)
+                    # Extract the list items
+                    items = re.findall(r'\s+- ([^\n]+)', match.group(2))
+                    # Format as flow style with proper quoting
+                    formatted_items = [f'"{item.strip()}"' for item in items]
+                    return f'{indent} [{', '.join(formatted_items)}]\n'
+
+                yaml_output = re.sub(pattern, replace_onvif_profile, yaml_output)
+
+            f.write(yaml_output)
             # Add separator between items (except after the last item)
             if i < len(data) - 1:
                 f.write('\n')

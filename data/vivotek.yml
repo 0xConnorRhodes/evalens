@@ -4,10 +4,7 @@
   resolution: 2MP
   environment: indoor
   varifocal: false
-  onvif_profile:
-  - S
-  - G
-  - T
+  onvif_profile: ["S", "G", "T"]
   datasheet: https://www.vivotek.com/en-US/products/network_cameras/dome/fd9167-ht-v2?tab=spec
   verkada_hcl:
     listed: false
@@ -18,11 +15,7 @@
   resolution: 5MP
   environment: outdoor
   varifocal: true
-  onvif_profile:
-  - G
-  - S
-  - T
-  - M
+  onvif_profile: ["G", "S", "T", "M"]
   datasheet: https://www.vivotek.com/products/network_cameras/bullet/ib9387-ehtv-v3_--2*7-13*5_mm--
   verkada_hcl:
     listed: false
@@ -33,11 +26,7 @@
   resolution: 5MP
   environment: outdoor
   varifocal: false
-  onvif_profile:
-  - G
-  - S
-  - T
-  - M
+  onvif_profile: ["G", "S", "T", "M"]
   datasheet: https://www.vivotek.com/products/network_cameras/panoramic/cc9380-hv-v2
   verkada_hcl:
     listed: true
@@ -49,10 +38,7 @@
   resolution: 2MP
   environment: outdoor
   varifocal: false
-  onvif_profile:
-  - G
-  - S
-  - T
+  onvif_profile: ["G", "S", "T"]
   datasheet: https://www.vivotek.com/products/network_cameras/dome/fd9367-ehtv-v2
   verkada_hcl:
     listed: false

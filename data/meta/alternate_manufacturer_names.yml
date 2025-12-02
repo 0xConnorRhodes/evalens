@@ -1,0 +1,5 @@
+panasonic:
+  file: panasonic.yml
+  names:
+    - "panasonic"
+    - "Panasonic / i-PRO"

@@ -17,6 +17,8 @@ Requirements:
 - Outputs CSV with columns: Manufacturer, Model, Compatibility, (blank), Firmware, (blank), Count, Additional Notes
 - Count calculation uses IP-based deduplication
 - Compatibility information is pulled from YAML data files based on ONVIF profiles
+- Manufacturer name lookup requires entry in alternate_manufacturer_names.yml (case-insensitive matching)
+- Script will error if manufacturer is not found in alternate_manufacturer_names.yml
 """
 
 import argparse
@@ -30,6 +32,35 @@ import yaml
 from iterfzf import iterfzf
 
 from src.count_calculator import calculate_model_counts
+
+
+def load_alternate_manufacturer_names(data_dir: Path) -> dict:
+    """
+    Load alternate manufacturer names mapping from YAML.
+
+    Returns a dict mapping lowercase manufacturer names to their YAML file names.
+    """
+    alt_names_file = data_dir / "meta" / "alternate_manufacturer_names.yml"
+
+    if not alt_names_file.exists():
+        print(f"Warning: Alternate names file {alt_names_file} not found.")
+        return {}
+
+    with open(alt_names_file, "r") as f:
+        data = yaml.safe_load(f)
+
+    # Build a lookup dict: lowercase name -> yaml filename
+    name_to_file = {}
+    if data:
+        for manufacturer_key, config in data.items():
+            yaml_file = config.get("file")
+            names = config.get("names", [])
+
+            if yaml_file:
+                for name in names:
+                    name_to_file[name.lower()] = yaml_file.replace(".yml", "")
+
+    return name_to_file
 
 
 def load_yaml_db(file_path: Path) -> dict:
@@ -232,6 +263,11 @@ except Exception as e:
         sys.exit(1)
 
     # 3. Determine manufacturer for YAML lookup
+    data_dir = Path.home() / "code" / "camdb" / "data"
+
+    # Load alternate manufacturer names mapping
+    alt_names_lookup = load_alternate_manufacturer_names(data_dir)
+
     if custom_manufacturer:
         # Use the custom manufacturer value
         manufacturers = {custom_manufacturer}
@@ -243,17 +279,13 @@ except Exception as e:
         manufacturer = next(iter(manufacturers))
         print(f"Using manufacturer: {manufacturer}")
 
-        # Map common manufacturer names to YAML filenames
-        manufacturer_mapping = {
-            "VIVOTEK": "vivotek",
-            "Panasonic": "panasonic",
-            "i-PRO": "panasonic",
-            "Sony": "sony",
-            "Axis": "axis",
-            "Hanwha": "hanwha"
-        }
+        # Lookup manufacturer in alternate names (case-insensitive)
+        yaml_name = alt_names_lookup.get(manufacturer.lower())
 
-        yaml_name = manufacturer_mapping.get(manufacturer, manufacturer.lower())
+        if not yaml_name:
+            print(f"Error: Manufacturer '{manufacturer}' not found in alternate_manufacturer_names.yml")
+            print(f"Please add an entry for this manufacturer in {data_dir / 'meta' / 'alternate_manufacturer_names.yml'}")
+            sys.exit(1)
 
     else:
         # Multiple manufacturers - let user choose
@@ -273,18 +305,15 @@ except Exception as e:
             if not yaml_name:
                 sys.exit(1)
         else:
-            manufacturer_mapping = {
-                "VIVOTEK": "vivotek",
-                "Panasonic": "panasonic",
-                "i-PRO": "panasonic",
-                "Sony": "sony",
-                "Axis": "axis",
-                "Hanwha": "hanwha"
-            }
-            yaml_name = manufacturer_mapping.get(selected_manufacturer, selected_manufacturer.lower())
+            # Lookup manufacturer in alternate names (case-insensitive)
+            yaml_name = alt_names_lookup.get(selected_manufacturer.lower())
+
+            if not yaml_name:
+                print(f"Error: Manufacturer '{selected_manufacturer}' not found in alternate_manufacturer_names.yml")
+                print(f"Please add an entry for this manufacturer in {data_dir / 'meta' / 'alternate_manufacturer_names.yml'}")
+                sys.exit(1)
 
     # 4. Load YAML database
-    data_dir = Path.home() / "code" / "camdb" / "data"
     yaml_file = data_dir / f"{yaml_name}.yml"
 
     db = load_yaml_db(yaml_file)

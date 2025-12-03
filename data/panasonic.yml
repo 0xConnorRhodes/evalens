@@ -87,6 +87,7 @@
   resolution: 2MP
   varifocal: true
   environment: outdoor
+  onvif_profile: ["G", "S",]
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8531n
   verkada_hcl:
     listed: false
@@ -189,6 +190,7 @@
   resolution: 8MP
   form_factor: 4 lens multisensor
   environment: outdoor
+  onvif_profile: ["G", "S"]
   varifocal: false
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-x8571n
   verkada_hcl:
@@ -221,6 +223,7 @@
   varifocal: false
   form_factor: 4 lens multisensor
   resolution: 8MP
+  onvif_profile: ["G", "M", "S", "T"]
   channel_count: 4
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8574l

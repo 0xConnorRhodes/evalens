@@ -19,6 +19,7 @@ Requirements:
 - Compatibility information is pulled from YAML data files based on ONVIF profiles
 - Manufacturer name lookup requires entry in alternate_manufacturer_names.yml (case-insensitive matching)
 - Script will error if manufacturer is not found in alternate_manufacturer_names.yml
+- Optional --accept-duplicate-ips flag allows counting all cameras even when the same IP address appears with different models or manufacturers (useful for cameras on different networks sharing IPs)
 """
 
 import argparse
@@ -145,6 +146,11 @@ def choose_from_camdb() -> str:
 def main():
     parser = argparse.ArgumentParser(description="Generate CCQ form from stream sheet CSV.")
     parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
+    parser.add_argument(
+        "--accept-duplicate-ips",
+        action="store_true",
+        help="Accept and count all cameras even when the same IP address appears with different models or manufacturers (useful for cameras on different networks sharing IPs)"
+    )
     args = parser.parse_args()
 
     if not args.input_csv.exists():
@@ -244,19 +250,28 @@ except Exception as e:
     if custom_manufacturer:
         # When using custom manufacturer, we need to modify the count calculation
         # to use the custom value instead of the column value
-        model_counts = {}
-        seen_ips = set()
-
+        # Create temporary rows with custom manufacturer for counting
+        temp_rows = []
         for row in rows:
-            model = row.get(model_col, "").strip()
-            ip = row.get(ip_col, "").strip()
+            temp_row = row.copy()
+            temp_row["_custom_manufacturer"] = custom_manufacturer
+            temp_rows.append(temp_row)
 
-            if model and ip and ip not in seen_ips:
-                seen_ips.add(ip)
-                key = (model, custom_manufacturer)
-                model_counts[key] = model_counts.get(key, 0) + 1
+        model_counts = calculate_model_counts(
+            temp_rows,
+            model_col,
+            "_custom_manufacturer",
+            ip_col,
+            accept_duplicate_ips=args.accept_duplicate_ips
+        )
     else:
-        model_counts = calculate_model_counts(rows, model_col, manufacturer_col, ip_col)
+        model_counts = calculate_model_counts(
+            rows,
+            model_col,
+            manufacturer_col,
+            ip_col,
+            accept_duplicate_ips=args.accept_duplicate_ips
+        )
 
     if not model_counts:
         print("No valid camera models found after deduplication.")

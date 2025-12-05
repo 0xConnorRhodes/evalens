@@ -53,6 +53,7 @@
   form_factor: 4 lens multisensor
   resolution: 8MP
   channel_count: 4
+  onvif_profile: unspecified
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-04/WV-X8570N%20_%20i-PRO%20US_s_R1_230405.pdf
   verkada_hcl:
@@ -96,6 +97,7 @@
   model: WV-S2570L
   resolution: 8MP
   form_factor: dome
+  onvif_profile: unspecified
   varifocal: true
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s2570l
@@ -132,6 +134,7 @@
   resolution: 8MP
   channel_count: 1
   environment: indoor
+  onvif_profile: ["G", "M", "S", "T"]
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s22700-v2l
   verkada_hcl:
@@ -200,6 +203,7 @@
   model: WV-U85402-V2L
   resolution: 4MP
   form_factor: 2 lens multisensor
+  onvif_profile: ["G", "S", "T"]
   varifocal: true
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-u85402-v2l

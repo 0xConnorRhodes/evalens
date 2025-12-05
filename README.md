@@ -32,3 +32,6 @@ Take a VMS export from a customer and generate output that can be pasted into th
 
 ### script options
 - if there is no firmware info in the vms export choose "None"
+
+# Todo
+- [ ] normalize manufacturer names in the ccq output so they're all panasonic, for instance instead of half that and half "panasonic / ipro"

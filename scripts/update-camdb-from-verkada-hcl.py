@@ -271,6 +271,7 @@ def main():
     # Manufacturer file mapping (YAML filename -> manufacturer key)
     manufacturer_files = {
         'axis.yml': 'axis',
+        'bosch.yml': 'bosch',
         'hanwha.yml': 'hanwha',
         'panasonic.yml': 'panasonic',
         'sony.yml': 'sony',

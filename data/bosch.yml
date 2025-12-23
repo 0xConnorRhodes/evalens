@@ -1,38 +1,94 @@
 - manufacturer: Bosch
   model: NBE-5703-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDE-3503-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDE-3703-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDE-4502-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDE-5503-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDE-5703-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDI-4502-A
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDI-4502-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDI-4512-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDI-50022-A3
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDM-7702-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDM-7703-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDN-50022-A3
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDS-5703-F360
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDS-5703-F360LE
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NDV-5703-AL
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NTV-3502-F02L
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NUC-52051-F0
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Bosch
   model: NUC-52051-F0E
+  verkada_hcl:
+    listed: false

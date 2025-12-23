@@ -4,6 +4,8 @@ Update CAMDB YAML files with Verkada Hardware Compatibility List (HCL) informati
 
 This script reads the Verkada Command Connector Compatibility CSV file and updates
 the camera database YAML files with verkada_hcl information for each camera model.
+
+HCL file is located in testfiles/Verkada Command Connector Compatibility.csv
 """
 
 import csv

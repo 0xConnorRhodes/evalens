@@ -88,7 +88,7 @@
   resolution: 2MP
   varifocal: true
   environment: outdoor
-  onvif_profile: ["G", "S",]
+  onvif_profile: ["G", "S"]
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8531n
   verkada_hcl:
     listed: false

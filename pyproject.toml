@@ -5,5 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "ipython>=9.8.0",
     "pyyaml>=6.0.3",
+    "rich>=14.2.0",
 ]

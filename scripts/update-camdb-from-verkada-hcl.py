@@ -55,7 +55,8 @@ def normalize_manufacturer_name(name: str) -> str:
         "hanwha techwin": "hanwha",
         "i-pro/panasonic": "panasonic",
         "sony": "sony",
-        "vivotek": "vivotek"
+        "vivotek": "vivotek",
+        "bosch": "bosch"
     }
 
     for full_name, short_name in mappings.items():

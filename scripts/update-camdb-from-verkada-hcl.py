@@ -5,7 +5,7 @@ Update CAMDB YAML files with Verkada Hardware Compatibility List (HCL) informati
 This script reads the Verkada Command Connector Compatibility CSV file and updates
 the camera database YAML files with verkada_hcl information for each camera model.
 
-HCL file is located in testfiles/Verkada Command Connector Compatibility.csv
+HCL file is located in working_files/Verkada Command Connector Compatibility.csv
 """
 
 import csv
@@ -266,7 +266,7 @@ def main():
     # Paths
     script_dir = Path(__file__).parent
     project_root = script_dir.parent
-    csv_path = project_root / "testfiles" / "Verkada Command Connector Compatibility.csv"
+    csv_path = project_root / "working_files" / "Verkada Command Connector Compatibility.csv"
     data_dir = project_root / "data"
 
     # Manufacturer file mapping (YAML filename -> manufacturer key)

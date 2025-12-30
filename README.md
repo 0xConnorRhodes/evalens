@@ -21,6 +21,14 @@ or if no onvif support, "none"
 - manufacturer name should be the same as the name in the HCL
 
 # Scripts
+## merge-missing-models.py
+Take a (mutli-manufacturer) csv and add any models that aren't currenly in the appropriate yaml file into 
+that yaml file. (all info apart from manufacturer and model name is blank)
+
+Then call update-camdb-from-verkada-hcl.py so that the new models can have HCL info updated
+
+`scripts/merge-missing-models.py <filename>.csv`
+
 ## generate-ccq-form-from-streamsheet.py
 Take a VMS export from a customer and generate output that can be pasted into the [command connector qualification form](https://docs.google.com/spreadsheets/d/1XteX9j8IvMnqzXWwrV6G14UDZpQ7dHNWzU9RG-wadl8/edit?gid=319132717#gid=319132717)
 

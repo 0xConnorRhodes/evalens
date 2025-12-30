@@ -43,3 +43,7 @@ Take a VMS export from a customer and generate output that can be pasted into th
 
 # Todo
 - [ ] normalize manufacturer names in the ccq output so they're all panasonic, for instance instead of half that and half "panasonic / ipro"
+
+# Verkada HCL
+Note that the Verkada HCL csv is built using frontend js dynamically when you click the download button. Because of this, I've opted not to automate downloading it. It is recommended that you download a fresh copy and place it with the filename "Verkada Command Connector Compatibility.csv" into `working_files/` each new day you run the script to ensure up-to-date information.
+

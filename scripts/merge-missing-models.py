@@ -9,9 +9,9 @@
 """
 Merge Missing Models
 
-Script to find camera models in a CSV that aren't in the manufacturer's yml file.
-Phase 1: Find and print missing models.
-Future phases will add functionality to merge missing models into yaml files.
+Script to find camera models in a CSV that aren't in the manufacturer's yml file
+and add them with minimal data (manufacturer and model). After adding models,
+optionally runs update-camdb-from-verkada-hcl.py to populate HCL data.
 """
 
 import argparse
@@ -19,6 +19,7 @@ import csv
 import sys
 import shlex
 import os
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -55,9 +56,76 @@ def load_yaml_models(yaml_file: Path) -> set:
     return models
 
 
+def load_yaml_file(yaml_file: Path) -> list:
+    """
+    Load all entries from a YAML file.
+
+    Args:
+        yaml_file: Path to the YAML file
+
+    Returns:
+        List of camera entries
+    """
+    if not yaml_file.exists():
+        return []
+
+    with open(yaml_file, "r") as f:
+        return yaml.safe_load(f) or []
+
+
+def save_yaml_file(yaml_file: Path, data: list) -> None:
+    """
+    Save data to a YAML file with proper formatting.
+
+    Args:
+        yaml_file: Path to the YAML file
+        data: List of camera entries
+    """
+    with open(yaml_file, "w") as f:
+        # Write each camera item separately with separators
+        for i, camera in enumerate(data):
+            yaml_output = yaml.dump(
+                [camera],
+                default_flow_style=False,
+                sort_keys=False,
+                allow_unicode=True,
+                width=float("inf"),
+            )
+            f.write(yaml_output)
+            # Add separator between items (except after the last item)
+            if i < len(data) - 1:
+                f.write("\n")
+
+
+def create_camera_entry(manufacturer: str, model: str) -> dict:
+    """
+    Create a minimal camera entry with manufacturer and model.
+
+    Args:
+        manufacturer: Camera manufacturer name
+        model: Camera model number
+
+    Returns:
+        Dictionary with minimal camera data
+    """
+    return {"manufacturer": manufacturer, "model": model}
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Find camera models in CSV that aren't in the manufacturer's yml file.")
+    parser = argparse.ArgumentParser(
+        description="Find camera models in CSV that aren't in the manufacturer's yml file and add them."
+    )
     parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview changes without writing to files",
+    )
+    parser.add_argument(
+        "--no-update-hcl",
+        action="store_true",
+        help="Skip calling update-camdb-from-verkada-hcl.py after adding models",
+    )
     args = parser.parse_args()
 
     if not args.input_csv.exists():
@@ -151,6 +219,8 @@ except Exception as e:
 
     # Find missing models for each manufacturer
     all_missing = {}
+    yaml_files_to_update = {}
+
     for manufacturer in sorted(manufacturers):
         yaml_name = manufacturer_to_yaml.get(manufacturer)
         if not yaml_name:
@@ -175,6 +245,7 @@ except Exception as e:
         missing = csv_models - yaml_models
         if missing:
             all_missing[manufacturer] = sorted(missing)
+            yaml_files_to_update[manufacturer] = (yaml_file, sorted(missing))
 
     # Print results
     if all_missing:
@@ -186,6 +257,60 @@ except Exception as e:
             for model in models:
                 print(f"  - {model}")
             print()
+
+        if args.dry_run:
+            print("DRY RUN: Would add the above models to their respective YAML files.")
+            print("Run again without --dry-run to make changes.")
+            return
+
+        # Add missing models to YAML files
+        print("Adding missing models to YAML files...")
+        for manufacturer, (yaml_file, models) in yaml_files_to_update.items():
+            print(f"  Updating {yaml_file.name} with {len(models)} new models...")
+
+            # Load existing data
+            existing_data = load_yaml_file(yaml_file)
+
+            # Get proper manufacturer name from existing data
+            proper_manufacturer_name = manufacturer
+            if existing_data:
+                proper_manufacturer_name = existing_data[0].get("manufacturer", manufacturer)
+
+            # Add new models
+            for model in models:
+                new_entry = create_camera_entry(proper_manufacturer_name, model)
+                existing_data.append(new_entry)
+
+            # Save updated data
+            save_yaml_file(yaml_file, existing_data)
+            print(f"    Added {len(models)} models for {manufacturer}")
+
+        print("\nMissing models added successfully.")
+
+        # Update HCL data using the update script
+        if not args.no_update_hcl:
+            hcl_csv = Path(__file__).parent.parent / "testfiles" / "Verkada Command Connector Compatibility.csv"
+            if not hcl_csv.exists():
+                print("\nSkipping HCL update: HCL CSV file not found at:")
+                print(f"  {hcl_csv}")
+                print("To update HCL data later, place the Verkada HCL CSV in testfiles/ and run update-camdb-from-verkada-hcl.py")
+            else:
+                print("\nUpdating HCL data for newly added models...")
+                update_script = Path(__file__).parent / "update-camdb-from-verkada-hcl.py"
+                try:
+                    result = subprocess.run(
+                        ["uv", "run", str(update_script)],
+                        capture_output=True,
+                        text=True,
+                        cwd=Path(__file__).parent.parent,
+                    )
+                    print(result.stdout)
+                    if result.returncode != 0:
+                        print(f"Warning: HCL update script returned non-zero exit code")
+                except Exception as e:
+                    print(f"Warning: Failed to run HCL update script: {e}")
+        else:
+            print("\nSkipping HCL update (--no-update-hcl flag was set).")
     else:
         print("\nNo missing models found. All CSV models are in the yml files.")
 

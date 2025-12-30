@@ -404,3 +404,55 @@
       year: 2013
   verkada_hcl:
     listed: false
+
+- manufacturer: Axis Communications
+  model: '3011'
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: '3014'
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 5.51.7.6
+
+- manufacturer: Axis Communications
+  model: 3024-L
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 5.51.7.6
+
+- manufacturer: Axis Communications
+  model: '3025'
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 5.51.5.2
+
+- manufacturer: Axis Communications
+  model: 3047-P
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 8.40.37
+
+- manufacturer: Axis Communications
+  model: 3105-L
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 9.70.1.5
+
+- manufacturer: Axis Communications
+  model: 3115-LVE
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: 3225-VE Mk II
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 9.70.1.5
+
+- manufacturer: Axis Communications
+  model: '3301'
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 5.40.9.2

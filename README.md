@@ -47,3 +47,111 @@ Take a VMS export from a customer and generate output that can be pasted into th
 # Verkada HCL
 Note that the Verkada HCL csv is built using frontend js dynamically when you click the download button. Because of this, I've opted not to automate downloading it. It is recommended that you download a fresh copy and place it with the filename "Verkada Command Connector Compatibility.csv" into `working_files/` each new day you run the script to ensure up-to-date information.
 
+---
+
+# CamDB Module
+
+The `module/` directory contains a unified `CamDBClient` class that consolidates all standalone script functionality into a single importable Python module.
+
+## Importing
+
+```python
+from module import CamDBClient
+
+# Initialize with default data directory
+client = CamDBClient()
+
+# Or specify a custom data directory
+from pathlib import Path
+client = CamDBClient(data_dir=Path("/path/to/data"))
+```
+
+## Methods
+
+### update_db_from_hcl(hcl_csv_path=None)
+
+Update YAML files with Verkada HCL information.
+
+```python
+client.update_db_from_hcl()
+```
+
+Automatically searches for the HCL CSV in `working_files/` or `testfiles/`. You can also specify a custom path:
+
+```python
+client.update_db_from_hcl(hcl_csv_path=Path("/path/to/hcl.csv"))
+```
+
+### merge_missing_models(input_csv, dry_run=False, skip_hcl_update=False)
+
+Find models in CSV that aren't in YAML files and add them.
+
+```python
+# Add missing models (automatically calls update_db_from_hcl)
+client.merge_missing_models("myfile.csv")
+
+# Preview changes without writing
+client.merge_missing_models("myfile.csv", dry_run=True)
+
+# Skip HCL update after adding models
+client.merge_missing_models("myfile.csv", skip_hcl_update=True)
+```
+
+### generate_ccq_form(input_csv, accept_duplicate_ips=False)
+
+Generate CCQ form from a stream sheet CSV.
+
+```python
+output_path = client.generate_ccq_form("streamsheet.csv")
+
+# Accept duplicate IPs (e.g., cameras on different networks)
+client.generate_ccq_form("streamsheet.csv", accept_duplicate_ips=True)
+```
+
+### generate_research_sheet(input_csv)
+
+Generate research sheet with deduplication.
+
+```python
+output_path = client.generate_research_sheet("streamsheet.csv")
+```
+
+### generate_research_sheet_one_manufacturer(input_csv)
+
+Generate research sheet for one manufacturer with counts.
+
+```python
+output_path = client.generate_research_sheet_one_manufacturer("data.csv")
+```
+
+## Utility Methods
+
+The client also provides helper methods:
+
+```python
+# Load YAML database as lookup dict
+db = client.load_yaml_db(client.data_dir / "axis.yml")
+
+# Load alternate manufacturer names
+alt_names = client.load_alternate_manufacturer_names()
+
+# Map manufacturer name to YAML filename
+yaml_name = client.map_manufacturer_to_yaml("Axis")
+
+# Read CSV headers
+headers = client.read_csv_headers(Path("data.csv"))
+
+# Auto-detect IP column
+ip_col = client.auto_detect_ip_column(headers)
+```
+
+## Chained Operations
+
+You can call multiple methods in sequence:
+
+```python
+client.update_db_from_hcl()
+client.merge_missing_models("new_cameras.csv")
+client.generate_ccq_form("streamsheet.csv")
+```
+

@@ -9,20 +9,12 @@ import csv
 import os
 import re
 import shlex
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
-
 import yaml
 from iterfzf import iterfzf
-
-# Import existing helper modules
-import sys
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
-from src.calculate_verkada_equivalents import get_verkada_equivalent
-from src.count_calculator import calculate_model_counts
 
 
 class CustomYAMLDumper(yaml.SafeDumper):

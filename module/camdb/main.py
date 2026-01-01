@@ -76,7 +76,7 @@ class CamDBClient:
 
         return models
 
-    def load_yaml_file(self, yaml_file: Path) -> list:
+    def _load_yaml_file(self, yaml_file: Path) -> list:
         """
         Load all entries from a YAML file.
 
@@ -104,7 +104,6 @@ class CamDBClient:
             for i, camera in enumerate(data):
                 yaml_output = yaml.dump(
                     [camera],
-                    default_flow_style=False,
                     sort_keys=False,
                     allow_unicode=True,
                     width=float("inf"),
@@ -456,7 +455,7 @@ except Exception as e:
 
             try:
                 print(f"Processing {manufacturer}...")
-                cameras = self.load_yaml_file(yaml_path)
+                cameras = self._load_yaml_file(yaml_path)
                 manufacturer_hcl = hcl_data.get(manufacturer, [])
 
                 matched_count = 0
@@ -604,7 +603,7 @@ except Exception as e:
             for manufacturer, (yaml_file, models) in yaml_files_to_update.items():
                 print(f"  Updating {yaml_file.name} with {len(models)} new models...")
 
-                existing_data = self.load_yaml_file(yaml_file)
+                existing_data = self._load_yaml_file(yaml_file)
 
                 proper_manufacturer_name = manufacturer
                 if existing_data:

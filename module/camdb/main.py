@@ -92,7 +92,7 @@ class CamDBClient:
         with open(yaml_file, "r") as f:
             return yaml.safe_load(f) or []
 
-    def save_yaml_file(self, yaml_file: Path, data: list) -> None:
+    def _save_yaml_file(self, yaml_file: Path, data: list) -> None:
         """
         Save data to a YAML file with proper formatting.
 
@@ -475,7 +475,7 @@ except Exception as e:
                     else:
                         print(f"  Not found: {model}")
 
-                self.save_yaml_file(yaml_path, cameras)
+                self._save_yaml_file(yaml_path, cameras)
 
                 total_matched += matched_count
                 total_cameras += total_count
@@ -613,7 +613,7 @@ except Exception as e:
                     new_entry = {"manufacturer": proper_manufacturer_name, "model": model}
                     existing_data.append(new_entry)
 
-                self.save_yaml_file(yaml_file, existing_data)
+                self._save_yaml_file(yaml_file, existing_data)
                 print(f"    Added {len(models)} models for {manufacturer}")
 
             print("\nMissing models added successfully.")

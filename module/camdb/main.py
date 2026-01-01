@@ -147,7 +147,7 @@ class CamDBClient:
     # CSV Utility Methods
     # ========================================================================
 
-    def read_csv_headers(self, csv_path: Path) -> List[str]:
+    def _read_csv_headers(self, csv_path: Path) -> List[str]:
         """
         Read headers from a CSV file.
 
@@ -513,7 +513,7 @@ except Exception as e:
             print(f"Error: Input file '{input_csv}' does not exist.")
             sys.exit(1)
 
-        headers = self.read_csv_headers(input_csv)
+        headers = self._read_csv_headers(input_csv)
 
         # Select columns
         manufacturer_col = self.select_column_with_fzf(headers, "Select Manufacturer Column: ", input_csv)
@@ -675,7 +675,7 @@ except Exception as e:
             print(f"Error: Input file '{input_csv}' does not exist.")
             sys.exit(1)
 
-        headers = self.read_csv_headers(input_csv)
+        headers = self._read_csv_headers(input_csv)
 
         # Auto-detect IP column
         ip_col = self.auto_detect_ip_column(headers)
@@ -875,7 +875,7 @@ except Exception as e:
             print(f"Error: Input file '{input_csv}' does not exist.")
             sys.exit(1)
 
-        headers = self.read_csv_headers(input_csv)
+        headers = self._read_csv_headers(input_csv)
 
         ip_col = self.auto_detect_ip_column(headers)
         if ip_col:
@@ -1013,7 +1013,7 @@ except Exception as e:
         current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
         os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=down:80%"
 
-        headers = self.read_csv_headers(input_csv)
+        headers = self._read_csv_headers(input_csv)
 
         # Create table preview script
         csv_path = input_csv.resolve()

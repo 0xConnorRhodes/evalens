@@ -17,19 +17,6 @@ import yaml
 from iterfzf import iterfzf
 
 
-class CustomYAMLDumper(yaml.SafeDumper):
-    """Custom YAML dumper for proper formatting."""
-    pass
-
-
-def represent_list(dumper, data):
-    """Custom list representer."""
-    return dumper.represent_list(data)
-
-
-CustomYAMLDumper.add_representer(list, represent_list)
-
-
 class CamDBClient:
     """
     Client for camera database operations.
@@ -121,7 +108,7 @@ class CamDBClient:
                     sort_keys=False,
                     allow_unicode=True,
                     width=float("inf"),
-                    Dumper=CustomYAMLDumper
+                    Dumper=yaml.SafeDumper
                 )
 
                 # Post-process to convert onvif_profile to flow style

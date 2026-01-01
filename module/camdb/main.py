@@ -48,7 +48,7 @@ class CamDBClient:
     # YAML Utility Methods
     # ========================================================================
 
-    def load_yaml_models(self, yaml_file: Path) -> set:
+    def _load_yaml_models(self, yaml_file: Path) -> set:
         """
         Load all possible model names from a YAML file into a set.
 
@@ -570,7 +570,7 @@ except Exception as e:
                     continue
 
             yaml_file = self.data_dir / f"{yaml_name}.yml"
-            yaml_models = self.load_yaml_models(yaml_file)
+            yaml_models = self._load_yaml_models(yaml_file)
 
             csv_models = set()
             for row in rows:

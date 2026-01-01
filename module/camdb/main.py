@@ -7,7 +7,6 @@ including updating from HCL, merging missing models, and generating various outp
 
 import csv
 import os
-import re
 import shlex
 import sys
 from collections import Counter
@@ -198,7 +197,7 @@ class CamDBClient:
 
         return iterfzf(headers, prompt=prompt, preview=preview_command)
 
-    def auto_detect_ip_column(self, headers: List[str]) -> Optional[str]:
+    def _auto_detect_ip_column(self, headers: List[str]) -> Optional[str]:
         """
         Auto-detect the IP Address column.
 
@@ -657,7 +656,7 @@ class CamDBClient:
         headers = self._read_csv_headers(input_csv)
 
         # Auto-detect IP column
-        ip_col = self.auto_detect_ip_column(headers)
+        ip_col = self._auto_detect_ip_column(headers)
         if ip_col:
             print(f"Auto-detected IP Address column: {ip_col}")
 
@@ -856,7 +855,7 @@ class CamDBClient:
 
         headers = self._read_csv_headers(input_csv)
 
-        ip_col = self.auto_detect_ip_column(headers)
+        ip_col = self._auto_detect_ip_column(headers)
         if ip_col:
             print(f"Auto-detected IP Address column: {ip_col}")
 

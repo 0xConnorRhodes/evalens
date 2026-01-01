@@ -165,41 +165,21 @@ class CamDBClient:
             print("Error: CSV file is empty.")
             sys.exit(1)
 
-    def create_preview_script(self, csv_path: Path) -> str:
+    def _create_preview_command(self, csv_path: Path) -> str:
         """
-        Create a Python preview script for fzf column preview.
+        Create a command for fzf column preview using external script.
 
         Args:
             csv_path: Path to the CSV file
 
         Returns:
-            String containing the preview script
+            Command string for fzf preview
         """
+        script_path = Path(__file__).parent / "csv_preview.py"
         csv_path_resolved = csv_path.resolve()
-        return f"""
-import csv, sys, itertools, os
-try:
-    column_name = sys.argv[1] if len(sys.argv) > 1 else ""
-    if not column_name:
-        print("Select a column to preview data")
-        sys.exit(0)
+        return f"python3 {script_path} {{}} {csv_path_resolved}"
 
-    with open(r'{csv_path_resolved}', encoding='utf-8-sig') as f:
-        reader = csv.DictReader(f)
-        height = int(os.environ.get('FZF_PREVIEW_LINES', '20'))
-
-        print(f"Data from column: {{column_name}}")
-        print("-" * 40)
-
-        for i, row in enumerate(itertools.islice(reader, height)):
-            value = row.get(column_name, "")
-            print(f"{{i+1:3d}}: {{value}}")
-
-except Exception as e:
-    print(f"Error: {{e}}")
-"""
-
-    def select_column_with_fzf(self, headers: List[str], prompt: str, csv_path: Path) -> Optional[str]:
+    def _select_column_with_fzf(self, headers: List[str], prompt: str, csv_path: Path) -> Optional[str]:
         """
         Interactively select a CSV column using fzf.
 
@@ -214,10 +194,9 @@ except Exception as e:
         current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
         os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=right:40%"
 
-        preview_script = self.create_preview_script(csv_path)
-        col_preview_cmd = f"python3 -c {shlex.quote(preview_script)} {{}}"
+        preview_command = self._create_preview_command(csv_path)
 
-        return iterfzf(headers, prompt=prompt, preview=col_preview_cmd)
+        return iterfzf(headers, prompt=prompt, preview=preview_command)
 
     def auto_detect_ip_column(self, headers: List[str]) -> Optional[str]:
         """
@@ -516,12 +495,12 @@ except Exception as e:
         headers = self._read_csv_headers(input_csv)
 
         # Select columns
-        manufacturer_col = self.select_column_with_fzf(headers, "Select Manufacturer Column: ", input_csv)
+        manufacturer_col = self._select_column_with_fzf(headers, "Select Manufacturer Column: ", input_csv)
         if not manufacturer_col:
             print("No manufacturer column selected. Exiting.")
             sys.exit(1)
 
-        model_col = self.select_column_with_fzf(headers, "Select Model Column: ", input_csv)
+        model_col = self._select_column_with_fzf(headers, "Select Model Column: ", input_csv)
         if not model_col:
             print("No model column selected. Exiting.")
             sys.exit(1)
@@ -683,13 +662,13 @@ except Exception as e:
             print(f"Auto-detected IP Address column: {ip_col}")
 
         # Select columns
-        model_col = self.select_column_with_fzf(headers, "Select Models Column: ", input_csv)
+        model_col = self._select_column_with_fzf(headers, "Select Models Column: ", input_csv)
         if not model_col:
             print("No model column selected. Exiting.")
             sys.exit(1)
 
         manufacturer_options = headers + ["Custom (enter your own)"]
-        manufacturer_col = self.select_column_with_fzf(manufacturer_options, "Select Manufacturer Column: ", input_csv)
+        manufacturer_col = self._select_column_with_fzf(manufacturer_options, "Select Manufacturer Column: ", input_csv)
         if not manufacturer_col:
             print("No manufacturer column selected. Exiting.")
             sys.exit(1)
@@ -703,13 +682,13 @@ except Exception as e:
             manufacturer_col = None
 
         firmware_options = headers + ["None"]
-        firmware_col = self.select_column_with_fzf(firmware_options, "Select Firmware Column: ", input_csv)
+        firmware_col = self._select_column_with_fzf(firmware_options, "Select Firmware Column: ", input_csv)
         if not firmware_col:
             print("No firmware column selected. Exiting.")
             sys.exit(1)
 
         if not ip_col:
-            ip_col = self.select_column_with_fzf(headers, "Select IP Address Column: ", input_csv)
+            ip_col = self._select_column_with_fzf(headers, "Select IP Address Column: ", input_csv)
             if not ip_col:
                 print("No IP address column selected. Exiting.")
                 sys.exit(1)
@@ -881,18 +860,18 @@ except Exception as e:
         if ip_col:
             print(f"Auto-detected IP Address column: {ip_col}")
 
-        model_col = self.select_column_with_fzf(headers, "Select Models Column: ", input_csv)
+        model_col = self._select_column_with_fzf(headers, "Select Models Column: ", input_csv)
         if not model_col:
             print("No model column selected. Exiting.")
             sys.exit(1)
 
-        manufacturer_col = self.select_column_with_fzf(headers, "Select Manufacturer Column: ", input_csv)
+        manufacturer_col = self._select_column_with_fzf(headers, "Select Manufacturer Column: ", input_csv)
         if not manufacturer_col:
             print("No manufacturer column selected. Exiting.")
             sys.exit(1)
 
         if not ip_col:
-            ip_col = self.select_column_with_fzf(headers, "Select IP Address Column: ", input_csv)
+            ip_col = self._select_column_with_fzf(headers, "Select IP Address Column: ", input_csv)
             if not ip_col:
                 print("No IP address column selected. Exiting.")
                 sys.exit(1)

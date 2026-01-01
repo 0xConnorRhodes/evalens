@@ -216,7 +216,7 @@ class CamDBClient:
     # Manufacturer Mapping Methods
     # ========================================================================
 
-    def load_alternate_manufacturer_names(self) -> dict:
+    def _load_alternate_manufacturer_names(self) -> dict:
         """
         Load alternate manufacturer names mapping from YAML.
 
@@ -249,7 +249,7 @@ class CamDBClient:
         self._alt_names_cache = name_to_file
         return self._alt_names_cache
 
-    def map_manufacturer_to_yaml(self, manufacturer: str) -> Optional[str]:
+    def _map_manufacturer_to_yaml(self, manufacturer: str) -> Optional[str]:
         """
         Map manufacturer name to YAML filename.
 
@@ -259,14 +259,14 @@ class CamDBClient:
         Returns:
             YAML filename without extension, or None if not found
         """
-        alt_names = self.load_alternate_manufacturer_names()
+        alt_names = self._load_alternate_manufacturer_names()
         return alt_names.get(manufacturer.lower())
 
     # ========================================================================
     # HCL Update Method
     # ========================================================================
 
-    def normalize_manufacturer_name(self, name: str) -> str:
+    def _normalize_manufacturer_name(self, name: str) -> str:
         """Normalize manufacturer names for comparison."""
         name = name.strip().lower()
 
@@ -285,14 +285,14 @@ class CamDBClient:
 
         return name
 
-    def normalize_model_name(self, model: str) -> str:
+    def _normalize_model_name(self, model: str) -> str:
         """Normalize model names for comparison."""
         model = model.strip()
 
+        # we don't want manufacturer name in the model name field
+        # for example: changes AXIS 3301 to 3301
         prefixes_to_remove = [
-            "DS-", "IPC-", "DH-", "DHI-", "HIKVISION ",
-            "WV-", "i-PRO_", "FD", "FE", "IB", "IT", "MA", "MD", "MS", "SD",
-            "VIVOTEK ", "SNC-", "SRG-", "AXIS ", "Q", "P", "M", "F", "D"
+            "VIVOTEK ", "AXIS "
         ]
 
         model_normalized = model
@@ -330,7 +330,7 @@ class CamDBClient:
                 if not manufacturer or not model:
                     continue
 
-                normalized_mfg = self.normalize_manufacturer_name(manufacturer)
+                normalized_mfg = self._normalize_manufacturer_name(manufacturer)
 
                 if normalized_mfg not in hcl_data:
                     hcl_data[normalized_mfg] = []
@@ -338,7 +338,7 @@ class CamDBClient:
                 hcl_data[normalized_mfg].append({
                     'original_manufacturer': manufacturer,
                     'original_model': model,
-                    'normalized_model': self.normalize_model_name(model),
+                    'normalized_model': self._normalize_model_name(model),
                     'firmware': firmware if firmware else None,
                     'notes': notes if notes else None
                 })
@@ -347,7 +347,7 @@ class CamDBClient:
 
     def find_model_match(self, yaml_model: str, hcl_models: List[Dict]) -> Optional[Dict]:
         """Find a matching model in the HCL data."""
-        yaml_normalized = self.normalize_model_name(yaml_model)
+        yaml_normalized = self._normalize_model_name(yaml_model)
 
         for hcl_model in hcl_models:
             if yaml_model.lower() == hcl_model['original_model'].lower():
@@ -726,7 +726,7 @@ class CamDBClient:
             sys.exit(1)
 
         # Determine manufacturer
-        alt_names_lookup = self.load_alternate_manufacturer_names()
+        alt_names_lookup = self._load_alternate_manufacturer_names()
 
         if custom_manufacturer:
             manufacturers = {custom_manufacturer}
@@ -737,7 +737,7 @@ class CamDBClient:
             manufacturer = next(iter(manufacturers))
             print(f"Using manufacturer: {manufacturer}")
 
-            yaml_name = self.map_manufacturer_to_yaml(manufacturer)
+            yaml_name = self._map_manufacturer_to_yaml(manufacturer)
 
             if not yaml_name:
                 print(f"Error: Manufacturer '{manufacturer}' not found in alternate_manufacturer_names.yml")
@@ -754,7 +754,7 @@ class CamDBClient:
                 print("No manufacturer selected. Exiting.")
                 sys.exit(1)
 
-            yaml_name = self.map_manufacturer_to_yaml(selected_manufacturer)
+            yaml_name = self._map_manufacturer_to_yaml(selected_manufacturer)
 
             if not yaml_name:
                 print(f"Error: Manufacturer '{selected_manufacturer}' not found in alternate_manufacturer_names.yml")

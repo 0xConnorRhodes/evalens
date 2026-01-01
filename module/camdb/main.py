@@ -436,13 +436,9 @@ except Exception as e:
         Returns:
             Tuple of (matched_count, total_count)
         """
-        # Determine HCL CSV path
         if hcl_csv_path is None:
-            # Try working_files first, then testfiles
-            project_root = self.data_dir.parent
-            hcl_csv_path = project_root / "working_files" / "Verkada Command Connector Compatibility.csv"
-            if not hcl_csv_path.exists():
-                hcl_csv_path = project_root / "testfiles" / "Verkada Command Connector Compatibility.csv"
+            code_dir = Path(os.environ.get("CODE"))
+            hcl_csv_path = code_dir / "camdb" / "working_files" / "Verkada Command Connector Compatibility.csv"
 
         if not hcl_csv_path.exists():
             print(f"Error: HCL CSV file not found at {hcl_csv_path}")

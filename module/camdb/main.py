@@ -114,7 +114,7 @@ class CamDBClient:
                 if i < len(data) - 1:
                     f.write("\n")
 
-    def load_yaml_db(self, file_path: Path) -> dict:
+    def _load_yaml_db(self, file_path: Path) -> dict:
         """
         Load YAML and create a lookup dict by model name, including matches.
 
@@ -784,7 +784,7 @@ except Exception as e:
 
         # Load YAML database
         yaml_file = self.data_dir / f"{yaml_name}.yml"
-        db = self.load_yaml_db(yaml_file)
+        db = self._load_yaml_db(yaml_file)
 
         if not db:
             print(f"Warning: No data found in {yaml_file}. Proceeding with blank compatibility information.")
@@ -952,7 +952,7 @@ except Exception as e:
                 yaml_name = manufacturer_mapping.get(selected_manufacturer, selected_manufacturer.lower())
 
         yaml_file = self.data_dir / f"{yaml_name}.yml"
-        db = self.load_yaml_db(yaml_file)
+        db = self._load_yaml_db(yaml_file)
 
         if not db:
             print(f"Warning: No data found in {yaml_file}. Proceeding with blank technical specifications.")
@@ -1091,7 +1091,7 @@ except Exception:
         selected_file = file_choices[selected_name]
 
         # Load data and process
-        db = self.load_yaml_db(selected_file)
+        db = self._load_yaml_db(selected_file)
         output_rows = []
 
         for model, count in model_counts.most_common():

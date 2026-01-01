@@ -36,9 +36,9 @@ class CamDBClient:
             data_dir: Path to data directory (defaults to project data directory)
         """
         if data_dir is None:
-            # Default to project data directory
-            script_dir = Path(__file__).parent
-            data_dir = script_dir.parent / "data"
+            # Default to $CODE/camdb/data
+            code_dir = Path(os.environ.get("CODE"))
+            data_dir = Path(code_dir) / "camdb" / "data"
 
         self.data_dir = Path(data_dir)
         self._alt_names_cache = None

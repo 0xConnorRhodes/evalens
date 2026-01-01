@@ -50,7 +50,7 @@ class CamDBClient:
 
     def load_yaml_models(self, yaml_file: Path) -> set:
         """
-        Load all model names from a YAML file into a set.
+        Load all possible model names from a YAML file into a set.
 
         Args:
             yaml_file: Path to the YAML file
@@ -110,16 +110,6 @@ class CamDBClient:
                     width=float("inf"),
                     Dumper=yaml.SafeDumper
                 )
-
-                # Post-process to convert onvif_profile to flow style
-                if 'onvif_profile' in camera and isinstance(camera['onvif_profile'], list):
-                    pattern = r'(\s+onvif_profile:)\n((?:\s+- [^\n]+\n?)+)'
-                    def replace_onvif_profile(match):
-                        indent = match.group(1)
-                        items = re.findall(r'\s+- ([^\n]+)', match.group(2))
-                        formatted_items = [f'"{item.strip()}"' for item in items]
-                        return f'{indent} [{', '.join(formatted_items)}]\n'
-                    yaml_output = re.sub(pattern, replace_onvif_profile, yaml_output)
 
                 f.write(yaml_output)
                 if i < len(data) - 1:

@@ -16,7 +16,11 @@
   form_factor: dome
   channel_count: 1
   varifocal: true
-  onvif_profile: ["G", "M", "S", "T"]
+  onvif_profile:
+  - G
+  - M
+  - S
+  - T
   environment: indoor
   resolution: 2MP
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-11/WV-S2236L%20_%20i-PRO%20Global_R3_231129.pdf
@@ -88,7 +92,9 @@
   resolution: 2MP
   varifocal: true
   environment: outdoor
-  onvif_profile: ["G", "S"]
+  onvif_profile:
+  - G
+  - S
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8531n
   verkada_hcl:
     listed: false
@@ -134,7 +140,11 @@
   resolution: 8MP
   channel_count: 1
   environment: indoor
-  onvif_profile: ["G", "M", "S", "T"]
+  onvif_profile:
+  - G
+  - M
+  - S
+  - T
   varifocal: true
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s22700-v2l
   verkada_hcl:
@@ -193,7 +203,9 @@
   resolution: 8MP
   form_factor: 4 lens multisensor
   environment: outdoor
-  onvif_profile: ["G", "S"]
+  onvif_profile:
+  - G
+  - S
   varifocal: false
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-x8571n
   verkada_hcl:
@@ -203,7 +215,10 @@
   model: WV-U85402-V2L
   resolution: 4MP
   form_factor: 2 lens multisensor
-  onvif_profile: ["G", "S", "T"]
+  onvif_profile:
+  - G
+  - S
+  - T
   varifocal: true
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-u85402-v2l
@@ -227,7 +242,11 @@
   varifocal: false
   form_factor: 4 lens multisensor
   resolution: 8MP
-  onvif_profile: ["G", "M", "S", "T"]
+  onvif_profile:
+  - G
+  - M
+  - S
+  - T
   channel_count: 4
   environment: outdoor
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s8574l

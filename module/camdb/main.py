@@ -303,7 +303,7 @@ class CamDBClient:
 
         return model_normalized.strip()
 
-    def load_verkada_hcl_csv(self, csv_path: Path) -> Dict[str, List[Dict]]:
+    def _load_verkada_hcl_csv(self, csv_path: Path) -> Dict[str, List[Dict]]:
         """Load the Verkada HCL CSV and group by manufacturer."""
         hcl_data = {}
 
@@ -409,7 +409,7 @@ class CamDBClient:
 
         print("Loading Verkada HCL data...")
         try:
-            hcl_data = self.load_verkada_hcl_csv(hcl_csv_path)
+            hcl_data = self._load_verkada_hcl_csv(hcl_csv_path)
             print(f"Loaded HCL data for {len(hcl_data)} manufacturers")
 
             for mfg, models in hcl_data.items():

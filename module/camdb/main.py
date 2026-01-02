@@ -1050,59 +1050,32 @@ class CamDBClient:
             print("No valid camera models found after deduplication.")
             sys.exit(1)
 
-        # Determine manufacturer
+        # Determine manufacturers and load all relevant databases
         manufacturers = {manufacturer for (model, manufacturer), count in model_counts.items()}
 
-        if len(manufacturers) == 1:
-            manufacturer = next(iter(manufacturers))
-            print(f"Detected manufacturer: {manufacturer}")
+        # Build manufacturer mapping dynamically from alternate_manufacturer_names.yml
+        manufacturer_mapping = self._build_manufacturer_to_yaml_file_mapping()
 
-            manufacturer_mapping = {
-                "VIVOTEK": "vivotek",
-                "Panasonic": "panasonic",
-                "i-PRO": "panasonic",
-                "Sony": "sony",
-                "Axis": "axis",
-                "Hanwha": "hanwha"
-            }
-
+        # Load databases for all detected manufacturers
+        manufacturer_dbs = {}
+        for manufacturer in manufacturers:
             yaml_name = manufacturer_mapping.get(manufacturer, manufacturer.lower())
+            yaml_file = self.data_dir / f"{yaml_name}.yml"
+            db = self._load_yaml_db(yaml_file)
+            manufacturer_dbs[manufacturer] = db
 
-        else:
-            manufacturer_options = list(manufacturers) + ["Choose from camdb"]
-
-            selected_manufacturer = iterfzf(
-                manufacturer_options,
-                prompt="Multiple manufacturers detected. Select data source: "
-            )
-
-            if not selected_manufacturer:
-                print("No manufacturer selected. Exiting.")
-                sys.exit(1)
-
-            if selected_manufacturer == "Choose from camdb":
-                print("Choose from camdb functionality not yet implemented.")
-                sys.exit(1)
+            if not db:
+                print(f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications.")
             else:
-                manufacturer_mapping = {
-                    "VIVOTEK": "vivotek",
-                    "Panasonic": "panasonic",
-                    "i-PRO": "panasonic",
-                    "Sony": "sony",
-                    "Axis": "axis",
-                    "Hanwha": "hanwha"
-                }
-                yaml_name = manufacturer_mapping.get(selected_manufacturer, selected_manufacturer.lower())
+                print(f"Loaded database for {manufacturer}: {len(db)} models")
 
-        yaml_file = self.data_dir / f"{yaml_name}.yml"
-        db = self._load_yaml_db(yaml_file)
-
-        if not db:
-            print(f"Warning: No data found in {yaml_file}. Proceeding with blank technical specifications.")
+        print(f"Processing {len(manufacturers)} manufacturers: {', '.join(sorted(manufacturers))}")
 
         output_rows = []
 
         for (model, manufacturer), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):
+            # Use manufacturer-specific database
+            db = manufacturer_dbs.get(manufacturer, {})
             specs = db.get(model, {})
 
             lens_type = self.get_lens_type(specs.get("varifocal"))
@@ -1118,6 +1091,7 @@ class CamDBClient:
             )
 
             row = {
+                "Manufacturer": manufacturer,
                 "Model": model,
                 "Count": count,
                 "Lens Type": lens_type,
@@ -1128,8 +1102,8 @@ class CamDBClient:
             }
             output_rows.append(row)
 
-        output_file = input_csv.parent / f"{input_csv.stem}-output{input_csv.suffix}"
-        fieldnames = ["Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent"]
+        output_file = input_csv.parent / f"{input_csv.stem}-research_sheet{input_csv.suffix}"
+        fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent"]
 
         with open(output_file, "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)

@@ -345,7 +345,7 @@ class CamDBClient:
 
         return hcl_data
 
-    def find_model_match(self, yaml_model: str, hcl_models: List[Dict]) -> Optional[Dict]:
+    def _find_model_match(self, yaml_model: str, hcl_models: List[Dict]) -> Optional[Dict]:
         """Find a matching model in the HCL data."""
         yaml_normalized = self._normalize_model_name(yaml_model)
 
@@ -362,7 +362,7 @@ class CamDBClient:
 
         return None
 
-    def update_camera_with_hcl(self, camera: Dict, hcl_match: Optional[Dict]) -> None:
+    def _update_camera_with_hcl(self, camera: Dict, hcl_match: Optional[Dict]) -> None:
         """Update a camera dictionary with HCL information."""
         if hcl_match:
             verkada_hcl = {'listed': True}
@@ -444,8 +444,8 @@ class CamDBClient:
                     if not model:
                         continue
 
-                    hcl_match = self.find_model_match(model, manufacturer_hcl)
-                    self.update_camera_with_hcl(camera, hcl_match)
+                    hcl_match = self._find_model_match(model, manufacturer_hcl)
+                    self._update_camera_with_hcl(camera, hcl_match)
 
                     if hcl_match:
                         matched_count += 1

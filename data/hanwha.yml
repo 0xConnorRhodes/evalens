@@ -66,9 +66,7 @@
   onvif_profile:
   - S
   verkada_hcl:
-    listed: true
-    notes: Streaming to multiple connectors simultaneously can cause all streams to stop.
-    minimum_firmware_version: 2.11.03_20230509_R444
+    listed: false
 
 - manufacturer: Hanwha Techwin
   model: PNM-9030

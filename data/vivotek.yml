@@ -40,8 +40,7 @@
   - M
   datasheet: https://www.vivotek.com/products/network_cameras/panoramic/cc9380-hv-v2
   verkada_hcl:
-    listed: true
-    minimum_firmware_version: '223'
+    listed: false
 
 - manufacturer: Vivotek
   model: FD9367-EHTV-v2

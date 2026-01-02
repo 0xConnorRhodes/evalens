@@ -886,47 +886,29 @@ class CamDBClient:
             print("No valid camera models found after deduplication.")
             sys.exit(1)
 
-        # Determine manufacturer
-        alt_names_lookup = self._load_alternate_manufacturer_names()
-
+        # Determine manufacturers and load all relevant databases
         if custom_manufacturer:
             manufacturers = {custom_manufacturer}
         else:
             manufacturers = {manufacturer for (model, manufacturer), count in model_counts.items()}
 
-        if len(manufacturers) == 1:
-            manufacturer = next(iter(manufacturers))
-            print(f"Using manufacturer: {manufacturer}")
+        # Build manufacturer mapping dynamically from alternate_manufacturer_names.yml
+        manufacturer_mapping = self._build_manufacturer_to_yaml_file_mapping()
 
-            yaml_name = self._map_manufacturer_to_yaml(manufacturer)
+        # Load databases for all detected manufacturers
+        manufacturer_dbs = {}
+        for manufacturer in manufacturers:
+            yaml_name = manufacturer_mapping.get(manufacturer, manufacturer.lower())
+            yaml_file = self.data_dir / f"{yaml_name}.yml"
+            db = self._load_yaml_db(yaml_file)
+            manufacturer_dbs[manufacturer] = db
 
-            if not yaml_name:
-                print(f"Error: Manufacturer '{manufacturer}' not found in alternate_manufacturer_names.yml")
-                sys.exit(1)
+            if not db:
+                print(f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications.")
+            else:
+                print(f"Loaded database for {manufacturer}: {len(db)} models")
 
-        else:
-            manufacturer_options = list(manufacturers)
-            selected_manufacturer = iterfzf(
-                manufacturer_options,
-                prompt="Multiple manufacturers detected. Select data source: "
-            )
-
-            if not selected_manufacturer:
-                print("No manufacturer selected. Exiting.")
-                sys.exit(1)
-
-            yaml_name = self._map_manufacturer_to_yaml(selected_manufacturer)
-
-            if not yaml_name:
-                print(f"Error: Manufacturer '{selected_manufacturer}' not found in alternate_manufacturer_names.yml")
-                sys.exit(1)
-
-        # Load YAML database
-        yaml_file = self.data_dir / f"{yaml_name}.yml"
-        db = self._load_yaml_db(yaml_file)
-
-        if not db:
-            print(f"Warning: No data found in {yaml_file}. Proceeding with blank compatibility information.")
+        print(f"Processing {len(manufacturers)} manufacturers: {', '.join(sorted(manufacturers))}")
 
         # Get firmware info
         model_firmware = {}
@@ -953,6 +935,8 @@ class CamDBClient:
         output_rows = []
 
         for (model, manufacturer_name), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):
+            # Use manufacturer-specific database
+            db = manufacturer_dbs.get(manufacturer_name, {})
             specs = db.get(model, {})
             compatibility = self._get_compatibility_status(specs)
             firmware = model_firmware.get((model, manufacturer_name), "")

@@ -265,18 +265,12 @@ class CamDBClient:
         """Normalize manufacturer names for comparison."""
         name = name.strip().lower()
 
-        mappings = {
-            "axis communications": "axis",
-            "hanwha techwin": "hanwha",
-            "i-pro/panasonic": "panasonic",
-            "sony": "sony",
-            "vivotek": "vivotek",
-            "bosch": "bosch"
-        }
+        # Get dynamic mappings from alternate_manufacturer_names.yml
+        mappings = self._load_alternate_manufacturer_names()
 
-        for full_name, short_name in mappings.items():
-            if full_name in name:
-                return short_name
+        # Check for exact matches first
+        if name in mappings:
+            return mappings[name]
 
         return name
 

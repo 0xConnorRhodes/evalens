@@ -769,7 +769,7 @@ class CamDBClient:
     # CCQ Form Generation Method
     # ========================================================================
 
-    def get_compatibility_status(self, specs: dict) -> str:
+    def _get_compatibility_status(self, specs: dict) -> str:
         """Determine compatibility status based on HCL or ONVIF profile."""
         verkada_hcl = specs.get("verkada_hcl", {})
         if verkada_hcl.get("listed"):
@@ -789,7 +789,7 @@ class CamDBClient:
         else:
             return "Unknown"
 
-    def should_add_onvif_note(self, onvif_profile) -> bool:
+    def _should_add_onvif_note(self, onvif_profile) -> bool:
         """Determine if we should add a note about unspecified ONVIF profile."""
         if isinstance(onvif_profile, str) and onvif_profile.lower() == "unspecified":
             return True
@@ -954,14 +954,14 @@ class CamDBClient:
 
         for (model, manufacturer_name), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):
             specs = db.get(model, {})
-            compatibility = self.get_compatibility_status(specs)
+            compatibility = self._get_compatibility_status(specs)
             firmware = model_firmware.get((model, manufacturer_name), "")
 
             additional_notes = ""
             verkada_hcl = specs.get("verkada_hcl", {})
             if not verkada_hcl.get("listed"):
                 onvif_profile = specs.get("onvif_profile")
-                if self.should_add_onvif_note(onvif_profile):
+                if self._should_add_onvif_note(onvif_profile):
                     additional_notes = "ONVIF listed in datasheet but profile unspecified"
 
             row = {
@@ -992,7 +992,7 @@ class CamDBClient:
     # Research Sheet Generation Methods
     # ========================================================================
 
-    def get_lens_type(self, is_varifocal) -> str:
+    def _get_lens_type(self, is_varifocal) -> str:
         """Convert boolean varifocal to string description."""
         if is_varifocal is True:
             return "varifocal"
@@ -1078,7 +1078,7 @@ class CamDBClient:
             db = manufacturer_dbs.get(manufacturer, {})
             specs = db.get(model, {})
 
-            lens_type = self.get_lens_type(specs.get("varifocal"))
+            lens_type = self._get_lens_type(specs.get("varifocal"))
             environment = specs.get("environment", "")
             form_factor = specs.get("form_factor", "")
             resolution = specs.get("resolution", "")

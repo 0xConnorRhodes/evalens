@@ -425,6 +425,11 @@ class CamDBClient:
             yaml_name = manufacturer_data["name"]
             alternate_names = manufacturer_data.get("alternate_names", [])
 
+            # Map the primary manufacturer name to yaml filename (both cases)
+            manufacturer_to_yaml[yaml_name] = yaml_name
+            manufacturer_to_yaml[yaml_name.lower()] = yaml_name
+            manufacturer_to_yaml[yaml_name.capitalize()] = yaml_name
+
             # Map all alternate names to the yaml filename
             for alt_name in alternate_names:
                 manufacturer_to_yaml[alt_name] = yaml_name

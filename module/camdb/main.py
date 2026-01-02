@@ -244,6 +244,38 @@ class CamDBClient:
         }
         return self._alt_names_cache
 
+    def _build_manufacturer_to_yaml_file_mapping(self) -> dict:
+        """
+        Build manufacturer-to-yaml mapping from alternate_manufacturer_names.yml.
+
+        Returns:
+            Dictionary mapping manufacturer names (including alternates) to YAML filenames
+        """
+        alt_names_file = self.data_dir / "meta" / "alternate_manufacturer_names.yml"
+
+        if not alt_names_file.exists():
+            print(f"Warning: Alternate names file {alt_names_file} not found.")
+            return {}
+
+        with open(alt_names_file, "r") as f:
+            data = yaml.safe_load(f) or {}
+
+        manufacturer_to_yaml = {}
+
+        for manufacturer_data in data.values():
+            if not manufacturer_data.get("name"):
+                continue
+
+            yaml_name = manufacturer_data["name"]
+            alternate_names = manufacturer_data.get("alternate_names", [])
+
+            # Map all alternate names to the yaml filename
+            for alt_name in alternate_names:
+                manufacturer_to_yaml[alt_name] = yaml_name
+                manufacturer_to_yaml[alt_name.lower()] = yaml_name
+
+        return manufacturer_to_yaml
+
     def _map_manufacturer_to_yaml(self, manufacturer: str) -> Optional[str]:
         """
         Map manufacturer name to YAML filename.
@@ -503,23 +535,8 @@ class CamDBClient:
             if manufacturer:
                 manufacturers.add(manufacturer)
 
-        # Map manufacturer names to yaml files
-        manufacturer_to_yaml = {
-            "bosch": "bosch",
-            "axis": "axis",
-            "hanwha": "hanwha",
-            "panasonic": "panasonic",
-            "sony": "sony",
-            "vivotek": "vivotek",
-            "verkada": "verkada",
-            "Bosch": "bosch",
-            "Axis": "axis",
-            "Hanwha": "hanwha",
-            "Panasonic": "panasonic",
-            "Sony": "sony",
-            "VIVOTEK": "vivotek",
-            "i-PRO": "panasonic",
-        }
+        # Build manufacturer names to yaml files mapping dynamically
+        manufacturer_to_yaml = self._build_manufacturer_to_yaml_file_mapping()
 
         # Find missing models
         all_missing = {}

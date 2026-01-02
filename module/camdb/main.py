@@ -234,19 +234,14 @@ class CamDBClient:
             return self._alt_names_cache
 
         with open(alt_names_file, "r") as f:
-            data = yaml.safe_load(f)
+            data = yaml.safe_load(f) or {}
 
-        name_to_file = {}
-        if data:
-            for manufacturer_key, config in data.items():
-                yaml_file = config.get("file")
-                names = config.get("names", [])
-
-                if yaml_file:
-                    for name in names:
-                        name_to_file[name.lower()] = yaml_file.replace(".yml", "")
-
-        self._alt_names_cache = name_to_file
+        self._alt_names_cache = {
+            alt_name.lower(): i["name"]
+            for i in data.values()
+            if i.get("name")
+            for alt_name in i.get("alternate_names", [])
+        }
         return self._alt_names_cache
 
     def _map_manufacturer_to_yaml(self, manufacturer: str) -> Optional[str]:
@@ -475,14 +470,12 @@ class CamDBClient:
     # Merge Missing Models Method
     # ========================================================================
 
-    def merge_missing_models(self, input_csv: Path, dry_run: bool = False, skip_hcl_update: bool = False) -> Dict[str, List[str]]:
+    def merge_missing_models(self, input_csv: Path) -> Dict[str, List[str]]:
         """
         Find camera models in CSV that aren't in YAML files and add them.
 
         Args:
             input_csv: Path to input CSV file
-            dry_run: If True, preview changes without writing
-            skip_hcl_update: If True, skip HCL update after adding models
 
         Returns:
             Dictionary mapping manufacturer names to lists of added models
@@ -572,10 +565,6 @@ class CamDBClient:
                     print(f"  - {model}")
                 print()
 
-            if dry_run:
-                print("DRY RUN: Would add the above models to their respective YAML files.")
-                return all_missing
-
             # Add missing models
             print("Adding missing models to YAML files...")
             for manufacturer, (yaml_file, models) in yaml_files_to_update.items():
@@ -597,11 +586,8 @@ class CamDBClient:
             print("\nMissing models added successfully.")
 
             # Update HCL data
-            if not skip_hcl_update:
-                print("\nUpdating HCL data for newly added models...")
-                self.update_db_from_hcl()
-            else:
-                print("\nSkipping HCL update (--skip-hcl-update flag was set).")
+            print("\nUpdating HCL data for newly added models...")
+            self.update_db_from_hcl()
 
         else:
             print("\nNo missing models found. All CSV models are in the yml files.")

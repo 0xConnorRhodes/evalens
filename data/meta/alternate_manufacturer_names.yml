@@ -1,5 +1,7 @@
 panasonic:
+  name: panasonic
   file: panasonic.yml
-  names:
+  alternate_names:
     - "panasonic"
     - "Panasonic / i-PRO"
+    - "i-PRO"

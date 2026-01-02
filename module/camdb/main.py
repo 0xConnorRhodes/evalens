@@ -9,7 +9,7 @@ import csv
 import os
 import shlex
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 import yaml
@@ -145,6 +145,162 @@ class CamDBClient:
     # ========================================================================
     # CSV Utility Methods
     # ========================================================================
+
+    def _deduplicate_by_ip(self, rows: List[Dict], model_col: str, manufacturer_col: str, ip_col: str, accept_duplicate_ips: bool = False) -> Dict[Tuple[str, str], int]:
+        """
+        Groups rows by IP and handles deduplication with conflict detection.
+
+        Args:
+            rows: List of dictionaries representing CSV rows
+            model_col: Name of the column containing model information
+            manufacturer_col: Name of the column containing manufacturer information
+            ip_col: Name of the column containing IP address information
+            accept_duplicate_ips: If True, count all occurrences even when same IP has different models/manufacturers
+
+        Returns:
+            Dictionary mapping (model, manufacturer) tuples to their counts
+        """
+        ip_groups = defaultdict(list)
+
+        # Group rows by IP address
+        for row in rows:
+            ip = row.get(ip_col, "").strip()
+            if ip:
+                ip_groups[ip].append(row)
+
+        # Process each IP group
+        deduplicated = {}
+        for ip, group in ip_groups.items():
+            if len(group) == 1:
+                # Single row for this IP
+                row = group[0]
+                model = row.get(model_col, "").strip()
+                manufacturer = row.get(manufacturer_col, "").strip()
+                if model and manufacturer:
+                    key = (model, manufacturer)
+                    deduplicated[key] = deduplicated.get(key, 0) + 1
+            else:
+                # Multiple rows for same IP - check for conflicts
+                models = {row.get(model_col, "").strip() for row in group}
+                manufacturers = {row.get(manufacturer_col, "").strip() for row in group}
+
+                # Remove empty strings
+                models.discard("")
+                manufacturers.discard("")
+
+                if len(models) > 1 or len(manufacturers) > 1:
+                    if accept_duplicate_ips:
+                        # Count all occurrences when duplicates are accepted
+                        print(f"Info: Duplicate IP {ip} found with different models/manufacturers - counting all occurrences")
+                        for row in group:
+                            model = row.get(model_col, "").strip()
+                            manufacturer = row.get(manufacturer_col, "").strip()
+                            if model and manufacturer:
+                                key = (model, manufacturer)
+                                deduplicated[key] = deduplicated.get(key, 0) + 1
+                    else:
+                        print(f"Error: Conflicting data for IP {ip}")
+                        print(f"  Models: {models}")
+                        print(f"  Manufacturers: {manufacturers}")
+                        print("Manual investigation required.")
+                        sys.exit(1)
+                else:
+                    # All rows have same model/manufacturer
+                    if models and manufacturers:
+                        model = next(iter(models))
+                        manufacturer = next(iter(manufacturers))
+                        key = (model, manufacturer)
+                        deduplicated[key] = deduplicated.get(key, 0) + len(group)
+
+        return deduplicated
+
+    def _calculate_model_counts(self, rows: List[Dict], model_col: str, manufacturer_col: str, ip_col: str, accept_duplicate_ips: bool = False) -> Dict[Tuple[str, str], int]:
+        """
+        Calculate counts for each unique model by deduplicating based on IP addresses.
+
+        Args:
+            rows: List of dictionaries representing CSV rows
+            model_col: Name of the column containing model information
+            manufacturer_col: Name of the column containing manufacturer information
+            ip_col: Name of the column containing IP address information
+            accept_duplicate_ips: If True, count all cameras even when IPs are duplicated across different models/manufacturers
+
+        Returns:
+            Dictionary mapping (model, manufacturer) tuples to their counts
+        """
+        return self._deduplicate_by_ip(rows, model_col, manufacturer_col, ip_col, accept_duplicate_ips)
+
+    def _get_verkada_equivalent(self, resolution: str, environment: str = "", form_factor: str = "", lens_type: str = "") -> str:
+        """
+        Get Verkada equivalent for a single camera specification.
+
+        Args:
+            resolution: Camera resolution (e.g., "2MP", "8MP", "4K")
+            environment: Indoor/outdoor (optional, for future rules)
+            form_factor: Camera form factor (optional, for future rules)
+            lens_type: Fixed/varifocal (optional, for future rules)
+
+        Returns:
+            Verkada model name or empty string
+        """
+        # Load Verkada database if not cached
+        if self._verkada_db_cache is None:
+            try:
+                verkada_yaml = self.data_dir / "verkada.yml"
+                if verkada_yaml.exists():
+                    self._verkada_db_cache = self._load_yaml_file(verkada_yaml)
+                else:
+                    print(f"Warning: Verkada database {verkada_yaml} not found.")
+                    self._verkada_db_cache = []
+            except Exception as e:
+                print(f"Error loading Verkada database: {e}")
+                self._verkada_db_cache = []
+
+        # Parse resolution to numeric megapixels
+        resolution_mp = self._parse_resolution(resolution)
+        if resolution_mp is None:
+            return ""
+
+        # Find matching Verkada cameras
+        candidates = []
+        for verkada_camera in self._verkada_db_cache:
+            verkada_resolution = verkada_camera.get("resolution", "")
+            verkada_mp = self._parse_resolution(verkada_resolution)
+
+            if verkada_mp is not None and abs(verkada_mp - resolution_mp) < 0.1:
+                candidates.append(verkada_camera)
+
+        # Return first match or empty string
+        if candidates:
+            return candidates[0].get("model", "")
+        return ""
+
+    def _parse_resolution(self, resolution_str: str) -> Optional[float]:
+        """
+        Parse resolution string into numeric megapixels.
+
+        Args:
+            resolution_str: Resolution as string (e.g., "2MP", "8MP", "5MP")
+
+        Returns:
+            Float representing megapixels, or None if unparseable
+        """
+        if not resolution_str:
+            return None
+
+        resolution_str = resolution_str.strip().upper()
+
+        if resolution_str.endswith("MP"):
+            try:
+                return float(resolution_str[:-2])
+            except ValueError:
+                return None
+
+        # Handle special cases like 4K
+        if resolution_str == "4K":
+            return 8.0  # 4K is approximately 8MP
+
+        return None
 
     def _read_csv_headers(self, csv_path: Path) -> List[str]:
         """
@@ -496,16 +652,20 @@ class CamDBClient:
     # Merge Missing Models Method
     # ========================================================================
 
-    def merge_missing_models(self, input_csv: Path) -> Dict[str, List[str]]:
+    def merge_missing_models(self, input_csv) -> Dict[str, List[str]]:
         """
         Find camera models in CSV that aren't in YAML files and add them.
 
         Args:
-            input_csv: Path to input CSV file
+            input_csv: Path to input CSV file (string or Path object)
 
         Returns:
             Dictionary mapping manufacturer names to lists of added models
         """
+        # Convert string to Path object if needed
+        if isinstance(input_csv, str):
+            input_csv = Path(input_csv)
+
         if not input_csv.exists():
             print(f"Error: Input file '{input_csv}' does not exist.")
             sys.exit(1)
@@ -635,17 +795,21 @@ class CamDBClient:
             return True
         return False
 
-    def generate_ccq_form(self, input_csv: Path, accept_duplicate_ips: bool = False) -> Path:
+    def generate_ccq_form(self, input_csv, accept_duplicate_ips: bool = False) -> Path:
         """
         Generate CCQ form from stream sheet CSV.
 
         Args:
-            input_csv: Path to input CSV file
+            input_csv: Path to input CSV file (string or Path object)
             accept_duplicate_ips: If True, accept duplicate IPs with different models
 
         Returns:
             Path to generated output file
         """
+        # Convert string to Path object if needed
+        if isinstance(input_csv, str):
+            input_csv = Path(input_csv)
+
         if not input_csv.exists():
             print(f"Error: Input file '{input_csv}' does not exist.")
             sys.exit(1)
@@ -702,7 +866,7 @@ class CamDBClient:
                 temp_row["_custom_manufacturer"] = custom_manufacturer
                 temp_rows.append(temp_row)
 
-            model_counts = calculate_model_counts(
+            model_counts = self._calculate_model_counts(
                 temp_rows,
                 model_col,
                 "_custom_manufacturer",
@@ -710,7 +874,7 @@ class CamDBClient:
                 accept_duplicate_ips=accept_duplicate_ips
             )
         else:
-            model_counts = calculate_model_counts(
+            model_counts = self._calculate_model_counts(
                 rows,
                 model_col,
                 manufacturer_col,
@@ -836,16 +1000,20 @@ class CamDBClient:
             return "fixed"
         return ""
 
-    def generate_research_sheet(self, input_csv: Path) -> Path:
+    def generate_research_sheet(self, input_csv) -> Path:
         """
         Generate research sheet from stream sheet CSV with deduplication.
 
         Args:
-            input_csv: Path to input CSV file
+            input_csv: Path to input CSV file (string or Path object)
 
         Returns:
             Path to generated output file
         """
+        # Convert string to Path object if needed
+        if isinstance(input_csv, str):
+            input_csv = Path(input_csv)
+
         if not input_csv.exists():
             print(f"Error: Input file '{input_csv}' does not exist.")
             sys.exit(1)
@@ -876,7 +1044,7 @@ class CamDBClient:
             reader = csv.DictReader(f)
             rows = list(reader)
 
-        model_counts = calculate_model_counts(rows, model_col, manufacturer_col, ip_col)
+        model_counts = self._calculate_model_counts(rows, model_col, manufacturer_col, ip_col)
 
         if not model_counts:
             print("No valid camera models found after deduplication.")
@@ -942,7 +1110,7 @@ class CamDBClient:
             form_factor = specs.get("form_factor", "")
             resolution = specs.get("resolution", "")
 
-            verkada_equivalent = get_verkada_equivalent(
+            verkada_equivalent = self._get_verkada_equivalent(
                 resolution=resolution,
                 environment=environment,
                 form_factor=form_factor,
@@ -957,134 +1125,6 @@ class CamDBClient:
                 "Form Factor": form_factor,
                 "Resolution": resolution,
                 "Verkada Equivalent": verkada_equivalent,
-            }
-            output_rows.append(row)
-
-        output_file = input_csv.parent / f"{input_csv.stem}-output{input_csv.suffix}"
-        fieldnames = ["Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent"]
-
-        with open(output_file, "w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(output_rows)
-
-        print(f"Successfully wrote {len(output_rows)} rows to {output_file}")
-        return output_file
-
-    def generate_research_sheet_one_manufacturer(self, input_csv: Path) -> Path:
-        """
-        Generate research sheet for one manufacturer from CSV with counts.
-
-        Args:
-            input_csv: Path to input CSV file
-
-        Returns:
-            Path to generated output file
-        """
-        if not input_csv.exists():
-            print(f"Error: Input file '{input_csv}' does not exist.")
-            sys.exit(1)
-
-        current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
-        os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=down:80%"
-
-        headers = self._read_csv_headers(input_csv)
-
-        # Create table preview script
-        csv_path = input_csv.resolve()
-        preview_script = f"""
-import csv, itertools, os
-try:
-    with open(r'{csv_path}', encoding='utf-8-sig') as f:
-        reader = csv.reader(f)
-        height = int(os.environ.get('FZF_PREVIEW_LINES', '20'))
-        rows = list(itertools.islice(reader, height))
-
-        if rows:
-            widths = [max(len(c) for c in col) for col in zip(*rows)]
-            for row in rows:
-                print("  ".join(cell.ljust(width) for cell, width in zip(row, widths)))
-
-            for _ in range(height - len(rows)):
-                print()
-except Exception:
-    pass
-"""
-
-        col_preview_cmd = f"python3 -c {shlex.quote(preview_script)}"
-
-        fzf_kwargs = {"preview": col_preview_cmd}
-
-        model_col = iterfzf(headers, prompt="Select the column containing Camera Models: ", **fzf_kwargs)
-        if not model_col:
-            print("No column selected. Exiting.")
-            sys.exit(1)
-
-        count_col = iterfzf(headers, prompt="Select the column containing Counts: ", **fzf_kwargs)
-        if not count_col:
-            print("No count column selected. Exiting.")
-            sys.exit(1)
-
-        # Parse CSV and count
-        model_counts = Counter()
-        with open(input_csv, "r", encoding="utf-8-sig") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                model = row.get(model_col, "").strip()
-                raw_count = row.get(count_col, "0").strip()
-
-                try:
-                    count_val = int(raw_count)
-                except ValueError:
-                    count_val = 0
-
-                if model:
-                    model_counts[model] += count_val
-
-        # Select manufacturer YAML file
-        yaml_files = [
-            f for f in self.data_dir.iterdir()
-            if f.is_file() and f.suffix == ".yml" and "meta" not in f.parts
-        ]
-
-        if not yaml_files:
-            print(f"No YAML files found in {self.data_dir}.")
-            sys.exit(1)
-
-        file_choices = {f.stem: f for f in yaml_files}
-
-        selected_name = iterfzf(
-            list(file_choices.keys()),
-            prompt="Select Manufacturer: ",
-            preview=col_preview_cmd
-        )
-
-        if not selected_name:
-            print("No manufacturer selected. Exiting.")
-            sys.exit(1)
-
-        selected_file = file_choices[selected_name]
-
-        # Load data and process
-        db = self._load_yaml_db(selected_file)
-        output_rows = []
-
-        for model, count in model_counts.most_common():
-            specs = db.get(model, {})
-
-            row = {
-                "Model": model,
-                "Count": count,
-                "Lens Type": self.get_lens_type(specs.get("varifocal")),
-                "Environment": specs.get("environment", ""),
-                "Form Factor": specs.get("form_factor", ""),
-                "Resolution": specs.get("resolution", ""),
-                "Verkada Equivalent": get_verkada_equivalent(
-                    resolution=specs.get("resolution", ""),
-                    environment=specs.get("environment", ""),
-                    form_factor=specs.get("form_factor", ""),
-                    lens_type=self.get_lens_type(specs.get("varifocal"))
-                ),
             }
             output_rows.append(row)
 

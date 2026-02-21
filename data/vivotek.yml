@@ -63,7 +63,11 @@
   environment: outdoor
   varifocal: true
   onvif_profile: unspecified
-  datasheet: null
+  datasheet:
   verkada_hcl:
     listed: true
     minimum_firmware_version: '100'
+- manufacturer: Vivotek
+  model: CC8370-HV
+  datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc8370-hvdatasheet_en.pdf
+  resolution: 3MP

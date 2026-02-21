@@ -71,3 +71,7 @@
   model: CC8370-HV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc8370-hvdatasheet_en.pdf
   resolution: 3MP
+- manufacturer: Vivotek
+  model: CC8371-HV
+  datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc8371-hvdatasheet_en.pdf
+  resolution: 3MP

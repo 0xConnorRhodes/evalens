@@ -75,3 +75,15 @@
   model: CC8371-HV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc8371-hvdatasheet_en.pdf
   resolution: 3MP
+- manufacturer: Vivotek
+  model: CC9380-HV
+  datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc9380-hvdatasheet_en.pdf
+  resolution: 5MP
+- manufacturer: Vivotek
+  model: FD8137HV
+  datasheet: https://www.a1securitycameras.com/content/product_documents/6771/vivotek-fd8137hvdatasheet_en-A1.pdf
+  resolution: 1MP
+- manufacturer: Vivotek
+  model: FD8154
+  datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/fd8154datasheet_en.pdf
+  resolution: 1.3MP

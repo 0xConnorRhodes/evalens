@@ -106,8 +106,10 @@ def generate_research_sheet(
     manufacturers = {mfg for (_, mfg) in model_counts}
 
     manufacturer_dbs: dict[str, dict[str, dict]] = {}
+    display_names: dict[str, str] = {}
     for mfg in manufacturers:
         yaml_name = map_to_yaml_name(mfg, mappings) or mfg.lower()
+        display_names[mfg] = yaml_name.title()
         yaml_file = data_dir / f"{yaml_name}.yml"
         db = load_as_lookup(yaml_file)
         manufacturer_dbs[mfg] = db
@@ -121,7 +123,7 @@ def generate_research_sheet(
         db = manufacturer_dbs.get(manufacturer, {})
         specs = db.get(model, {})
         output_rows.append({
-            "Manufacturer": manufacturer,
+            "Manufacturer": display_names.get(manufacturer, manufacturer),
             "Model": model,
             "Count": count,
             "Lens Type": _get_lens_type(specs.get("varifocal")),
@@ -129,9 +131,10 @@ def generate_research_sheet(
             "Form Factor": specs.get("form_factor", ""),
             "Resolution": specs.get("resolution", ""),
             "Verkada Equivalent": get_verkada_equivalent(specs, verkada_entries),
+            "On Verkada HCL": "TRUE" if specs.get("verkada_hcl", {}).get("listed") else "FALSE",
         })
 
-    fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent"]
+    fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL"]
     with open(output_path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()

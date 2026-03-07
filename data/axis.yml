@@ -464,3 +464,30 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: 5.40.9.2
+
+- manufacturer: Axis Communications
+  model: Axis F44
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: Axis M3203
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 5.51.7.6
+
+- manufacturer: Axis Communications
+  model: Axis P3343
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: Axis P3364-LV
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 6.50.5.8
+
+- manufacturer: Axis Communications
+  model: Axis P3384
+  verkada_hcl:
+    listed: false

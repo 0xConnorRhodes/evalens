@@ -12,3 +12,9 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: 1.88.00
+
+- manufacturer: Sony
+  model: Sony SNC-DH160
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 1.87.00

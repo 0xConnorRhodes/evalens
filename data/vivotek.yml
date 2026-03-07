@@ -63,87 +63,148 @@
   environment: outdoor
   varifocal: true
   onvif_profile: unspecified
-  datasheet:
+  datasheet: null
   verkada_hcl:
     listed: true
     minimum_firmware_version: '100'
+
 - manufacturer: Vivotek
   model: CC8370-HV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc8370-hvdatasheet_en.pdf
   resolution: 3MP
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '100'
+
 - manufacturer: Vivotek
   model: CC8371-HV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc8371-hvdatasheet_en.pdf
   resolution: 3MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: CC9380-HV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/cc9380-hvdatasheet_en.pdf
   resolution: 5MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD8137HV
   datasheet: https://www.a1securitycameras.com/content/product_documents/6771/vivotek-fd8137hvdatasheet_en-A1.pdf
   resolution: 1MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD8154
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/fd8154datasheet_en.pdf
   resolution: 1.3MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD816BA-HT
   datasheet: http://download.vivotek.com/downloadfile/downloads/datasheets/fd816ba-htdatasheet_fr.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD8369A-V
   datasheet: http://download.vivotek.com/downloadfile/downloads/datasheets/fd8369a-vdatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD8379-HV
   datasheet: http://download.vivotek.com/downloadfile/downloads/datasheets/fd8379-hvdatasheet_en.pdf
   resolution: 4MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD9167-H
   datasheet: http://download.vivotek.com/downloadfile/downloads/datasheets/fd9167-hdatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD9167-HT
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/fd9167-htdatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD9367-HTV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/fd9367-htvdatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD9367-HV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/fd9367-hvdatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FD9383-HV
   datasheet: https://www.vivotek.vn/downloads/fd9383-hvdatasheet_en.pdf
   resolution: 5MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FE9181-H
   datasheet: https://www.a1securitycameras.com/content/product_documents/10945/vivotek-fe9181-hdatasheet_en-A1.pdf
   resolution: 5MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: FE9380-HV
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/fe9380-hvdatasheet_en.pdf
   resolution: 5MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: IB8369A
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/ib8369adatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: IB836BA-HT
   datasheet: http://download.vivotek.com/downloadfile/downloads/datasheets/ib836ba-htdatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: IB9365-EHT-A
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/ib9365-eht-adatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: IB9365-HT
   datasheet: https://www.a1securitycameras.com/content/product_documents/54763/Vivotek-IB9365-HT-A-(12-40MM)-Datasheet-A1.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false
+
 - manufacturer: Vivotek
   model: IB9367-HT
   datasheet: https://download.vivotek.com/downloadfile/downloads/datasheets/ib9367-htdatasheet_en.pdf
   resolution: 2MP
+  verkada_hcl:
+    listed: false

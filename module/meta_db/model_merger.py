@@ -47,7 +47,7 @@ def add_missing_models(
 
     for manufacturer, (yaml_file, models) in missing.items():
         existing = load_entries(yaml_file)
-        proper_name = existing[0].get("manufacturer", manufacturer) if existing else manufacturer
+        proper_name = existing[0].get("manufacturer", yaml_file.stem) if existing else yaml_file.stem
 
         for model in models:
             existing.append({"manufacturer": proper_name, "model": model})

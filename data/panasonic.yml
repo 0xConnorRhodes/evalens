@@ -9,7 +9,7 @@
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-S2231L_2A-174FA-BB_1641888778.1711.pdf
   verkada_hcl:
     listed: true
-    minimum_firmware_version: V5.08
+    minimum_firmware_version: '4.8'
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2236L
@@ -263,3 +263,95 @@
   datasheet: https://i-pro.com/products_and_solutions/en/surveillance/products/wv-s85402-v2l
   verkada_hcl:
     listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S4151
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '4.8'
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S4156
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S4550L
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '4.8'
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S4551L
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S4556L
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-U2132L
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-X2251L
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '1.5'
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-X2551LN
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S2236LA
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S2236LGA
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S2536LA
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.3'
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S2536LNA
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.3'
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S4556LA
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S8543G
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S8543L
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.6'
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S8543N
+  verkada_hcl:
+    listed: false
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-S8544L
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '2.33'

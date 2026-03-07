@@ -469,6 +469,7 @@
   model: Axis F44
   verkada_hcl:
     listed: false
+  datasheet: https://www.axis.com/dam/public/f3/78/c9/datasheet-axis-f44-main-unit-en-US-273912.pdf
 
 - manufacturer: Axis Communications
   model: Axis M3203
@@ -491,3 +492,5 @@
   model: Axis P3384
   verkada_hcl:
     listed: false
+  datasheet: https://www.axis.com/files/datasheet/ds_p3384v_1471718_en_1702.pdf
+  resolution: 1.3MP

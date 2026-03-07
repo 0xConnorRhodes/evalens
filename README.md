@@ -24,3 +24,8 @@ or if no onvif support, "none"
 Run `camdb` to run the cli that lets you interact with this yaml database.
 
 Install the cli with : `uv tool install --editable /Users/user/code/camdb`
+
+## researcher
+this is a capability of the cli. for example, adding `--research resolution` will use  haiku and the agent sdk to find the datasheet and parse it for resolution info
+
+allowed domains for the datasheets are configured in module/meta_db/researcher.py

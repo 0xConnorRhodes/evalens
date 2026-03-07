@@ -32,6 +32,25 @@ from meta_db.model_merger import (
 from meta_db.hcl_updater import update_all_from_hcl
 from meta_db.research_sheet import deduplicate_by_ip, generate_research_sheet
 
+class Tee:
+    """Write to both a stream and a file simultaneously."""
+    def __init__(self, stream, file):
+        self._stream = stream
+        self._file = file
+
+    def write(self, data):
+        self._stream.write(data)
+        self._file.write(data)
+        self._file.flush()
+
+    def flush(self):
+        self._stream.flush()
+        self._file.flush()
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 HCL_PATH = PROJECT_ROOT / "working_files" / "verkada_hcl.csv"
@@ -68,8 +87,43 @@ def _select_column(headers: list[str], prompt: str, csv_path: Path) -> str | Non
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync camdb from a VMS export CSV.")
     parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
+    parser.add_argument(
+        "--research",
+        choices=["resolution"],
+        help="Research camera specs using AI agents (e.g. --research resolution)",
+    )
+    parser.add_argument(
+        "--open",
+        action="store_true",
+        help="Open the research sheet after generating it",
+    )
+    parser.add_argument(
+        "--log",
+        type=Path,
+        metavar="FILE",
+        help="Save all output to FILE in addition to printing to terminal",
+    )
+    parser.add_argument("--manufacturer", metavar="COLUMN", help="Manufacturer column name (skips interactive selection)")
+    parser.add_argument("--model", metavar="COLUMN", help="Model column name (skips interactive selection)")
+    parser.add_argument("--ip-address", metavar="COLUMN", help="IP address column name, or 'None' to skip IP deduplication")
     args = parser.parse_args()
 
+    log_file = None
+    if args.log:
+        log_file = open(args.log, "w", encoding="utf-8")
+        sys.stdout = Tee(sys.stdout, log_file)
+        sys.stderr = Tee(sys.stderr, log_file)
+
+    try:
+        _run(args)
+    finally:
+        if log_file:
+            sys.stdout = sys.stdout._stream
+            sys.stderr = sys.stderr._stream
+            log_file.close()
+
+
+def _run(args) -> None:
     input_csv: Path = args.input_csv
     if not input_csv.exists():
         print(f"Error: {input_csv} does not exist.")
@@ -78,22 +132,31 @@ def main() -> None:
     # --- Step 1: Select columns ---
     headers, rows = read_input_file(input_csv)
 
-    manufacturer_col = _select_column(headers, "Select Manufacturer Column: ", input_csv)
+    if args.manufacturer:
+        manufacturer_col = args.manufacturer
+    else:
+        manufacturer_col = _select_column(headers, "Select Manufacturer Column: ", input_csv)
     if not manufacturer_col:
         print("No manufacturer column selected. Exiting.")
         sys.exit(1)
 
-    model_col = _select_column(headers, "Select Model Column: ", input_csv)
+    if args.model:
+        model_col = args.model
+    else:
+        model_col = _select_column(headers, "Select Model Column: ", input_csv)
     if not model_col:
         print("No model column selected. Exiting.")
         sys.exit(1)
 
-    # Auto-detect IP column
-    ip_col = next((h for h in headers if h.lower() == "ip address"), None)
-    if ip_col:
-        print(f"Auto-detected IP column: {ip_col}")
+    if args.ip_address is not None:
+        ip_col = None if args.ip_address.lower() == "none" else args.ip_address
     else:
-        ip_col = _select_column(headers, "Select IP Address Column (Esc to skip): ", input_csv)
+        # Auto-detect IP column
+        ip_col = next((h for h in headers if h.lower() == "ip address"), None)
+        if ip_col:
+            print(f"Auto-detected IP column: {ip_col}")
+        else:
+            ip_col = _select_column(headers, "Select IP Address Column (Esc to skip): ", input_csv)
 
     # --- Step 1b: Resolve unknown manufacturers ---
     unknown = find_unknown_manufacturers(rows, manufacturer_col, DATA_DIR)
@@ -162,7 +225,15 @@ def main() -> None:
     print(f"\nGenerating research sheet -> {output_path}")
     generate_research_sheet(model_counts, DATA_DIR, output_path)
     print("Done.")
-    subprocess.run(["open", str(output_path)])
+    if args.open:
+        subprocess.run(["open", str(output_path)])
+
+    # --- Step 7: Research camera specs ---
+    if args.research == "resolution":
+        print("\nResearching camera specs...")
+        from meta_db.researcher import run_research
+        run_research(model_counts, DATA_DIR)
+        print("Research complete.")
 
 
 if __name__ == "__main__":

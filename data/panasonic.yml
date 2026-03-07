@@ -274,6 +274,8 @@
   model: WV-S4156
   verkada_hcl:
     listed: false
+  datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2021-10/WV-S4156%20_%20i-PRO%20Global_s_R2_230207.pdf
+  resolution: 5MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S4550L
@@ -290,6 +292,8 @@
   model: WV-S4556L
   verkada_hcl:
     listed: false
+  datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2021-10/WV-S4556L%20_%20i-PRO%20US_s_R2_230207.pdf
+  resolution: 5MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-U2132L
@@ -333,11 +337,15 @@
   model: WV-S4556LA
   verkada_hcl:
     listed: false
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-12/WV-S4556LA%20_%20i-PRO%20Global_R4_231204.pdf
+  resolution: 5MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8543G
   verkada_hcl:
     listed: false
+  datasheet: https://ap.connect.panasonic.com/system/files/media/private_document/2022-11/WV-S8543G%20_%20i-PRO%20US_s.pdf
+  resolution: 4MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8543L

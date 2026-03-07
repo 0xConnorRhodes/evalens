@@ -574,7 +574,7 @@ class CamDBClient:
         """
         if hcl_csv_path is None:
             code_dir = Path(os.environ.get("CODE"))
-            hcl_csv_path = code_dir / "camdb" / "working_files" / "Verkada Command Connector Compatibility.csv"
+            hcl_csv_path = code_dir / "camdb" / "working_files" / "verkada_hcl.csv"
 
         if not hcl_csv_path.exists():
             print(f"Error: HCL CSV file not found at {hcl_csv_path}")

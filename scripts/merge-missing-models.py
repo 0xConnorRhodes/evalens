@@ -289,7 +289,7 @@ except Exception as e:
 
         # Update HCL data using the update script
         if not args.no_update_hcl:
-            hcl_csv = Path(__file__).parent.parent / "testfiles" / "Verkada Command Connector Compatibility.csv"
+            hcl_csv = Path(__file__).parent.parent / "testfiles" / "verkada_hcl.csv"
             if not hcl_csv.exists():
                 print("\nSkipping HCL update: HCL CSV file not found at:")
                 print(f"  {hcl_csv}")

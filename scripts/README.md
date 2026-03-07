@@ -2,7 +2,7 @@
 
 ## update-camdb-from-verkada-hcl.py
 
-This script updates the camera database YAML files with Verkada Hardware Compatibility List (HCL) information. It reads the Verkada Command Connector Compatibility CSV file and adds `verkada_hcl` entries to each camera model.
+This script updates the camera database YAML files with Verkada Hardware Compatibility List (HCL) information. It reads the Verkada HCL CSV file and adds `verkada_hcl` entries to each camera model.
 
 ### Usage
 
@@ -12,7 +12,7 @@ uv run python scripts/update-camdb-from-verkada-hcl.py
 
 ### What it does
 
-1. Parses the Verkada HCL CSV file (`testfiles/Verkada Command Connector Compatibility.csv`)
+1. Parses the Verkada HCL CSV file (`testfiles/verkada_hcl.csv`)
 2. For each manufacturer YAML file in `data/`:
    - Attempts to match camera models between the YAML and CSV
    - Adds `verkada_hcl` information to each camera:

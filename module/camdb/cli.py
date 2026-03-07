@@ -1,8 +1,3 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.12"
-# dependencies = ["pyyaml", "iterfzf", "openpyxl", "xlsxwriter"]
-# ///
 """
 Sync camdb from a VMS export CSV.
 
@@ -12,7 +7,7 @@ Steps:
   3. Download fresh HCL -> working_files/verkada_hcl.csv
   4. Add models missing from YAML database
   5. Update all YAML files from HCL
-  6. Generate research sheet next to input CSV
+  6. Generate research sheet in cwd
 """
 
 import argparse
@@ -21,9 +16,6 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-
-# Make meta_db importable when run as an inline uv script
-sys.path.insert(0, str(Path(__file__).parent.parent / "module"))
 
 from iterfzf import iterfzf
 
@@ -40,7 +32,7 @@ from meta_db.model_merger import (
 from meta_db.hcl_updater import update_all_from_hcl
 from meta_db.research_sheet import deduplicate_by_ip, generate_research_sheet
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 HCL_PATH = PROJECT_ROOT / "working_files" / "verkada_hcl.csv"
 
@@ -166,7 +158,7 @@ def main() -> None:
     print(f"\nHCL update complete: {matched}/{total} cameras matched ({matched/total*100:.1f}%)" if total else "\nNo cameras processed.")
 
     # --- Step 6: Generate research sheet ---
-    output_path = input_csv.parent / f"{input_csv.stem}-research_sheet.xlsx"
+    output_path = Path.cwd() / f"{input_csv.stem}-research_sheet.xlsx"
     print(f"\nGenerating research sheet -> {output_path}")
     generate_research_sheet(model_counts, DATA_DIR, output_path)
     print("Done.")

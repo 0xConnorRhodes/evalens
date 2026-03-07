@@ -135,6 +135,16 @@ def generate_research_sheet(
             "On Verkada HCL": bool(specs.get("verkada_hcl", {}).get("listed")),
         })
 
+    total = len(output_rows)
+    has_specs = sum(1 for r in output_rows if r["Resolution"] or r["Form Factor"] or r["Environment"])
+    on_hcl = sum(1 for r in output_rows if r["On Verkada HCL"])
+    no_info = sum(1 for r in output_rows if not r["On Verkada HCL"] and not (r["Resolution"] or r["Form Factor"] or r["Environment"]))
+
+    print(f"\nCamera summary ({total} unique models):")
+    print(f"  Have spec info in camdb:  {has_specs}/{total}")
+    print(f"  On Verkada HCL:           {on_hcl}/{total}")
+    print(f"  Not on HCL, no spec info: {no_info}/{total}")
+
     fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL"]
     hcl_col = fieldnames.index("On Verkada HCL")
     wb = xlsxwriter.Workbook(str(output_path))

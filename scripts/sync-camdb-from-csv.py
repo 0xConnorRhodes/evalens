@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["pyyaml", "iterfzf", "openpyxl"]
+# dependencies = ["pyyaml", "iterfzf", "openpyxl", "xlsxwriter"]
 # ///
 """
 Sync camdb from a VMS export CSV.
@@ -165,7 +165,7 @@ def main() -> None:
     print(f"\nHCL update complete: {matched}/{total} cameras matched ({matched/total*100:.1f}%)" if total else "\nNo cameras processed.")
 
     # --- Step 6: Generate research sheet ---
-    output_path = input_csv.parent / f"{input_csv.stem}-research_sheet.csv"
+    output_path = input_csv.parent / f"{input_csv.stem}-research_sheet.xlsx"
     print(f"\nGenerating research sheet -> {output_path}")
     generate_research_sheet(model_counts, DATA_DIR, output_path)
     print("Done.")

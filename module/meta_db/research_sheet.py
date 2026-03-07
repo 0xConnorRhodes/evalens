@@ -1,5 +1,6 @@
-import csv
 import sys
+
+import xlsxwriter
 from collections import defaultdict
 from pathlib import Path
 
@@ -95,7 +96,7 @@ def generate_research_sheet(
     output_path: Path,
 ) -> Path:
     """
-    Generate a research sheet CSV for the cameras in model_counts.
+    Generate a research sheet XLSX for the cameras in model_counts.
     Output columns: Manufacturer, Model, Count, Lens Type, Environment,
                     Form Factor, Resolution, Verkada Equivalent.
     Returns path to the written file.
@@ -131,14 +132,27 @@ def generate_research_sheet(
             "Form Factor": specs.get("form_factor", ""),
             "Resolution": specs.get("resolution", ""),
             "Verkada Equivalent": get_verkada_equivalent(specs, verkada_entries),
-            "On Verkada HCL": "TRUE" if specs.get("verkada_hcl", {}).get("listed") else "FALSE",
+            "On Verkada HCL": bool(specs.get("verkada_hcl", {}).get("listed")),
         })
 
     fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL"]
-    with open(output_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(output_rows)
+    hcl_col = fieldnames.index("On Verkada HCL")
+    wb = xlsxwriter.Workbook(str(output_path))
+    ws = wb.add_worksheet()
+    checkbox_fmt = wb.add_format({"checkbox": True})
+
+    for col, name in enumerate(fieldnames):
+        ws.write(0, col, name)
+
+    for row_idx, row in enumerate(output_rows, start=1):
+        for col_idx, field in enumerate(fieldnames):
+            value = row[field]
+            if col_idx == hcl_col:
+                ws.write_boolean(row_idx, col_idx, value, checkbox_fmt)
+            else:
+                ws.write(row_idx, col_idx, value)
+
+    wb.close()
 
     print(f"Wrote {len(output_rows)} rows to {output_path}")
     return output_path

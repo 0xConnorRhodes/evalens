@@ -1,0 +1,4 @@
+- manufacturer: 2n
+  model: 2N Helios IP Force
+  verkada_hcl:
+    listed: false

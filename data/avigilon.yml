@@ -1,0 +1,25 @@
+- manufacturer: avigilon
+  model: Avigilon 3.0C-H4A-B1
+  verkada_hcl:
+    listed: false
+
+- manufacturer: avigilon
+  model: Avigilon 3.0C-H4A-BO2-IR
+  verkada_hcl:
+    listed: false
+
+- manufacturer: avigilon
+  model: Avigilon 3.0C-H4A-D1-IR
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 3.28.0.86(27711)
+
+- manufacturer: avigilon
+  model: Avigilon 3.0W-H3A-DO1-IR
+  verkada_hcl:
+    listed: false
+
+- manufacturer: avigilon
+  model: Avigilon HD H264 Camera
+  verkada_hcl:
+    listed: false

@@ -1,7 +1,77 @@
 from pathlib import Path
 
+import yaml
+
 from .manufacturer_map import load_mappings, map_to_yaml_name
 from .yaml_db import load_model_set, load_entries, save_entries
+
+
+def find_unknown_manufacturers(
+    rows: list[dict], manufacturer_col: str, data_dir: Path
+) -> list[tuple[str, str]]:
+    """
+    Find manufacturers in rows that have no YAML mapping.
+    Returns list of (csv_name, suggested_stem) tuples, deduplicated by lowercase name.
+    """
+    mappings = load_mappings(data_dir)
+
+    seen: set[str] = set()
+    unknown: list[tuple[str, str]] = []
+    for row in rows:
+        name = row.get(manufacturer_col, "").strip()
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        if map_to_yaml_name(name, mappings) is None:
+            suggested_stem = name.lower().replace(" ", "_")
+            unknown.append((name, suggested_stem))
+
+    return unknown
+
+
+def create_manufacturer_file(csv_name: str, stem: str, data_dir: Path) -> None:
+    """
+    Create an empty YAML file at data/<stem>.yml and register the manufacturer
+    in alternate_manufacturer_names.yml. Idempotent.
+    """
+    yaml_file = data_dir / f"{stem}.yml"
+    if not yaml_file.exists():
+        yaml_file.write_text("")
+
+    alt_names_file = data_dir / "meta" / "alternate_manufacturer_names.yml"
+    with open(alt_names_file, "r") as f:
+        data = yaml.safe_load(f) or {}
+
+    if stem not in data:
+        data[stem] = {"name": stem, "alternate_names": [csv_name]}
+    elif csv_name not in data[stem].get("alternate_names", []):
+        data[stem].setdefault("alternate_names", []).append(csv_name)
+    else:
+        return  # already registered
+
+    with open(alt_names_file, "w") as f:
+        yaml.dump(data, f, sort_keys=False, allow_unicode=True)
+
+
+def add_alternate_name(csv_name: str, existing_stem: str, data_dir: Path) -> None:
+    """
+    Add csv_name as an alternate name for existing_stem in
+    alternate_manufacturer_names.yml. Idempotent.
+    """
+    alt_names_file = data_dir / "meta" / "alternate_manufacturer_names.yml"
+    with open(alt_names_file, "r") as f:
+        data = yaml.safe_load(f) or {}
+
+    if existing_stem not in data:
+        return
+
+    alt_names = data[existing_stem].setdefault("alternate_names", [])
+    if csv_name in alt_names:
+        return  # already present
+
+    alt_names.append(csv_name)
+    with open(alt_names_file, "w") as f:
+        yaml.dump(data, f, sort_keys=False, allow_unicode=True)
 
 
 def find_missing_models(

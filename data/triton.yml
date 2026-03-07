@@ -1,0 +1,4 @@
+- manufacturer: triton
+  model: Triton Ultra
+  verkada_hcl:
+    listed: false

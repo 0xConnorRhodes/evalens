@@ -1,0 +1,30 @@
+- manufacturer: advidia
+  model: Advidia A-300
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: V5.4.20 build 170414
+
+- manufacturer: advidia
+  model: Advidia A-427-V
+  verkada_hcl:
+    listed: false
+
+- manufacturer: advidia
+  model: Advidia A-54-OD
+  verkada_hcl:
+    listed: false
+
+- manufacturer: advidia
+  model: Advidia A-54-V2
+  verkada_hcl:
+    listed: false
+
+- manufacturer: advidia
+  model: Advidia A-87-V
+  verkada_hcl:
+    listed: false
+
+- manufacturer: advidia
+  model: Advidia B-33
+  verkada_hcl:
+    listed: false

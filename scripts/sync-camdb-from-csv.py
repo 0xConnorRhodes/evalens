@@ -29,7 +29,13 @@ from iterfzf import iterfzf
 from meta_db.hcl_downloader import download_hcl
 from meta_db.hcl_parser import load_hcl_csv
 from meta_db.manufacturer_map import load_mappings
-from meta_db.model_merger import find_missing_models, add_missing_models
+from meta_db.model_merger import (
+    find_missing_models,
+    add_missing_models,
+    find_unknown_manufacturers,
+    create_manufacturer_file,
+    add_alternate_name,
+)
 from meta_db.hcl_updater import update_all_from_hcl
 from meta_db.research_sheet import deduplicate_by_ip, generate_research_sheet
 
@@ -95,6 +101,29 @@ def main() -> None:
         print(f"Auto-detected IP column: {ip_col}")
     else:
         ip_col = _select_column(headers, "Select IP Address Column (Esc to skip): ", input_csv)
+
+    # --- Step 1b: Resolve unknown manufacturers ---
+    unknown = find_unknown_manufacturers(rows, manufacturer_col, DATA_DIR)
+    if unknown:
+        existing_stems = sorted(set(load_mappings(DATA_DIR).values()))
+        for csv_name, suggested_stem in unknown:
+            options = [f"[create new YAML file for {csv_name}]"] + existing_stems
+            current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
+            os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse"
+            try:
+                choice = iterfzf(options, prompt=f"Unknown manufacturer '{csv_name}' — create file or map to existing: ")
+            except KeyboardInterrupt:
+                choice = None
+            if choice is None:
+                print(f"Skipping '{csv_name}'.")
+            elif choice.startswith("[create new YAML file"):
+                raw = input(f"YAML stem for '{csv_name}' [{suggested_stem}]: ").strip()
+                stem = raw.lower().replace(" ", "_") if raw else suggested_stem
+                create_manufacturer_file(csv_name, stem, DATA_DIR)
+                print(f"Created data/{stem}.yml and registered '{csv_name}'.")
+            else:
+                add_alternate_name(csv_name, choice, DATA_DIR)
+                print(f"Added '{csv_name}' as alternate name for '{choice}'.")
 
     # --- Step 2: Deduplicate by IP (or count rows directly) ---
     if ip_col:

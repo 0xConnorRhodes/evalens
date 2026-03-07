@@ -1,0 +1,9 @@
+- manufacturer: aiphone
+  model: IX-DVF Video Door Station
+  verkada_hcl:
+    listed: false
+
+- manufacturer: aiphone
+  model: IX-DVM Video Door Station
+  verkada_hcl:
+    listed: false

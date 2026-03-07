@@ -1,0 +1,4 @@
+- manufacturer: arecont
+  model: Arecont Vision AV12176
+  verkada_hcl:
+    listed: false

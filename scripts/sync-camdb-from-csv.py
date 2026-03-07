@@ -18,6 +18,7 @@ Steps:
 import argparse
 import csv
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -169,6 +170,7 @@ def main() -> None:
     print(f"\nGenerating research sheet -> {output_path}")
     generate_research_sheet(model_counts, DATA_DIR, output_path)
     print("Done.")
+    subprocess.run(["open", str(output_path)])
 
 
 if __name__ == "__main__":

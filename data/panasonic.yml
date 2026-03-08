@@ -289,6 +289,8 @@
   model: WV-S4551L
   verkada_hcl:
     listed: false
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-S4551L_2A-265BL-BB_1642064106.3411.pdf
+  resolution: 5MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S4556L

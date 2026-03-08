@@ -45,7 +45,7 @@ def _url_on_allowed_domain(url: str, domains: list[str]) -> bool:
     return any(hostname == d or hostname.endswith("." + d) for d in domains)
 
 
-async def _do_find(camera_model: str, manufacturer: str, domains: list[str]) -> str | None:
+async def _do_find_restricted(camera_model: str, manufacturer: str, domains: list[str]) -> str | None:
     asyncio.get_running_loop().set_exception_handler(_suppress_cancel_scope)
     prompt = (
         f"Search for the PDF datasheet for security camera model: {camera_model}\n"
@@ -58,7 +58,8 @@ async def _do_find(camera_model: str, manufacturer: str, domains: list[str]) -> 
         if tool_name == "WebSearch":
             query_str = tool_input.get("query", "")
             if not any(f"site:{d}" in query_str for d in domains):
-                return PermissionResultAllow(updated_input={**tool_input, "query": f"{query_str} ({site_filter})"})
+                query_str = f"{query_str} ({site_filter})"
+            return PermissionResultAllow(updated_input={**tool_input, "query": query_str})
         return PermissionResultAllow()
 
     async def prompt_stream():
@@ -95,6 +96,43 @@ async def _do_find(camera_model: str, manufacturer: str, domains: list[str]) -> 
     return None
 
 
+async def _do_find_unrestricted(camera_model: str, manufacturer: str) -> str | None:
+    asyncio.get_running_loop().set_exception_handler(_suppress_cancel_scope)
+    prompt = (
+        f"Search for the PDF datasheet for security camera model: {camera_model}\n"
+        f"Return ONLY the direct URL to the PDF datasheet file. No other text, no explanation, just the raw URL."
+    )
+
+    async def prompt_stream():
+        yield {
+            "type": "user",
+            "message": {"role": "user", "content": prompt},
+            "parent_tool_use_id": None,
+            "session_id": None,
+        }
+
+    async for message in query(
+        prompt=prompt_stream(),
+        options=ClaudeAgentOptions(
+            model="claude-haiku-4-5",
+            allowed_tools=["WebSearch", "WebFetch"],
+            env={"CLAUDE_CODE_OAUTH_TOKEN": OAUTH_TOKEN},
+        )
+    ):
+        if message is None:
+            continue
+        if isinstance(message, ResultMessage):
+            url = _extract_url(message.result)
+            if not url:
+                return None
+            if url.lower().endswith('.pdf') and not _validate_url_matches_model(url, camera_model, manufacturer):
+                print(f"  URL filename does not match model '{camera_model}', skipping: {url}")
+                return None
+            return url
+
+    return None
+
+
 def _run(coro):
     """Run a coroutine with full asyncio.run()-style cleanup to avoid pending-task warnings."""
     loop = asyncio.new_event_loop()
@@ -115,5 +153,12 @@ def _run(coro):
 
 
 def find_datasheet_url(camera_model: str, manufacturer: str, domains: list[str]) -> str | None:
-    """Search for a PDF datasheet URL for the given camera model, restricted to the allowed domains."""
-    return _run(_do_find(camera_model, manufacturer, domains))
+    """Search for a PDF datasheet URL for the given camera model.
+
+    First tries domain-restricted search; if no result, falls back to unrestricted search.
+    """
+    result = _run(_do_find_restricted(camera_model, manufacturer, domains))
+    if result:
+        return result
+    print("  No URL found on allowed domains, trying unrestricted search...")
+    return _run(_do_find_unrestricted(camera_model, manufacturer))

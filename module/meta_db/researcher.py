@@ -51,8 +51,8 @@ MANUFACTURER_DOMAINS = {
     "vivotek": ["vivotek.com"],
     "axis": ["axis.com"],
     "hanwha": ["hanwhavision.com"],
-    "panasonic": ["i-pro.com", "panasonic.com"],
-    "advidia": ["i-pro.com"],
+    "panasonic": ["i-pro.com"],
+    "advidia": ["i-pro.com", "a1securitycameras.com"],
 }
 
 

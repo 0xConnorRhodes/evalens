@@ -52,6 +52,10 @@ MANUFACTURER_DOMAINS = {
     "axis": ["axis.com"],
     "hanwha": ["hanwhavision.com"],
     "panasonic": ["i-pro.com"],
+    "avigilon": ["avigilon.com"],
+    "arecont": ["arecontvision.com"],
+    "sony": ["sony.com", "pro.sony"],
+    "2n": ["2n.com"],
     "advidia": ["i-pro.com", "a1securitycameras.com"],
 }
 

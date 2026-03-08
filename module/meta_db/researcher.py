@@ -27,6 +27,13 @@ def _filter_loop_closed(unraisable):
     _orig_unraisablehook(unraisable)
 sys.unraisablehook = _filter_loop_closed
 
+# Suppress "Loop ... is closed" asyncio logger warnings (goes through logging, not warnings module)
+import logging
+class _SuppressLoopClosed(logging.Filter):
+    def filter(self, record):
+        return "is closed" not in record.getMessage()
+logging.getLogger("asyncio").addFilter(_SuppressLoopClosed())
+
 from meta_db.datasheet_finder import find_datasheet_url
 from meta_db.pdf_extractor import extract_resolution_from_pdf
 from meta_db.yaml_db import load_entries, save_entries

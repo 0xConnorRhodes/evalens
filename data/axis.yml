@@ -488,6 +488,8 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: 6.50.5.8
+  datasheet: https://www.axis.com/files/datasheet/ds_p3364lv_1471710_en_1702.pdf
+  resolution: 1MP
 
 - manufacturer: Axis Communications
   model: Axis P3384

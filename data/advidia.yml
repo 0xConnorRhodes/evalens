@@ -3,6 +3,7 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: V5.4.20 build 170414
+  datasheet: https://www.a1securitycameras.com/content/product_documents/52443/Panasonic-A-300-User-Manual-A1.pdf
 
 - manufacturer: advidia
   model: Advidia A-427-V

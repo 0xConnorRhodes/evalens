@@ -37,7 +37,8 @@ def _extract_url(text: str) -> str | None:
 def _validate_url_matches_model(url: str, camera_model: str, manufacturer: str) -> bool:
     filename = url.split("/")[-1].lower()
     model_only = camera_model.lower().replace(manufacturer.lower(), "").strip().replace(" ", "-")
-    return model_only in filename
+    model_no_hyphens = model_only.replace("-", "")
+    return model_only in filename or model_no_hyphens in filename
 
 
 def _url_on_allowed_domain(url: str, domains: list[str]) -> bool:

@@ -476,6 +476,7 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: 5.51.7.6
+  datasheet: https://www.axis.com/dam/public/f6/58/23/axis-m3203-network-camera-en-US-202706.pdf
 
 - manufacturer: Axis Communications
   model: Axis P3343

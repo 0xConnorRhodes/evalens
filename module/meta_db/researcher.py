@@ -1,5 +1,7 @@
 import tempfile
 import urllib.request
+import warnings
+import sys
 from pathlib import Path
 
 # Patch: skip unknown message types instead of crashing (SDK bug with rate_limit_event)
@@ -14,10 +16,29 @@ def _patched_parse(data):
 
 _client.parse_message = _patched_parse
 
+# Suppress "Loop ... is closed" ResourceWarning from subprocess transports GC'd after loop close
+warnings.filterwarnings("ignore", message="Loop.*is closed", category=ResourceWarning)
+
+# Suppress "Exception ignored in: BaseSubprocessTransport.__del__" RuntimeError
+_orig_unraisablehook = sys.unraisablehook
+def _filter_loop_closed(unraisable):
+    if isinstance(unraisable.exc_value, RuntimeError) and "Event loop is closed" in str(unraisable.exc_value):
+        return
+    _orig_unraisablehook(unraisable)
+sys.unraisablehook = _filter_loop_closed
+
 from meta_db.datasheet_finder import find_datasheet_url
 from meta_db.pdf_extractor import extract_resolution_from_pdf
 from meta_db.yaml_db import load_entries, save_entries
 from meta_db.manufacturer_map import load_mappings, map_to_yaml_name
+
+
+def _is_pdf(path: str) -> bool:
+    try:
+        with open(path, "rb") as f:
+            return f.read(4) == b"%PDF"
+    except OSError:
+        return False
 
 MANUFACTURER_DOMAINS = {
     "vivotek": ["vivotek.com"],
@@ -54,6 +75,9 @@ def _research_one(manufacturer_key: str, model: str, data_dir: Path) -> None:
             except Exception as e:
                 print(f"  [{manufacturer_key}/{model}] Failed to download datasheet: {e}")
                 return
+            if not _is_pdf(tmp_path):
+                print(f"  [{manufacturer_key}/{model}] Downloaded file is not a PDF, skipping.")
+                return
         else:
             print(f"  [{manufacturer_key}/{model}] Searching for datasheet URL...")
             camera_model = f"{manufacturer_key} {model}"
@@ -70,6 +94,9 @@ def _research_one(manufacturer_key: str, model: str, data_dir: Path) -> None:
                 urllib.request.urlretrieve(url, tmp_path)
             except Exception as e:
                 print(f"  [{manufacturer_key}/{model}] Failed to download PDF: {e}")
+                return
+            if not _is_pdf(tmp_path):
+                print(f"  [{manufacturer_key}/{model}] Downloaded file is not a PDF, skipping.")
                 return
             entry["datasheet"] = url
             save_entries(yaml_file, entries)

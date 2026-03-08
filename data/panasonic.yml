@@ -269,6 +269,8 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '4.8'
+  datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2020-10/WV-S4151_2A-264CA.pdf
+  resolution: 5MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S4156

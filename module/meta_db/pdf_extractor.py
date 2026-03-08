@@ -1,5 +1,6 @@
 import asyncio
 import gc
+import re
 import sys
 import warnings
 
@@ -18,6 +19,8 @@ sys.unraisablehook = _filter_loop_closed
 from claude_agent_sdk import query, ClaudeAgentOptions, ResultMessage
 
 OAUTH_TOKEN = "***REMOVED***"
+
+_SIMPLE_MP_PATTERN = re.compile(r"^\d+(\.\d+)?MP$", re.IGNORECASE)
 
 
 def _suppress_cancel_scope(loop, context):
@@ -57,6 +60,8 @@ async def _query_agent(text: str) -> str | None:
         if isinstance(message, ResultMessage):
             result = message.result.strip()
             if "no megapixel" in result.lower():
+                return None
+            if not _SIMPLE_MP_PATTERN.match(result):
                 return None
             return result
 

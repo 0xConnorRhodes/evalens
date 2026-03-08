@@ -16,6 +16,8 @@
   model: Advidia A-54-OD
   verkada_hcl:
     listed: false
+  datasheet: https://www.a1securitycameras.com/content/product_documents/17894/panasonic-A-54-OD-A1.pdf
+  resolution: 3MP
 
 - manufacturer: advidia
   model: Advidia A-54-V2

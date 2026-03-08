@@ -5,7 +5,7 @@ import sys
 import warnings
 from urllib.parse import urlparse
 
-from claude_agent_sdk import query, ClaudeAgentOptions, ResultMessage, PermissionResultAllow
+from claude_agent_sdk import query, ClaudeAgentOptions, ResultMessage
 
 # Suppress "Loop ... is closed" ResourceWarning from subprocess transports GC'd after loop close
 warnings.filterwarnings("ignore", message="Loop.*is closed", category=ResourceWarning)
@@ -45,58 +45,7 @@ def _url_on_allowed_domain(url: str, domains: list[str]) -> bool:
     return any(hostname == d or hostname.endswith("." + d) for d in domains)
 
 
-async def _do_find_restricted(camera_model: str, manufacturer: str, domains: list[str]) -> str | None:
-    asyncio.get_running_loop().set_exception_handler(_suppress_cancel_scope)
-    prompt = (
-        f"Search for the PDF datasheet for security camera model: {camera_model}\n"
-        f"Return ONLY the direct URL to the PDF datasheet file. No other text, no explanation, just the raw URL."
-    )
-
-    site_filter = " OR ".join(f"site:{d}" for d in domains)
-
-    async def restrict_to_domain(tool_name, tool_input, context):
-        if tool_name == "WebSearch":
-            query_str = tool_input.get("query", "")
-            if not any(f"site:{d}" in query_str for d in domains):
-                query_str = f"{query_str} ({site_filter})"
-            return PermissionResultAllow(updated_input={**tool_input, "query": query_str})
-        return PermissionResultAllow()
-
-    async def prompt_stream():
-        yield {
-            "type": "user",
-            "message": {"role": "user", "content": prompt},
-            "parent_tool_use_id": None,
-            "session_id": None,
-        }
-
-    async for message in query(
-        prompt=prompt_stream(),
-        options=ClaudeAgentOptions(
-            model="claude-haiku-4-5",
-            allowed_tools=["WebSearch", "WebFetch"],
-            can_use_tool=restrict_to_domain,
-            env={"CLAUDE_CODE_OAUTH_TOKEN": OAUTH_TOKEN},
-        )
-    ):
-        if message is None:
-            continue
-        if isinstance(message, ResultMessage):
-            url = _extract_url(message.result)
-            if not url:
-                return None
-            if not _url_on_allowed_domain(url, domains):
-                print(f"  URL domain not allowed: {urlparse(url).hostname}, skipping: {url}")
-                return None
-            if url.lower().endswith('.pdf') and not _validate_url_matches_model(url, camera_model, manufacturer):
-                print(f"  URL filename does not match model '{camera_model}', skipping: {url}")
-                return None
-            return url
-
-    return None
-
-
-async def _do_find_unrestricted(camera_model: str, manufacturer: str) -> str | None:
+async def _do_find(camera_model: str, manufacturer: str) -> str | None:
     asyncio.get_running_loop().set_exception_handler(_suppress_cancel_scope)
     prompt = (
         f"Search for the PDF datasheet for security camera model: {camera_model}\n"
@@ -155,10 +104,11 @@ def _run(coro):
 def find_datasheet_url(camera_model: str, manufacturer: str, domains: list[str]) -> str | None:
     """Search for a PDF datasheet URL for the given camera model.
 
-    First tries domain-restricted search; if no result, falls back to unrestricted search.
+    Performs a single unrestricted search. If domains is non-empty and the result
+    URL is not on an approved domain, a warning is printed but the URL is still returned.
     """
-    result = _run(_do_find_restricted(camera_model, manufacturer, domains))
-    if result:
-        return result
-    print("  No URL found on allowed domains, trying unrestricted search...")
-    return _run(_do_find_unrestricted(camera_model, manufacturer))
+    url = _run(_do_find(camera_model, manufacturer))
+    if url and domains and not _url_on_allowed_domain(url, domains):
+        hostname = urlparse(url).hostname or ""
+        print(f"  Warning: URL not on approved domain ({hostname}): {url}")
+    return url

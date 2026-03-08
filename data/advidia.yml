@@ -33,3 +33,5 @@
   model: Advidia B-33
   verkada_hcl:
     listed: false
+  datasheet: https://s3.amazonaws.com/s3-absupply-net/pdf/tri-ed/video/camera/camera_ip_megapixel/advidia/vii-b33_datasheet.pdf
+  resolution: 4MP

@@ -1,7 +1,10 @@
 import asyncio
 import gc
+import os
 import re
 import sys
+import tempfile
+import urllib.request
 import warnings
 from urllib.parse import urlparse
 
@@ -20,10 +23,21 @@ sys.unraisablehook = _filter_loop_closed
 
 OAUTH_TOKEN = "***REMOVED***"
 
+MANUFACTURER_RULES: dict[str, dict] = {
+    "panasonic": {
+        "url_strip_prefixes": ["wv-"],
+        "validate_pdf_contains_model": True,
+    },
+}
+
 BROKEN_DOMAINS = [
     "bizpartner.panasonic.net",
     "security.us.panasonic.com",
     "advidia.com",
+]
+
+BROKEN_URL_PREFIXES = [
+    "https://surveillance.i-pro.com/wp-content/uploads/",
 ]
 
 
@@ -44,7 +58,36 @@ def _validate_url_matches_model(url: str, camera_model: str, manufacturer: str) 
     filename = url.split("/")[-1].lower()
     model_only = camera_model.lower().replace(manufacturer.lower(), "").strip().replace(" ", "-")
     model_no_hyphens = model_only.replace("-", "")
-    return model_only in filename or model_no_hyphens in filename
+    if model_only in filename or model_no_hyphens in filename:
+        return True
+    rules = MANUFACTURER_RULES.get(manufacturer.lower(), {})
+    for prefix in rules.get("url_strip_prefixes", []):
+        if model_only.startswith(prefix):
+            stripped = model_only[len(prefix):]
+            stripped_no_hyphens = stripped.replace("-", "")
+            if stripped in filename or stripped_no_hyphens in filename:
+                return True
+    return False
+
+
+def _pdf_contains_model(url: str, camera_model: str) -> bool:
+    try:
+        import pypdf
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            pdf_data = resp.read()
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+            tmp.write(pdf_data)
+            tmp_path = tmp.name
+        try:
+            reader = pypdf.PdfReader(tmp_path)
+            text = "".join(page.extract_text() or "" for page in reader.pages)
+        finally:
+            os.unlink(tmp_path)
+        model_token = camera_model.split()[-1].upper()
+        return model_token in text.upper()
+    except Exception:
+        return False
 
 
 def _url_on_allowed_domain(url: str, domains: list[str]) -> bool:
@@ -54,20 +97,30 @@ def _url_on_allowed_domain(url: str, domains: list[str]) -> bool:
 
 def _url_on_broken_domain(url: str) -> bool:
     hostname = urlparse(url).hostname or ""
-    return any(hostname == d or hostname.endswith("." + d) for d in BROKEN_DOMAINS)
+    if any(hostname == d or hostname.endswith("." + d) for d in BROKEN_DOMAINS):
+        return True
+    return any(url.startswith(prefix) for prefix in BROKEN_URL_PREFIXES)
 
 
-async def _do_find(camera_model: str, manufacturer: str, excluded_domains: list[str] = []) -> str | None:
+async def _do_find(
+    camera_model: str,
+    manufacturer: str,
+    excluded_domains: list[str] = [],
+    excluded_prefixes: list[str] = [],
+    excluded_urls: list[str] = [],
+    model: str = "claude-haiku-4-5",
+) -> str | None:
     asyncio.get_running_loop().set_exception_handler(_suppress_cancel_scope)
     prompt = (
         f"Search for the PDF datasheet for security camera model: {camera_model}\n"
         f"Return ONLY the direct URL to the PDF datasheet file. No other text, no explanation, just the raw URL."
     )
     if excluded_domains:
-        prompt += (
-            f"\nDo NOT use any of these domains as they are broken and will not work: {', '.join(excluded_domains)}\n"
-            f"Find the datasheet from a different source."
-        )
+        prompt += f"\nDo not use results from these domains: {', '.join(excluded_domains)}"
+    if excluded_prefixes:
+        prompt += f"\nDo not use URLs that start with: {', '.join(excluded_prefixes)}"
+    if excluded_urls:
+        prompt += f"\nDo not use these specific URLs: {', '.join(excluded_urls)}"
 
     async def prompt_stream():
         yield {
@@ -80,7 +133,7 @@ async def _do_find(camera_model: str, manufacturer: str, excluded_domains: list[
     async for message in query(
         prompt=prompt_stream(),
         options=ClaudeAgentOptions(
-            model="claude-sonnet-4-6",
+            model=model,
             allowed_tools=["WebSearch", "WebFetch"],
             env={"CLAUDE_CODE_OAUTH_TOKEN": OAUTH_TOKEN},
         )
@@ -126,16 +179,34 @@ def find_datasheet_url(camera_model: str, manufacturer: str, domains: list[str])
     an approved domain, a warning is printed but the URL is still returned.
     """
     excluded_domains: list[str] = []
+    excluded_prefixes: list[str] = []
+    excluded_urls: list[str] = []
+    rules = MANUFACTURER_RULES.get(manufacturer.lower(), {})
+    validate_pdf = rules.get("validate_pdf_contains_model", False)
+
     for attempt in range(3):
-        url = _run(_do_find(camera_model, manufacturer, excluded_domains))
+        llm_model = "claude-haiku-4-5" if attempt == 0 else "claude-sonnet-4-6"
+        url = _run(_do_find(camera_model, manufacturer, excluded_domains, excluded_prefixes, excluded_urls, llm_model))
         if url and _url_on_broken_domain(url):
-            hostname = urlparse(url).hostname or ""
-            print(f"  [{camera_model}] URL from broken domain ({hostname}), retrying with exclusion...")
-            excluded_domains.append(hostname)
+            broken_prefix = next((p for p in BROKEN_URL_PREFIXES if url.startswith(p)), None)
+            if broken_prefix:
+                print(f"  [{camera_model}] [{llm_model}] URL from broken path ({broken_prefix}), retrying...")
+                excluded_prefixes.append(broken_prefix)
+            else:
+                hostname = urlparse(url).hostname or ""
+                print(f"  [{camera_model}] [{llm_model}] URL from broken domain ({hostname}), retrying...")
+                excluded_domains.append(hostname)
             continue
+        if url and validate_pdf:
+            print(f"  [{camera_model}] Validating PDF contains model name...")
+            if not _pdf_contains_model(url, camera_model):
+                print(f"  [{camera_model}] PDF does not contain model name, rejecting: {url}")
+                excluded_urls.append(url)
+                continue
         break
     else:
         return None
+
     if url and domains and not _url_on_allowed_domain(url, domains):
         hostname = urlparse(url).hostname or ""
         print(f"  Warning: URL not on approved domain ({hostname}): {url}")

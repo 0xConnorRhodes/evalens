@@ -20,6 +20,12 @@ sys.unraisablehook = _filter_loop_closed
 
 OAUTH_TOKEN = "***REMOVED***"
 
+BROKEN_DOMAINS = [
+    "bizpartner.panasonic.net",
+    "security.us.panasonic.com",
+    "advidia.com",
+]
+
 
 def _suppress_cancel_scope(loop, context):
     exc = context.get("exception")
@@ -46,12 +52,22 @@ def _url_on_allowed_domain(url: str, domains: list[str]) -> bool:
     return any(hostname == d or hostname.endswith("." + d) for d in domains)
 
 
-async def _do_find(camera_model: str, manufacturer: str) -> str | None:
+def _url_on_broken_domain(url: str) -> bool:
+    hostname = urlparse(url).hostname or ""
+    return any(hostname == d or hostname.endswith("." + d) for d in BROKEN_DOMAINS)
+
+
+async def _do_find(camera_model: str, manufacturer: str, excluded_domains: list[str] = []) -> str | None:
     asyncio.get_running_loop().set_exception_handler(_suppress_cancel_scope)
     prompt = (
         f"Search for the PDF datasheet for security camera model: {camera_model}\n"
         f"Return ONLY the direct URL to the PDF datasheet file. No other text, no explanation, just the raw URL."
     )
+    if excluded_domains:
+        prompt += (
+            f"\nDo NOT use any of these domains as they are broken and will not work: {', '.join(excluded_domains)}\n"
+            f"Find the datasheet from a different source."
+        )
 
     async def prompt_stream():
         yield {
@@ -105,10 +121,21 @@ def _run(coro):
 def find_datasheet_url(camera_model: str, manufacturer: str, domains: list[str]) -> str | None:
     """Search for a PDF datasheet URL for the given camera model.
 
-    Performs a single unrestricted search. If domains is non-empty and the result
-    URL is not on an approved domain, a warning is printed but the URL is still returned.
+    Performs up to 3 attempts. If a returned URL is from a broken domain, retries
+    with that domain excluded. If domains is non-empty and the result URL is not on
+    an approved domain, a warning is printed but the URL is still returned.
     """
-    url = _run(_do_find(camera_model, manufacturer))
+    excluded_domains: list[str] = []
+    for attempt in range(3):
+        url = _run(_do_find(camera_model, manufacturer, excluded_domains))
+        if url and _url_on_broken_domain(url):
+            hostname = urlparse(url).hostname or ""
+            print(f"  [{camera_model}] URL from broken domain ({hostname}), retrying with exclusion...")
+            excluded_domains.append(hostname)
+            continue
+        break
+    else:
+        return None
     if url and domains and not _url_on_allowed_domain(url, domains):
         hostname = urlparse(url).hostname or ""
         print(f"  Warning: URL not on approved domain ({hostname}): {url}")

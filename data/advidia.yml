@@ -9,6 +9,8 @@
   model: Advidia A-427-V
   verkada_hcl:
     listed: false
+  datasheet: https://www.a1securitycameras.com/content/product_documents/18145/panasonic-A-427-V_.pdf
+  resolution: 2MP
 
 - manufacturer: advidia
   model: Advidia A-54-OD

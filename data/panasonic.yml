@@ -303,6 +303,8 @@
   model: WV-U2132L
   verkada_hcl:
     listed: false
+  datasheet: https://ap.connect.panasonic.com/system/files/media/private_document/2021-08/WV-U2132LA_2A-293CAF.pdf
+  resolution: 2MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-X2251L
@@ -330,6 +332,8 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '2.3'
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2024-01/WV-S2536LA%20_%20i-PRO%20Global_R5_240122.pdf
+  resolution: 2MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2536LNA
@@ -356,6 +360,8 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '2.6'
+  datasheet: https://ap.connect.panasonic.com/system/files/media/private_document/2022-01/WV-S8543L_2A-313BLF.pdf
+  resolution: 4MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8543N
@@ -367,3 +373,5 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '2.33'
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2024-01/WV-S8544L%20_%20i-PRO%20Global_R8_240116.pdf
+  resolution: 4MP

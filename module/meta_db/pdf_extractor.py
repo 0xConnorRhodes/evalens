@@ -1,7 +1,20 @@
 import asyncio
 import gc
+import sys
+import warnings
 
 from pypdf import PdfReader
+
+# Suppress "Loop ... is closed" ResourceWarning from subprocess transports GC'd after loop close
+warnings.filterwarnings("ignore", message="Loop.*is closed", category=ResourceWarning)
+
+# Suppress "Exception ignored in: BaseSubprocessTransport.__del__" RuntimeError
+_orig_unraisablehook = sys.unraisablehook
+def _filter_loop_closed(unraisable):
+    if isinstance(unraisable.exc_value, RuntimeError) and "Event loop is closed" in str(unraisable.exc_value):
+        return
+    _orig_unraisablehook(unraisable)
+sys.unraisablehook = _filter_loop_closed
 from claude_agent_sdk import query, ClaudeAgentOptions, ResultMessage
 
 OAUTH_TOKEN = "***REMOVED***"

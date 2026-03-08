@@ -71,7 +71,10 @@ def _research_one(manufacturer_key: str, model: str, data_dir: Path) -> None:
         if entry.get("datasheet"):
             print(f"  [{manufacturer_key}/{model}] Datasheet URL already known, downloading...")
             try:
-                urllib.request.urlretrieve(entry["datasheet"], tmp_path)
+                req = urllib.request.Request(entry["datasheet"], headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req) as resp:
+                    with open(tmp_path, "wb") as f:
+                        f.write(resp.read())
             except Exception as e:
                 print(f"  [{manufacturer_key}/{model}] Failed to download datasheet: {e}")
                 return
@@ -81,17 +84,16 @@ def _research_one(manufacturer_key: str, model: str, data_dir: Path) -> None:
         else:
             print(f"  [{manufacturer_key}/{model}] Searching for datasheet URL...")
             camera_model = f"{manufacturer_key} {model}"
-            url = None
-            for domain in domains:
-                url = find_datasheet_url(camera_model, manufacturer_key, domain)
-                if url:
-                    break
+            url = find_datasheet_url(camera_model, manufacturer_key, domains)
             if not url:
                 print(f"  [{manufacturer_key}/{model}] No datasheet URL found, skipping.")
                 return
             print(f"  [{manufacturer_key}/{model}] Found URL: {url}")
             try:
-                urllib.request.urlretrieve(url, tmp_path)
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req) as resp:
+                    with open(tmp_path, "wb") as f:
+                        f.write(resp.read())
             except Exception as e:
                 print(f"  [{manufacturer_key}/{model}] Failed to download PDF: {e}")
                 return

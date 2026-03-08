@@ -22,6 +22,7 @@ from iterfzf import iterfzf
 from meta_db.hcl_downloader import download_hcl
 from meta_db.hcl_parser import load_hcl_csv
 from meta_db.manufacturer_map import load_mappings
+from meta_db.yaml_db import load_as_lookup
 from meta_db.model_merger import (
     find_missing_models,
     add_missing_models,
@@ -106,6 +107,11 @@ def main() -> None:
     parser.add_argument("--manufacturer", metavar="COLUMN", help="Manufacturer column name (skips interactive selection)")
     parser.add_argument("--model", metavar="COLUMN", help="Model column name (skips interactive selection)")
     parser.add_argument("--ip-address", metavar="COLUMN", help="IP address column name, or 'None' to skip IP deduplication")
+    parser.add_argument(
+        "--datasheet-report",
+        action="store_true",
+        help="Print a report of how many cameras have a datasheet in the DB",
+    )
     args = parser.parse_args()
 
     log_file = None
@@ -121,6 +127,40 @@ def main() -> None:
             sys.stdout = sys.stdout._stream
             sys.stderr = sys.stderr._stream
             log_file.close()
+
+
+def _print_datasheet_report(model_counts: dict, data_dir: Path) -> None:
+    mappings = load_mappings(data_dir)
+    have: list[tuple[str, str]] = []
+    missing: list[tuple[str, str]] = []
+
+    for (model, manufacturer) in model_counts:
+        stem = mappings.get(manufacturer) or manufacturer.lower().replace(" ", "_")
+        yaml_file = data_dir / f"{stem}.yml"
+        lookup = load_as_lookup(yaml_file)
+        entry = lookup.get(model)
+        if entry and entry.get("datasheet"):
+            have.append((manufacturer, model))
+        else:
+            missing.append((manufacturer, model))
+
+    total = len(have) + len(missing)
+    have_pct = len(have) / total * 100 if total else 0
+    miss_pct = len(missing) / total * 100 if total else 0
+
+    print("\nDatasheet Report")
+    print("================")
+    print(f"Total unique models: {total}")
+    print(f"Have datasheet:      {len(have)} ({have_pct:.0f}%)")
+    print(f"Missing datasheet:   {len(missing)} ({miss_pct:.0f}%)")
+
+    if missing:
+        print("\nMissing datasheets:")
+        by_mfg: dict[str, list[str]] = {}
+        for manufacturer, model in missing:
+            by_mfg.setdefault(manufacturer, []).append(model)
+        for manufacturer in sorted(by_mfg):
+            print(f"  {manufacturer}: {', '.join(sorted(by_mfg[manufacturer]))}")
 
 
 def _run(args) -> None:
@@ -194,6 +234,10 @@ def _run(args) -> None:
             )
         )
     print(f"\nFound {len(model_counts)} unique camera models across {sum(model_counts.values())} units")
+
+    if args.datasheet_report:
+        _print_datasheet_report(model_counts, DATA_DIR)
+        return
 
     # --- Step 3: Download fresh HCL ---
     print(f"\nDownloading HCL to {HCL_PATH}...")

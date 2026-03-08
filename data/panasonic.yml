@@ -284,6 +284,8 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '4.8'
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-S4550L_2A-201FL_1575248882.5655.pdf
+  resolution: 5MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S4551L
@@ -326,6 +328,8 @@
   model: WV-S2236LGA
   verkada_hcl:
     listed: false
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2026-02/WV-S2236LGA_i-PRO_A4_R9_260224.pdf
+  resolution: 2MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2536LA
@@ -340,6 +344,8 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '2.3'
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2024-01/WV-S2536LNA%20_%20i-PRO%20Global_R5_240123.pdf
+  resolution: 2MP
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S4556LA

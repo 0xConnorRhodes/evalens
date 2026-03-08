@@ -80,7 +80,7 @@ async def _do_find(camera_model: str, manufacturer: str, excluded_domains: list[
     async for message in query(
         prompt=prompt_stream(),
         options=ClaudeAgentOptions(
-            model="claude-haiku-4-5",
+            model="claude-sonnet-4-6",
             allowed_tools=["WebSearch", "WebFetch"],
             env={"CLAUDE_CODE_OAUTH_TOKEN": OAUTH_TOKEN},
         )

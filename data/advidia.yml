@@ -26,6 +26,8 @@
   model: Advidia A-87-V
   verkada_hcl:
     listed: false
+  datasheet: https://www.a1securitycameras.com/content/product_documents/52447/Panasonic-A-87-V-Datasheet-A1.pdf
+  resolution: 8MP
 
 - manufacturer: advidia
   model: Advidia B-33

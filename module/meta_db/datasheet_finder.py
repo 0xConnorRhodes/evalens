@@ -4,7 +4,7 @@ import os
 import re
 import sys
 import tempfile
-import urllib.request
+from meta_db.http_util import open_url
 import warnings
 from urllib.parse import urlparse
 
@@ -73,8 +73,7 @@ def _validate_url_matches_model(url: str, camera_model: str, manufacturer: str) 
 def _pdf_contains_model(url: str, camera_model: str) -> bool:
     try:
         import pypdf
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with open_url(url, timeout=30) as resp:
             pdf_data = resp.read()
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
             tmp.write(pdf_data)

@@ -1,5 +1,4 @@
 import tempfile
-import urllib.request
 import warnings
 import sys
 from pathlib import Path
@@ -35,6 +34,7 @@ class _SuppressLoopClosed(logging.Filter):
 logging.getLogger("asyncio").addFilter(_SuppressLoopClosed())
 
 from meta_db.datasheet_finder import find_datasheet_url
+from meta_db.http_util import open_url
 from meta_db.pdf_extractor import extract_resolution_from_pdf
 from meta_db.yaml_db import load_entries, save_entries
 from meta_db.manufacturer_map import load_mappings, map_to_yaml_name
@@ -82,8 +82,7 @@ def _research_one(manufacturer_key: str, model: str, data_dir: Path) -> None:
         if entry.get("datasheet"):
             print(f"  [{manufacturer_key}/{model}] Datasheet URL already known, downloading...")
             try:
-                req = urllib.request.Request(entry["datasheet"], headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req) as resp:
+                with open_url(entry["datasheet"]) as resp:
                     with open(tmp_path, "wb") as f:
                         f.write(resp.read())
             except Exception as e:
@@ -101,8 +100,7 @@ def _research_one(manufacturer_key: str, model: str, data_dir: Path) -> None:
                 return
             print(f"  [{manufacturer_key}/{model}] Found URL: {url}")
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req) as resp:
+                with open_url(url) as resp:
                     with open(tmp_path, "wb") as f:
                         f.write(resp.read())
             except Exception as e:

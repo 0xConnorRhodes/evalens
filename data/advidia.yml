@@ -13,6 +13,8 @@
     listed: false
   datasheet: https://www.a1securitycameras.com/content/product_documents/18145/panasonic-A-427-V_.pdf
   resolution: 2MP
+  onvif_profile:
+  - S
 
 - manufacturer: advidia
   model: Advidia A-54-OD
@@ -20,6 +22,7 @@
     listed: false
   datasheet: https://www.a1securitycameras.com/content/product_documents/17894/panasonic-A-54-OD-A1.pdf
   resolution: 3MP
+  onvif_profile: unspecified
 
 - manufacturer: advidia
   model: Advidia A-54-V2
@@ -34,6 +37,7 @@
     listed: false
   datasheet: https://www.a1securitycameras.com/content/product_documents/52447/Panasonic-A-87-V-Datasheet-A1.pdf
   resolution: 8MP
+  onvif_profile: unspecified
 
 - manufacturer: advidia
   model: Advidia B-33
@@ -41,3 +45,4 @@
     listed: false
   datasheet: https://s3.amazonaws.com/s3-absupply-net/pdf/tri-ed/video/camera/camera_ip_megapixel/advidia/vii-b33_datasheet.pdf
   resolution: 4MP
+  onvif_profile: none

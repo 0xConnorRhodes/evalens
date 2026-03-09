@@ -278,6 +278,8 @@
     listed: false
   datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2021-10/WV-S4156%20_%20i-PRO%20Global_s_R2_230207.pdf
   resolution: 5MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S4550L
@@ -293,6 +295,8 @@
     listed: false
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-S4551L_2A-265BL-BB_1642064106.3411.pdf
   resolution: 5MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S4556L
@@ -300,6 +304,8 @@
     listed: false
   datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2021-10/WV-S4556L%20_%20i-PRO%20US_s_R2_230207.pdf
   resolution: 5MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-U2132L
@@ -307,6 +313,8 @@
     listed: false
   datasheet: https://ap.connect.panasonic.com/system/files/media/private_document/2021-08/WV-U2132LA_2A-293CAF.pdf
   resolution: 2MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-X2251L
@@ -322,6 +330,8 @@
     listed: false
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-01/WV-X2551LN_2A-249EA_1646900300.489.pdf
   resolution: 5MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2236LA
@@ -329,6 +339,8 @@
     listed: false
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2026-02/WV-S2236LA_i-PRO_A4_R10_260224.pdf
   resolution: 2MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2236LGA
@@ -336,6 +348,8 @@
     listed: false
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2026-02/WV-S2236LGA_i-PRO_A4_R9_260224.pdf
   resolution: 2MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S2536LA
@@ -359,6 +373,8 @@
     listed: false
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2023-12/WV-S4556LA%20_%20i-PRO%20Global_R4_231204.pdf
   resolution: 5MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8543G
@@ -366,6 +382,8 @@
     listed: false
   datasheet: https://ap.connect.panasonic.com/system/files/media/private_document/2022-11/WV-S8543G%20_%20i-PRO%20US_s.pdf
   resolution: 4MP
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8543L
@@ -381,6 +399,8 @@
   verkada_hcl:
     listed: false
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2024-01/WV-S8543L%20_%20i-PRO%20Global_R8_240117.pdf
+  onvif_profile:
+  - S
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8544L

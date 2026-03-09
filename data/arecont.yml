@@ -5,3 +5,5 @@
   verkada_hcl:
     listed: false
   datasheet: https://sales.arecontvision.com/marketing/contents/ArecontVision_SurroundVideo-Omni_DS_005_ENG_004.pdf
+  onvif_profile:
+  - S

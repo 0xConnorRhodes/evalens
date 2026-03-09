@@ -470,6 +470,8 @@
   verkada_hcl:
     listed: false
   datasheet: https://www.axis.com/dam/public/f3/78/c9/datasheet-axis-f44-main-unit-en-US-273912.pdf
+  onvif_profile:
+  - S
 
 - manufacturer: Axis Communications
   model: Axis M3203
@@ -485,6 +487,7 @@
   verkada_hcl:
     listed: false
   datasheet: https://objects.eanixter.com/PD314703.PDF
+  onvif_profile: unspecified
 
 - manufacturer: Axis Communications
   model: Axis P3364-LV
@@ -500,3 +503,5 @@
     listed: false
   datasheet: https://www.axis.com/files/datasheet/ds_p3384v_1471718_en_1702.pdf
   resolution: 1.3MP
+  onvif_profile:
+  - S

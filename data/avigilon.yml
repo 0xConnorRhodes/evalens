@@ -3,14 +3,24 @@
   resolution: 3MP
   verkada_hcl:
     listed: false
-  datasheet: https://www.securityinformed.com/avigilon-3-0c-h4a-b1-ip-camera-technical-details.html
+  datasheets:
+    - https://www.securityinformed.com/avigilon-3-0c-h4a-b1-ip-camera-technical-details.html
+    - https://www.tssgroup.sk/buxus/docs/datasheety/Avigilon%20H4A-B%20en%20datasheet.PDF
+  onvif_profile:
+    - S
+  notes: >
+    the 3.0 in the name indicates the 3MP variant
 
 - manufacturer: avigilon
   model: Avigilon 3.0C-H4A-BO2-IR
   resolution: 1.5MP
   verkada_hcl:
     listed: false
-  datasheet: https://www.securityinformed.com/avigilon-3-0c-h4a-bo2-ir-ip-camera-technical-details.html
+  datasheets:
+    - https://www.securityinformed.com/avigilon-3-0c-h4a-bo2-ir-ip-camera-technical-details.html
+    - https://www.mcintoshcomm.com/downloads/avigilon/avigilon-h4a-bo-b-datasheet.pdf
+  onvif_profile:
+    - S
 
 - manufacturer: avigilon
   model: Avigilon 3.0C-H4A-D1-IR
@@ -19,13 +29,19 @@
     listed: true
     minimum_firmware_version: 3.28.0.86(27711)
   datasheet: https://www.securityinformed.com/avigilon-3-0c-h4a-d1-ir-ip-dome-camera-technical-details.html
+  onvif_profile:
+    - S
 
 - manufacturer: avigilon
   model: Avigilon 3.0W-H3A-DO1-IR
   resolution: 3MP
   verkada_hcl:
     listed: false
-  datasheet: https://www.securityinformed.com/avigilon-3-0w-h3-do1-ir-ip-dome-camera-technical-details.html
+  datasheets:
+    - https://www.securityinformed.com/avigilon-3-0w-h3-do1-ir-ip-dome-camera-technical-details.html
+    - https://www.zenitel.com/sites/default/files/1.0-H3-DO1%20IP%20camera%20installation%20guide.pdf
+  onvif_profile:
+    - S
 
 - manufacturer: avigilon
   model: Avigilon HD H264 Camera

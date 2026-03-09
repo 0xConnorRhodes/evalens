@@ -4,6 +4,8 @@
   verkada_hcl:
     listed: false
   datasheet: https://www.aiphone.com/wp-content/uploads/IX-DVF-Data-Sheet.pdf
+  onvif_profile:
+    - S
 
 - manufacturer: aiphone
   model: IX-DVM Video Door Station
@@ -11,3 +13,5 @@
   verkada_hcl:
     listed: false
   datasheet: https://www.aiphone.com/wp-content/uploads/IX-DVM-Data-Sheet.pdf
+  onvif_profile:
+    - S

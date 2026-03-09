@@ -481,8 +481,8 @@
 
 - manufacturer: Axis Communications
   model: Axis P3343
-  resolution:
-  verkada_hcl: 0.48MP
+  resolution: 0.48MP
+  verkada_hcl:
     listed: false
   datasheet: https://objects.eanixter.com/PD314703.PDF
 

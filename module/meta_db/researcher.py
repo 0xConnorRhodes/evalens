@@ -35,7 +35,7 @@ logging.getLogger("asyncio").addFilter(_SuppressLoopClosed())
 
 from meta_db.datasheet_finder import find_datasheet_url
 from meta_db.http_util import open_url
-from meta_db.pdf_extractor import extract_resolution_from_pdf
+from meta_db.pdf_extractor import extract_resolution_from_pdf, extract_onvif_from_pdf, extract_onvif_from_webpage
 from meta_db.yaml_db import load_entries, save_entries
 from meta_db.manufacturer_map import load_mappings, map_to_yaml_name
 
@@ -127,6 +127,134 @@ def _research_one(manufacturer_key: str, model: str, data_dir: Path) -> None:
             os.unlink(tmp_path)
         except OSError:
             pass
+
+
+_ONVIF_RESPONSE_MAP = {
+    "profile s": ["S"],
+    "onvif listed": "unspecified",
+    "profile s not listed": "unspecified",
+    "not supported": "none",
+}
+
+
+def _map_onvif_response(response: str):
+    return _ONVIF_RESPONSE_MAP.get(response.lower().strip())
+
+
+def _research_one_onvif(manufacturer_key: str, model: str, data_dir: Path) -> None:
+    yaml_file = data_dir / f"{manufacturer_key}.yml"
+    entries = load_entries(yaml_file)
+
+    entry = next((e for e in entries if e.get("model") == model), None)
+    if entry is None:
+        print(f"  [{manufacturer_key}/{model}] Not found in YAML, skipping.")
+        return
+
+    hcl = entry.get("verkada_hcl") or {}
+    if hcl.get("listed") is True:
+        print(f"  [{manufacturer_key}/{model}] On HCL, skipping.")
+        return
+
+    if entry.get("onvif_profile") is not None:
+        print(f"  [{manufacturer_key}/{model}] ONVIF profile already set ({entry['onvif_profile']}), skipping.")
+        return
+
+    domains = MANUFACTURER_DOMAINS[manufacturer_key]
+
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as tmp:
+        tmp_path = tmp.name
+
+    try:
+        if entry.get("datasheet"):
+            print(f"  [{manufacturer_key}/{model}] Datasheet URL already known, downloading...")
+            try:
+                with open_url(entry["datasheet"]) as resp:
+                    with open(tmp_path, "wb") as f:
+                        f.write(resp.read())
+            except Exception as e:
+                print(f"  [{manufacturer_key}/{model}] Failed to download datasheet: {e}")
+                return
+            if _is_pdf(tmp_path):
+                print(f"  [{manufacturer_key}/{model}] Extracting ONVIF info from PDF...")
+                result = extract_onvif_from_pdf(tmp_path)
+            else:
+                print(f"  [{manufacturer_key}/{model}] Extracting ONVIF info from webpage...")
+                with open(tmp_path, "rb") as f:
+                    content = f.read().decode("utf-8", errors="replace")
+                from meta_db.pdf_extractor import _run, _query_onvif_agent
+                result = _run(_query_onvif_agent(content))
+        else:
+            print(f"  [{manufacturer_key}/{model}] Searching for datasheet URL...")
+            camera_model = f"{manufacturer_key} {model}"
+            url = find_datasheet_url(camera_model, manufacturer_key, domains)
+            if not url:
+                print(f"  [{manufacturer_key}/{model}] No datasheet URL found, skipping.")
+                return
+            print(f"  [{manufacturer_key}/{model}] Found URL: {url}")
+            try:
+                with open_url(url) as resp:
+                    with open(tmp_path, "wb") as f:
+                        f.write(resp.read())
+            except Exception as e:
+                print(f"  [{manufacturer_key}/{model}] Failed to download datasheet: {e}")
+                return
+            entry["datasheet"] = url
+            save_entries(yaml_file, entries)
+            print(f"  [{manufacturer_key}/{model}] Saved datasheet URL.")
+
+            if _is_pdf(tmp_path):
+                print(f"  [{manufacturer_key}/{model}] Extracting ONVIF info from PDF...")
+                result = extract_onvif_from_pdf(tmp_path)
+            else:
+                print(f"  [{manufacturer_key}/{model}] Extracting ONVIF info from webpage...")
+                with open(tmp_path, "rb") as f:
+                    content = f.read().decode("utf-8", errors="replace")
+                from meta_db.pdf_extractor import _run, _query_onvif_agent
+                result = _run(_query_onvif_agent(content))
+
+        if result is None:
+            print(f"  [{manufacturer_key}/{model}] No ONVIF information found.")
+            return
+
+        onvif_value = _map_onvif_response(result)
+        if onvif_value is None:
+            print(f"  [{manufacturer_key}/{model}] Unexpected agent response: {result!r}")
+            return
+
+        entry["onvif_profile"] = onvif_value
+        save_entries(yaml_file, entries)
+        print(f"  [{manufacturer_key}/{model}] Saved onvif_profile: {onvif_value}")
+    finally:
+        import os
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
+def run_research_onvif(model_counts: dict, data_dir: Path) -> None:
+    """Sync entry point: research ONVIF Profile S support for cameras missing it."""
+    mappings = load_mappings(data_dir)
+    cameras: list[tuple[str, str]] = []
+
+    for (model, manufacturer) in model_counts.keys():
+        yaml_name = map_to_yaml_name(manufacturer, mappings)
+        if yaml_name is None:
+            print(f"  Skipping unknown manufacturer: {manufacturer}")
+            continue
+        manufacturer_key = yaml_name.lower()
+        if manufacturer_key not in MANUFACTURER_DOMAINS:
+            print(f"  Skipping {manufacturer} (no domain configured)")
+            continue
+        cameras.append((manufacturer_key, model))
+
+    if not cameras:
+        print("No cameras to research.")
+        return
+
+    print(f"Researching {len(cameras)} camera(s)...")
+    for manufacturer_key, model in cameras:
+        _research_one_onvif(manufacturer_key, model, data_dir)
 
 
 def run_research(model_counts: dict, data_dir: Path) -> None:

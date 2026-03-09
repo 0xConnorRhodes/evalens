@@ -90,7 +90,7 @@ def main() -> None:
     parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
     parser.add_argument(
         "--research",
-        choices=["resolution"],
+        choices=["resolution", "onvif"],
         help="Research camera specs using AI agents (e.g. --research resolution)",
     )
     parser.add_argument(
@@ -382,6 +382,11 @@ def _run(args) -> None:
         print("\nResearching camera specs...")
         from meta_db.researcher import run_research
         run_research(model_counts, DATA_DIR)
+        print("Research complete.")
+    elif args.research == "onvif":
+        print("\nResearching ONVIF Profile S support...")
+        from meta_db.researcher import run_research_onvif
+        run_research_onvif(model_counts, DATA_DIR)
         print("Research complete.")
 
 

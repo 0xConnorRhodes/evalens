@@ -313,6 +313,7 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '1.5'
+  datasheet: https://ap.connect.panasonic.com/sites/default/files/media/document/2020-03/WV-X2251L_2A-252EA.pdf
 
 - manufacturer: i-PRO/Panasonic
   model: WV-X2551LN
@@ -377,6 +378,7 @@
   model: WV-S8543N
   verkada_hcl:
     listed: false
+  datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2024-01/WV-S8543L%20_%20i-PRO%20Global_R8_240117.pdf
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8544L

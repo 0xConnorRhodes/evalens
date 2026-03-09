@@ -1,4 +1,7 @@
 - manufacturer: arecont
   model: Arecont Vision AV12176
+  form_factor: 4 lens multisensor
+  resolution: 3MP
   verkada_hcl:
     listed: false
+  datasheet: https://sales.arecontvision.com/marketing/contents/ArecontVision_SurroundVideo-Omni_DS_005_ENG_004.pdf

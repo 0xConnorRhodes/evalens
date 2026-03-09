@@ -22,7 +22,7 @@ from iterfzf import iterfzf
 from meta_db.hcl_downloader import download_hcl
 from meta_db.hcl_parser import load_hcl_csv
 from meta_db.manufacturer_map import load_mappings
-from meta_db.yaml_db import load_as_lookup
+from meta_db.yaml_db import load_as_lookup, load_entries, save_entries
 from meta_db.model_merger import (
     find_missing_models,
     add_missing_models,
@@ -112,6 +112,11 @@ def main() -> None:
         action="store_true",
         help="Print a report of how many cameras have a datasheet in the DB",
     )
+    parser.add_argument(
+        "--add-missing-datasheets",
+        action="store_true",
+        help="Interactively add datasheets for models missing them in the DB",
+    )
     args = parser.parse_args()
 
     log_file = None
@@ -135,7 +140,7 @@ def _print_datasheet_report(model_counts: dict, data_dir: Path) -> None:
     missing: list[tuple[str, str]] = []
 
     for (model, manufacturer) in model_counts:
-        stem = mappings.get(manufacturer) or manufacturer.lower().replace(" ", "_")
+        stem = mappings.get(manufacturer.lower()) or manufacturer.lower().replace(" ", "_")
         yaml_file = data_dir / f"{stem}.yml"
         lookup = load_as_lookup(yaml_file)
         entry = lookup.get(model)
@@ -161,6 +166,47 @@ def _print_datasheet_report(model_counts: dict, data_dir: Path) -> None:
             by_mfg.setdefault(manufacturer, []).append(model)
         for manufacturer in sorted(by_mfg):
             print(f"  {manufacturer}: {', '.join(sorted(by_mfg[manufacturer]))}")
+
+
+def _add_missing_datasheets(model_counts: dict, data_dir: Path) -> None:
+    mappings = load_mappings(data_dir)
+    missing = []
+
+    for (model, manufacturer) in model_counts:
+        stem = mappings.get(manufacturer.lower()) or manufacturer.lower().replace(" ", "_")
+        yaml_file = data_dir / f"{stem}.yml"
+        lookup = load_as_lookup(yaml_file)
+        entry = lookup.get(model)
+        if not (entry and entry.get("datasheet")):
+            missing.append((manufacturer, model, stem, yaml_file))
+
+    if not missing:
+        print("No missing datasheets found.")
+        return
+
+    print(f"\n{len(missing)} models missing datasheets. Enter URL, blank to skip, 'q' to quit.\n")
+
+    for i, (manufacturer, model, stem, yaml_file) in enumerate(missing, 1):
+        print(f"[{i}/{len(missing)}] {manufacturer} — {model}")
+        try:
+            url = input("  Datasheet URL: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nExiting.")
+            return
+
+        if url.lower() == "q":
+            print("Exiting.")
+            return
+        if not url:
+            continue
+
+        entries = load_entries(yaml_file)
+        for entry in entries:
+            if entry.get("model") == model:
+                entry["datasheet"] = url
+                break
+        save_entries(yaml_file, entries)
+        print("  Saved.")
 
 
 def _run(args) -> None:
@@ -237,6 +283,10 @@ def _run(args) -> None:
 
     if args.datasheet_report:
         _print_datasheet_report(model_counts, DATA_DIR)
+        return
+
+    if args.add_missing_datasheets:
+        _add_missing_datasheets(model_counts, DATA_DIR)
         return
 
     # --- Step 3: Download fresh HCL ---

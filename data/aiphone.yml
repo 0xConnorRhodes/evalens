@@ -2,8 +2,10 @@
   model: IX-DVF Video Door Station
   verkada_hcl:
     listed: false
+  datasheet: https://www.aiphone.com/wp-content/uploads/IX-DVF-Data-Sheet.pdf
 
 - manufacturer: aiphone
   model: IX-DVM Video Door Station
   verkada_hcl:
     listed: false
+  datasheet: https://www.aiphone.com/wp-content/uploads/IX-DVM-Data-Sheet.pdf

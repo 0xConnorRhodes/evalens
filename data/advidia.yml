@@ -23,6 +23,7 @@
   model: Advidia A-54-V2
   verkada_hcl:
     listed: false
+  datasheet: https://www.shi.com/product/32214976/Advidia-A-54-V2-Network-surveillance-camera
 
 - manufacturer: advidia
   model: Advidia A-87-V

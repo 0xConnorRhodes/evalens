@@ -310,6 +310,7 @@
 
 - manufacturer: i-PRO/Panasonic
   model: WV-X2251L
+  resolution: 5MP
   verkada_hcl:
     listed: true
     minimum_firmware_version: '1.5'
@@ -376,6 +377,7 @@
 
 - manufacturer: i-PRO/Panasonic
   model: WV-S8543N
+  resolution: 4MP
   verkada_hcl:
     listed: false
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2024-01/WV-S8543L%20_%20i-PRO%20Global_R8_240117.pdf

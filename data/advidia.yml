@@ -1,9 +1,11 @@
 - manufacturer: advidia
   model: Advidia A-300
+  form_factor: PTZ
+  resolution: 2MP
   verkada_hcl:
     listed: true
     minimum_firmware_version: V5.4.20 build 170414
-  datasheet: https://www.a1securitycameras.com/content/product_documents/52443/Panasonic-A-300-User-Manual-A1.pdf
+  datasheet: https://www.a1securitycameras.com/panasonic-advidia-a-300-2mp-h-265-outdoor-ptz-ip-security-camera-with-30x-optical-zoom-high-intensity-ir-and-analytics.html
 
 - manufacturer: advidia
   model: Advidia A-427-V
@@ -21,6 +23,7 @@
 
 - manufacturer: advidia
   model: Advidia A-54-V2
+  resolution: 3MP
   verkada_hcl:
     listed: false
   datasheet: https://www.shi.com/product/32214976/Advidia-A-54-V2-Network-surveillance-camera

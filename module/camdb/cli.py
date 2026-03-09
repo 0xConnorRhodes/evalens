@@ -117,6 +117,11 @@ def main() -> None:
         action="store_true",
         help="Interactively add datasheets for models missing them in the DB",
     )
+    parser.add_argument(
+        "--cc-bom-from-streamsheet",
+        action="store_true",
+        help="Generate a BOM CSV from a stream sheet, adding Resolution and Stream Units columns",
+    )
     args = parser.parse_args()
 
     log_file = None
@@ -209,6 +214,52 @@ def _add_missing_datasheets(model_counts: dict, data_dir: Path) -> None:
         print("  Saved.")
 
 
+def _parse_mp(resolution: str) -> float | None:
+    if not resolution:
+        return None
+    s = str(resolution).strip().upper()
+    if s == "4K":
+        return 8.3
+    if s.endswith("MP"):
+        try:
+            return float(s[:-2])
+        except ValueError:
+            return None
+    return None
+
+
+def _lookup_resolution(manufacturer, model, mappings, data_dir):
+    if not manufacturer or not model:
+        return "", ""
+    stem = mappings.get(manufacturer.lower()) or manufacturer.lower().replace(" ", "_")
+    yaml_file = data_dir / f"{stem}.yml"
+    lookup = load_as_lookup(yaml_file)
+    entry = lookup.get(model)
+    if not entry:
+        return "Unknown", ""
+    resolution = entry.get("resolution", "")
+    mp = _parse_mp(resolution)
+    stream_units = "" if mp is None else (1 if mp <= 5 else 2)
+    return resolution, stream_units
+
+
+def _generate_bom(rows, headers, manufacturer_col, model_col, input_stem, data_dir):
+    mappings = load_mappings(data_dir)
+    output_path = Path.cwd() / f"{input_stem}-bom.csv"
+    out_headers = headers + ["Resolution", "Stream Units"]
+
+    with open(output_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=out_headers)
+        writer.writeheader()
+        for row in rows:
+            manufacturer = row.get(manufacturer_col, "").strip()
+            model = row.get(model_col, "").strip()
+            resolution, stream_units = _lookup_resolution(manufacturer, model, mappings, data_dir)
+            writer.writerow({**row, "Resolution": resolution, "Stream Units": stream_units})
+
+    print(f"BOM written to {output_path} ({len(rows)} rows)")
+
+
 def _run(args) -> None:
     input_csv: Path = args.input_csv
     if not input_csv.exists():
@@ -233,6 +284,10 @@ def _run(args) -> None:
     if not model_col:
         print("No model column selected. Exiting.")
         sys.exit(1)
+
+    if args.cc_bom_from_streamsheet:
+        _generate_bom(rows, headers, manufacturer_col, model_col, input_csv.stem, DATA_DIR)
+        return
 
     if args.ip_address is not None:
         ip_col = None if args.ip_address.lower() == "none" else args.ip_address

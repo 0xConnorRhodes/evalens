@@ -42,7 +42,7 @@ def _make_data_dir(tmp: Path) -> Path:
     axis_data = [
         {"manufacturer": "Axis", "model": "P3245-V", "resolution": "2MP",
          "environment": "indoor", "form_factor": "dome", "varifocal": False,
-         "verkada_hcl": {"listed": True}},
+         "verkada_hcl": {"listed": True}, "onvif_profile": ["S"]},
         {"manufacturer": "Axis", "model": "Q6135-LE", "resolution": "8MP",
          "environment": "outdoor", "form_factor": "bullet", "varifocal": True,
          "verkada_hcl": {"listed": False}},
@@ -83,7 +83,7 @@ class TestResearchSheetXlsx(unittest.TestCase):
     def test_header_row_matches_fieldnames(self):
         ws = self._run()
         expected = ["Manufacturer", "Model", "Count", "Lens Type", "Environment",
-                    "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL"]
+                    "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL", "ONVIF-S", "Known Compatible"]
         headers = [ws.cell(1, col).value for col in range(1, len(expected) + 1)]
         self.assertEqual(headers, expected)
 
@@ -147,11 +147,17 @@ class TestResearchSheetXlsx(unittest.TestCase):
         # HCL should be False (default for missing entry)
         hcl_col = 9
         self.assertIs(ws.cell(2, hcl_col).value, False)
+        # ONVIF-S should be False (default for missing entry)
+        onvif_s_col = 10
+        self.assertIs(ws.cell(2, onvif_s_col).value, False)
+        # Known Compatible should be False (default for missing entry)
+        known_compatible_col = 11
+        self.assertIs(ws.cell(2, known_compatible_col).value, False)
 
     def test_string_columns_are_not_boolean(self):
         """Manufacturer, Model, Lens Type, Environment, Form Factor, Resolution columns are strings or None."""
         ws = self._run()
-        string_cols = [1, 2, 4, 5, 6, 7, 8]  # all except Count (3) and HCL (9)
+        string_cols = [1, 2, 4, 5, 6, 7, 8]  # all except Count (3), HCL (9), ONVIF-S (10), Known Compatible (11)
         for row_idx in range(2, ws.max_row + 1):
             for col_idx in string_cols:
                 value = ws.cell(row_idx, col_idx).value
@@ -159,6 +165,79 @@ class TestResearchSheetXlsx(unittest.TestCase):
                     value, bool,
                     msg=f"Row {row_idx}, col {col_idx}: unexpected bool {value!r}"
                 )
+
+    def test_onvif_s_column_values_are_booleans(self):
+        ws = self._run()
+        onvif_s_col = 10
+        for row_idx in range(2, ws.max_row + 1):
+            value = ws.cell(row_idx, onvif_s_col).value
+            self.assertIsInstance(
+                value, bool,
+                msg=f"Row {row_idx}: expected bool, got {type(value).__name__!r} ({value!r})"
+            )
+
+    def test_onvif_s_true_for_profile_s_camera(self):
+        ws = self._run()
+        model_col = 2
+        onvif_s_col = 10
+        onvif_by_model = {
+            ws.cell(r, model_col).value: ws.cell(r, onvif_s_col).value
+            for r in range(2, ws.max_row + 1)
+        }
+        self.assertIs(onvif_by_model["P3245-V"], True)
+
+    def test_onvif_s_false_for_no_profile_s_camera(self):
+        ws = self._run()
+        model_col = 2
+        onvif_s_col = 10
+        onvif_by_model = {
+            ws.cell(r, model_col).value: ws.cell(r, onvif_s_col).value
+            for r in range(2, ws.max_row + 1)
+        }
+        self.assertIs(onvif_by_model["Q6135-LE"], False)
+
+    def test_known_compatible_column_values_are_booleans(self):
+        ws = self._run()
+        known_compatible_col = 11
+        for row_idx in range(2, ws.max_row + 1):
+            value = ws.cell(row_idx, known_compatible_col).value
+            self.assertIsInstance(
+                value, bool,
+                msg=f"Row {row_idx}: expected bool, got {type(value).__name__!r} ({value!r})"
+            )
+
+    def test_known_compatible_true_for_hcl_camera(self):
+        """P3245-V is on HCL → Known Compatible should be True."""
+        ws = self._run()
+        model_col = 2
+        known_compatible_col = 11
+        by_model = {ws.cell(r, model_col).value: ws.cell(r, known_compatible_col).value for r in range(2, ws.max_row + 1)}
+        self.assertIs(by_model["P3245-V"], True)
+
+    def test_known_compatible_true_for_onvif_s_camera(self):
+        """Camera with ONVIF-S but not on HCL → Known Compatible should be True."""
+        # Modify axis data so P3245-V has onvif_profile but is NOT on HCL
+        import yaml
+        axis_data = [
+            {"manufacturer": "Axis", "model": "ONVIF-ONLY", "resolution": "2MP",
+             "environment": "indoor", "form_factor": "dome", "varifocal": False,
+             "onvif_profile": ["S"]},
+        ]
+        with open(self.data_dir / "axis.yml", "w") as f:
+            yaml.dump(axis_data, f)
+        model_counts = {("ONVIF-ONLY", "Axis"): 1}
+        generate_research_sheet(model_counts, self.data_dir, self.output_path)
+        wb = openpyxl.load_workbook(self.output_path)
+        ws = wb.active
+        self.assertIs(ws.cell(2, 11).value, True)
+
+    def test_known_compatible_false_when_neither(self):
+        """Q6135-LE is not on HCL and has no ONVIF-S → Known Compatible should be False."""
+        ws = self._run()
+        model_col = 2
+        known_compatible_col = 11
+        by_model = {ws.cell(r, model_col).value: ws.cell(r, known_compatible_col).value for r in range(2, ws.max_row + 1)}
+        self.assertIs(by_model["Q6135-LE"], False)
 
 
 if __name__ == "__main__":

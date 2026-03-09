@@ -90,6 +90,12 @@ def _get_lens_type(is_varifocal) -> str:
     return ""
 
 
+def _supports_onvif_profile_s(onvif_profile) -> bool:
+    if isinstance(onvif_profile, list):
+        return "S" in onvif_profile
+    return onvif_profile == "S"
+
+
 def generate_research_sheet(
     model_counts: dict[tuple[str, str], int],
     data_dir: Path,
@@ -133,6 +139,8 @@ def generate_research_sheet(
             "Resolution": specs.get("resolution", ""),
             "Verkada Equivalent": get_verkada_equivalent(specs, verkada_entries),
             "On Verkada HCL": bool(specs.get("verkada_hcl", {}).get("listed")),
+            "ONVIF-S": _supports_onvif_profile_s(specs.get("onvif_profile")),
+            "Known Compatible": bool(specs.get("verkada_hcl", {}).get("listed")) or _supports_onvif_profile_s(specs.get("onvif_profile")),
         })
 
     total = len(output_rows)
@@ -145,8 +153,10 @@ def generate_research_sheet(
     print(f"  On Verkada HCL:           {on_hcl}/{total}")
     print(f"  Not on HCL, no spec info: {no_info}/{total}")
 
-    fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL"]
+    fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL", "ONVIF-S", "Known Compatible"]
     hcl_col = fieldnames.index("On Verkada HCL")
+    onvif_s_col = fieldnames.index("ONVIF-S")
+    known_compatible_col = fieldnames.index("Known Compatible")
     wb = xlsxwriter.Workbook(str(output_path))
     ws = wb.add_worksheet()
     checkbox_fmt = wb.add_format({"checkbox": True})
@@ -157,7 +167,7 @@ def generate_research_sheet(
     for row_idx, row in enumerate(output_rows, start=1):
         for col_idx, field in enumerate(fieldnames):
             value = row[field]
-            if col_idx == hcl_col:
+            if col_idx in (hcl_col, onvif_s_col, known_compatible_col):
                 ws.write_boolean(row_idx, col_idx, value, checkbox_fmt)
             else:
                 ws.write(row_idx, col_idx, value)

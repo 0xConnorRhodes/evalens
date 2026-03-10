@@ -164,7 +164,7 @@ def main() -> None:
                 sys.exit(1)
             _generate_bom(rows, headers, manufacturer_col, model_col, input_csv.stem, DATA_DIR)
             if args.open:
-                output_path = Path.cwd() / f"{input_csv.stem}-streamsheet.csv"
+                output_path = Path.cwd() / f"{input_csv.stem}-streamsheet.xlsx"
                 subprocess.run(["open", str(output_path)])
         else:
             _run(args)
@@ -264,35 +264,62 @@ def _parse_mp(resolution: str) -> float | None:
     return None
 
 
-def _lookup_resolution(manufacturer, model, mappings, data_dir):
+ENRICHMENT_COLS = ["Resolution", "Stream Units", "ONVIF-S", "On Verkada HCL", "Known Compatible"]
+
+
+def _lookup_camera_fields(manufacturer, model, mappings, data_dir):
     if not manufacturer or not model:
-        return "", ""
+        return {"Resolution": "", "Stream Units": "", "ONVIF-S": False, "On Verkada HCL": False, "Known Compatible": False}
     stem = mappings.get(manufacturer.lower()) or manufacturer.lower().replace(" ", "_")
     yaml_file = data_dir / f"{stem}.yml"
     lookup = load_as_lookup(yaml_file)
     entry = lookup.get(model)
     if not entry:
-        return "Unknown", ""
+        return {"Resolution": "Unknown", "Stream Units": "", "ONVIF-S": False, "On Verkada HCL": False, "Known Compatible": False}
     resolution = entry.get("resolution", "")
     mp = _parse_mp(resolution)
     stream_units = "" if mp is None else (1 if mp <= 5 else 2)
-    return resolution, stream_units
+    onvif_s = "S" in (entry.get("onvif_profile") or [])
+    on_hcl = bool((entry.get("verkada_hcl") or {}).get("listed"))
+    known_compatible = onvif_s or on_hcl
+    return {
+        "Resolution": resolution,
+        "Stream Units": stream_units,
+        "ONVIF-S": onvif_s,
+        "On Verkada HCL": on_hcl,
+        "Known Compatible": known_compatible,
+    }
+
+
+CHECKBOX_COLS = {"ONVIF-S", "On Verkada HCL", "Known Compatible"}
 
 
 def _generate_bom(rows, headers, manufacturer_col, model_col, input_stem, data_dir):
+    import xlsxwriter
     mappings = load_mappings(data_dir)
-    output_path = Path.cwd() / f"{input_stem}-streamsheet.csv"
-    out_headers = headers + ["Resolution", "Stream Units"]
+    output_path = Path.cwd() / f"{input_stem}-streamsheet.xlsx"
+    out_headers = headers + ENRICHMENT_COLS
 
-    with open(output_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=out_headers)
-        writer.writeheader()
-        for row in rows:
-            manufacturer = row.get(manufacturer_col, "").strip()
-            model = row.get(model_col, "").strip()
-            resolution, stream_units = _lookup_resolution(manufacturer, model, mappings, data_dir)
-            writer.writerow({**row, "Resolution": resolution, "Stream Units": stream_units})
+    wb = xlsxwriter.Workbook(str(output_path))
+    ws = wb.add_worksheet()
+    checkbox_fmt = wb.add_format({"checkbox": True})
 
+    for col_idx, name in enumerate(out_headers):
+        ws.write(0, col_idx, name)
+
+    for row_idx, row in enumerate(rows, start=1):
+        manufacturer = row.get(manufacturer_col, "").strip()
+        model = row.get(model_col, "").strip()
+        fields = _lookup_camera_fields(manufacturer, model, mappings, data_dir)
+        merged = {**row, **fields}
+        for col_idx, field in enumerate(out_headers):
+            value = merged.get(field, "")
+            if field in CHECKBOX_COLS:
+                ws.write_boolean(row_idx, col_idx, bool(value), checkbox_fmt)
+            else:
+                ws.write(row_idx, col_idx, value)
+
+    wb.close()
     print(f"Streamsheet written to {output_path} ({len(rows)} rows)")
 
 

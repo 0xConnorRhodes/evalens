@@ -87,41 +87,58 @@ def _select_column(headers: list[str], prompt: str, csv_path: Path) -> str | Non
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync camdb from a VMS export CSV.")
-    parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
-    parser.add_argument(
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # --- research subcommand ---
+    research_parser = subparsers.add_parser("research", help="Run the main research workflow")
+    research_parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
+    research_parser.add_argument(
         "--research",
         choices=["resolution", "onvif"],
         help="Research camera specs using AI agents (e.g. --research resolution)",
     )
-    parser.add_argument(
+    research_parser.add_argument(
         "--open",
         action="store_true",
         help="Open the research sheet after generating it",
     )
-    parser.add_argument(
+    research_parser.add_argument(
         "--log",
         type=Path,
         metavar="FILE",
         help="Save all output to FILE in addition to printing to terminal",
     )
-    parser.add_argument("--manufacturer", metavar="COLUMN", help="Manufacturer column name (skips interactive selection)")
-    parser.add_argument("--model", metavar="COLUMN", help="Model column name (skips interactive selection)")
-    parser.add_argument("--ip-address", metavar="COLUMN", help="IP address column name, or 'None' to skip IP deduplication")
-    parser.add_argument(
+    research_parser.add_argument("--manufacturer", metavar="COLUMN", help="Manufacturer column name (skips interactive selection)")
+    research_parser.add_argument("--model", metavar="COLUMN", help="Model column name (skips interactive selection)")
+    research_parser.add_argument("--ip-address", metavar="COLUMN", help="IP address column name, or 'None' to skip IP deduplication")
+    research_parser.add_argument(
         "--datasheet-report",
         action="store_true",
         help="Print a report of how many cameras have a datasheet in the DB",
     )
-    parser.add_argument(
+    research_parser.add_argument(
         "--add-missing-datasheets",
         action="store_true",
         help="Interactively add datasheets for models missing them in the DB",
     )
-    parser.add_argument(
-        "--cc-bom-from-streamsheet",
+
+    # --- streamsheet subcommand ---
+    streamsheet_parser = subparsers.add_parser("streamsheet", help="Generate a BOM CSV from a stream sheet")
+    streamsheet_parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
+    streamsheet_parser.add_argument("--manufacturer", metavar="COLUMN", help="Manufacturer column name (skips interactive selection)")
+    streamsheet_parser.add_argument("--model", metavar="COLUMN", help="Model column name (skips interactive selection)")
+    streamsheet_parser.add_argument(
+        "--open",
         action="store_true",
-        help="Generate a BOM CSV from a stream sheet, adding Resolution and Stream Units columns",
+        help="Open the streamsheet after generating it",
     )
+    streamsheet_parser.add_argument(
+        "--log",
+        type=Path,
+        metavar="FILE",
+        help="Save all output to FILE in addition to printing to terminal",
+    )
+
     args = parser.parse_args()
 
     log_file = None
@@ -131,7 +148,26 @@ def main() -> None:
         sys.stderr = Tee(sys.stderr, log_file)
 
     try:
-        _run(args)
+        if args.command == "streamsheet":
+            input_csv: Path = args.input_csv
+            if not input_csv.exists():
+                print(f"Error: {input_csv} does not exist.")
+                sys.exit(1)
+            headers, rows = read_input_file(input_csv)
+            manufacturer_col = args.manufacturer or _select_column(headers, "Select Manufacturer Column: ", input_csv)
+            if not manufacturer_col:
+                print("No manufacturer column selected. Exiting.")
+                sys.exit(1)
+            model_col = args.model or _select_column(headers, "Select Model Column: ", input_csv)
+            if not model_col:
+                print("No model column selected. Exiting.")
+                sys.exit(1)
+            _generate_bom(rows, headers, manufacturer_col, model_col, input_csv.stem, DATA_DIR)
+            if args.open:
+                output_path = Path.cwd() / f"{input_csv.stem}-streamsheet.csv"
+                subprocess.run(["open", str(output_path)])
+        else:
+            _run(args)
     finally:
         if log_file:
             sys.stdout = sys.stdout._stream
@@ -245,7 +281,7 @@ def _lookup_resolution(manufacturer, model, mappings, data_dir):
 
 def _generate_bom(rows, headers, manufacturer_col, model_col, input_stem, data_dir):
     mappings = load_mappings(data_dir)
-    output_path = Path.cwd() / f"{input_stem}-bom.csv"
+    output_path = Path.cwd() / f"{input_stem}-streamsheet.csv"
     out_headers = headers + ["Resolution", "Stream Units"]
 
     with open(output_path, "w", newline="", encoding="utf-8") as f:
@@ -257,7 +293,7 @@ def _generate_bom(rows, headers, manufacturer_col, model_col, input_stem, data_d
             resolution, stream_units = _lookup_resolution(manufacturer, model, mappings, data_dir)
             writer.writerow({**row, "Resolution": resolution, "Stream Units": stream_units})
 
-    print(f"BOM written to {output_path} ({len(rows)} rows)")
+    print(f"Streamsheet written to {output_path} ({len(rows)} rows)")
 
 
 def _run(args) -> None:
@@ -284,10 +320,6 @@ def _run(args) -> None:
     if not model_col:
         print("No model column selected. Exiting.")
         sys.exit(1)
-
-    if args.cc_bom_from_streamsheet:
-        _generate_bom(rows, headers, manufacturer_col, model_col, input_csv.stem, DATA_DIR)
-        return
 
     if args.ip_address is not None:
         ip_col = None if args.ip_address.lower() == "none" else args.ip_address

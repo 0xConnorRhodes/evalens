@@ -130,9 +130,9 @@ def main() -> None:
     research_parser = subparsers.add_parser("research", help="Run the main research workflow")
     research_parser.add_argument("input_csv", type=Path, help="Path to input CSV file")
     research_parser.add_argument(
-        "--research",
-        choices=["resolution", "onvif"],
-        help="Research camera specs using AI agents (e.g. --research resolution)",
+        "--update",
+        metavar="TOPICS",
+        help="Research camera specs using AI agents. Comma-separated topics: resolution, onvif (e.g. --update onvif,resolution)",
     )
     research_parser.add_argument(
         "--open",
@@ -520,16 +520,23 @@ def _run(args) -> None:
         subprocess.run(["open", str(output_path)])
 
     # --- Step 7: Research camera specs ---
-    if args.research == "resolution":
-        print("\nResearching camera specs...")
-        from meta_db.researcher import run_research
-        run_research(model_counts, DATA_DIR)
-        print("Research complete.")
-    elif args.research == "onvif":
-        print("\nResearching ONVIF Profile S support...")
-        from meta_db.researcher import run_research_onvif
-        run_research_onvif(model_counts, DATA_DIR)
-        print("Research complete.")
+    if args.update:
+        topics = [t.strip() for t in args.update.split(",")]
+        valid = {"resolution", "onvif"}
+        invalid = set(topics) - valid
+        if invalid:
+            print(f"Error: unknown update topic(s): {', '.join(sorted(invalid))}. Valid: {', '.join(sorted(valid))}")
+            sys.exit(1)
+        if "resolution" in topics:
+            print("\nResearching camera specs...")
+            from meta_db.researcher import run_research
+            run_research(model_counts, DATA_DIR)
+            print("Research complete.")
+        if "onvif" in topics:
+            print("\nResearching ONVIF Profile S support...")
+            from meta_db.researcher import run_research_onvif
+            run_research_onvif(model_counts, DATA_DIR)
+            print("Research complete.")
 
 
 if __name__ == "__main__":

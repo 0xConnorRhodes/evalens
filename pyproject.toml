@@ -12,6 +12,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "certifi>=2024.0.0",
     "claude-agent-sdk>=0.1.39",
     "ipython>=9.8.0",
     "iterfzf>=1.8.0.62.0",

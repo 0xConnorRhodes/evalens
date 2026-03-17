@@ -47,6 +47,7 @@ name = "camdb"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "claude-agent-sdk" },
     { name = "ipython" },
     { name = "iterfzf" },
@@ -65,6 +66,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2024.0.0" },
     { name = "claude-agent-sdk", specifier = ">=0.1.39" },
     { name = "ipython", specifier = ">=9.8.0" },
     { name = "iterfzf", specifier = ">=1.8.0.62.0" },

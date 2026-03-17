@@ -25,6 +25,17 @@
 
 - manufacturer: avigilon
   model: Avigilon 3.0C-H4A-D1-IR
+  resolution: 12MP
+  form_factor: fisheye
+  verkada_hcl:
+    listed: true
+  datasheet: https://danimex.com/Files/Images/Products/Avigilon/avigilon-h4a-dome-camera-indoor-datasheet-en.pdf
+  onvif_profile:
+  - S
+
+
+- manufacturer: avigilon
+  model: Avigilon 3.0C-H4A-D1-IR
   resolution: 1.5MP
   verkada_hcl:
     listed: true

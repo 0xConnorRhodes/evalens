@@ -138,6 +138,13 @@ def main() -> None:
         metavar="FILE",
         help="Save all output to FILE in addition to printing to terminal",
     )
+    streamsheet_parser.add_argument(
+        "--unknown-cam-stream-units",
+        type=int,
+        choices=[1, 2],
+        metavar="{1,2}",
+        help="Stream units value to use for cameras with no resolution data in camdb",
+    )
 
     args = parser.parse_args()
 
@@ -162,7 +169,7 @@ def main() -> None:
             if not model_col:
                 print("No model column selected. Exiting.")
                 sys.exit(1)
-            _generate_bom(rows, headers, manufacturer_col, model_col, input_csv.stem, DATA_DIR)
+            _generate_bom(rows, headers, manufacturer_col, model_col, input_csv.stem, DATA_DIR, args.unknown_cam_stream_units)
             if args.open:
                 output_path = Path.cwd() / f"{input_csv.stem}-streamsheet.xlsx"
                 subprocess.run(["open", str(output_path)])
@@ -267,18 +274,18 @@ def _parse_mp(resolution: str) -> float | None:
 ENRICHMENT_COLS = ["Resolution", "Stream Units", "ONVIF-S", "On Verkada HCL", "Known Compatible"]
 
 
-def _lookup_camera_fields(manufacturer, model, mappings, data_dir):
+def _lookup_camera_fields(manufacturer, model, mappings, data_dir, unknown_cam_stream_units=None):
     if not manufacturer or not model:
-        return {"Resolution": "", "Stream Units": "", "ONVIF-S": False, "On Verkada HCL": False, "Known Compatible": False}
+        return {"Resolution": "", "Stream Units": unknown_cam_stream_units or "", "ONVIF-S": False, "On Verkada HCL": False, "Known Compatible": False}
     stem = mappings.get(manufacturer.lower()) or manufacturer.lower().replace(" ", "_")
     yaml_file = data_dir / f"{stem}.yml"
     lookup = load_as_lookup(yaml_file)
     entry = lookup.get(model)
     if not entry:
-        return {"Resolution": "Unknown", "Stream Units": "", "ONVIF-S": False, "On Verkada HCL": False, "Known Compatible": False}
+        return {"Resolution": "Unknown", "Stream Units": unknown_cam_stream_units or "", "ONVIF-S": False, "On Verkada HCL": False, "Known Compatible": False}
     resolution = entry.get("resolution", "")
     mp = _parse_mp(resolution)
-    stream_units = "" if mp is None else (1 if mp <= 5 else 2)
+    stream_units = (unknown_cam_stream_units if unknown_cam_stream_units is not None else "") if mp is None else (1 if mp <= 5 else 2)
     onvif_s = "S" in (entry.get("onvif_profile") or [])
     on_hcl = bool((entry.get("verkada_hcl") or {}).get("listed"))
     known_compatible = onvif_s or on_hcl
@@ -294,7 +301,7 @@ def _lookup_camera_fields(manufacturer, model, mappings, data_dir):
 CHECKBOX_COLS = {"ONVIF-S", "On Verkada HCL", "Known Compatible"}
 
 
-def _generate_bom(rows, headers, manufacturer_col, model_col, input_stem, data_dir):
+def _generate_bom(rows, headers, manufacturer_col, model_col, input_stem, data_dir, unknown_cam_stream_units=None):
     import xlsxwriter
     mappings = load_mappings(data_dir)
     output_path = Path.cwd() / f"{input_stem}-streamsheet.xlsx"
@@ -310,7 +317,7 @@ def _generate_bom(rows, headers, manufacturer_col, model_col, input_stem, data_d
     for row_idx, row in enumerate(rows, start=1):
         manufacturer = row.get(manufacturer_col, "").strip()
         model = row.get(model_col, "").strip()
-        fields = _lookup_camera_fields(manufacturer, model, mappings, data_dir)
+        fields = _lookup_camera_fields(manufacturer, model, mappings, data_dir, unknown_cam_stream_units)
         merged = {**row, **fields}
         for col_idx, field in enumerate(out_headers):
             value = merged.get(field, "")

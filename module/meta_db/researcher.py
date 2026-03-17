@@ -1,6 +1,10 @@
 import tempfile
+import threading
+import os
+import subprocess
 import warnings
 import sys
+from urllib.parse import quote_plus
 from pathlib import Path
 
 # Patch: skip unknown message types instead of crashing (SDK bug with rate_limit_event)
@@ -139,6 +143,147 @@ _ONVIF_RESPONSE_MAP = {
 
 def _map_onvif_response(response: str):
     return _ONVIF_RESPONSE_MAP.get(response.lower().strip())
+
+
+_TOPIC_CONFIG = {
+    "onvif": {
+        "field": "onvif_profile",
+        "extract": lambda path: extract_onvif_from_pdf(path),
+        "postprocess": _map_onvif_response,
+    },
+    "resolution": {
+        "field": "resolution",
+        "extract": lambda path: extract_resolution_from_pdf(path),
+        "postprocess": lambda r: r,
+    },
+}
+
+
+def _filter_for_user_research(model_counts: dict, data_dir: Path, mappings: dict, field: str) -> list:
+    candidates = []
+    for (model, manufacturer) in model_counts.keys():
+        yaml_name = map_to_yaml_name(manufacturer, mappings)
+        if yaml_name is None:
+            continue
+        manufacturer_key = yaml_name.lower()
+        yaml_file = data_dir / f"{manufacturer_key}.yml"
+        if not yaml_file.exists():
+            continue
+        entries = load_entries(yaml_file)
+        entry = next((e for e in entries if e.get("model") == model), None)
+        if entry is None:
+            continue
+        hcl = entry.get("verkada_hcl") or {}
+        if hcl.get("listed") is True:
+            continue
+        if entry.get(field) is not None:
+            continue
+        if entry.get("datasheet"):
+            continue
+        candidates.append((manufacturer_key, model, yaml_file, entry))
+    return candidates
+
+
+def _extract_in_background(url: str, manufacturer_key: str, model: str, data_dir: Path, field: str, config: dict) -> None:
+    yaml_file = data_dir / f"{manufacturer_key}.yml"
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as tmp:
+        tmp_path = tmp.name
+    try:
+        try:
+            with open_url(url) as resp:
+                with open(tmp_path, "wb") as f:
+                    f.write(resp.read())
+        except Exception as e:
+            print(f"\n  [{manufacturer_key}/{model}] Failed to download: {e}")
+            return
+
+        if _is_pdf(tmp_path):
+            result = config["extract"](tmp_path)
+        else:
+            print(f"\n  [{manufacturer_key}/{model}] Downloaded file is not a PDF, skipping extraction.")
+            return
+
+        if result is None:
+            print(f"\n  [{manufacturer_key}/{model}] No information found in PDF.")
+            return
+
+        value = config["postprocess"](result)
+        if value is None:
+            print(f"\n  [{manufacturer_key}/{model}] Unexpected agent response: {result!r}")
+            return
+
+        entries = load_entries(yaml_file)
+        for e in entries:
+            if e.get("model") == model:
+                e[field] = value
+                save_entries(yaml_file, entries)
+                print(f"\n  [{manufacturer_key}/{model}] Saved {field}: {value}")
+                break
+    except Exception as e:
+        print(f"\n  [{manufacturer_key}/{model}] Error during extraction: {e}")
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
+def run_research_user(model_counts: dict, data_dir: Path, topic: str, browser_search: bool = False) -> None:
+    """Interactive mode: user supplies datasheet URLs, AI extracts concurrently."""
+    config = _TOPIC_CONFIG[topic]
+    field = config["field"]
+    mappings = load_mappings(data_dir)
+    candidates = _filter_for_user_research(model_counts, data_dir, mappings, field)
+
+    if not candidates:
+        print(f"No cameras need {topic} research.")
+        return
+
+    print(f"\n{len(candidates)} camera(s) need {topic} research.")
+    pending_thread = None
+
+    for i, (manufacturer_key, model, yaml_file, entry) in enumerate(candidates, 1):
+        if pending_thread is not None:
+            pending_thread.join()
+            pending_thread = None
+
+        print(f"[{i}/{len(candidates)}] {entry.get('manufacturer', manufacturer_key)} — {model}")
+        if browser_search:
+            from camdb.config import DATASHEET_SEARCH_URL
+            query = quote_plus(f"{entry.get('manufacturer', manufacturer_key)} {model} datasheet")
+            search_url = DATASHEET_SEARCH_URL.format(query=query)
+            subprocess.run(["open", "-a", "Google Chrome", search_url], check=False)
+        try:
+            url = input("  Datasheet URL (blank=skip, q=quit): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nExiting.")
+            break
+
+        if url.lower() == "q":
+            break
+        if not url or not url.startswith(("http://", "https://")):
+            if url:
+                print("  Invalid URL, skipping.")
+            continue
+
+        entries = load_entries(yaml_file)
+        for e in entries:
+            if e.get("model") == model:
+                e["datasheet"] = url
+                save_entries(yaml_file, entries)
+                print("  Saved datasheet URL.")
+                break
+
+        pending_thread = threading.Thread(
+            target=_extract_in_background,
+            args=(url, manufacturer_key, model, data_dir, field, config),
+            daemon=True,
+        )
+        pending_thread.start()
+
+    if pending_thread is not None:
+        print("Waiting for final AI extraction...")
+        pending_thread.join()
 
 
 def _research_one_onvif(manufacturer_key: str, model: str, data_dir: Path) -> None:

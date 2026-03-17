@@ -26,6 +26,9 @@
   model: AV20476DN
   verkada_hcl:
     listed: false
+  datasheet: https://sales.arecontvision.com/marketing/contents/AVC_ConteraIP-Omni-LX_DS_001_ENG_002.pdf
+  onvif_profile:
+  - S
 
 - manufacturer: arecont
   model: AV40185DN

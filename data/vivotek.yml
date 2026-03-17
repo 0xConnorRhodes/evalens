@@ -219,6 +219,7 @@
   model: FD9187-HT-A
   verkada_hcl:
     listed: false
+  datasheet: https://www.vivotek.com/resource/download-center/product/download/59411
 
 - manufacturer: Vivotek
   model: FE8181V

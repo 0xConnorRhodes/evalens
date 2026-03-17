@@ -153,6 +153,16 @@ def main() -> None:
         help="Research camera specs using AI agents. Comma-separated topics: resolution, onvif (e.g. --update onvif,resolution)",
     )
     research_parser.add_argument(
+        "--user",
+        action="store_true",
+        help="Interactive mode: user supplies datasheet URLs, AI extracts concurrently",
+    )
+    research_parser.add_argument(
+        "--browser",
+        action="store_true",
+        help="Open a Chrome tab with a Google search for each camera's datasheet",
+    )
+    research_parser.add_argument(
         "--open",
         action="store_true",
         help="Open the research sheet after generating it",
@@ -538,6 +548,16 @@ def _run(args) -> None:
         subprocess.run(["open", str(output_path)])
 
     # --- Step 7: Research camera specs ---
+    if args.update and args.user:
+        topics = [t.strip() for t in args.update.split(",")]
+        if len(topics) != 1 or topics[0] not in {"resolution", "onvif"}:
+            print("Error: --user requires exactly one valid topic (resolution or onvif)")
+            sys.exit(1)
+        with _restore_tty():
+            from meta_db.researcher import run_research_user
+            run_research_user(model_counts, DATA_DIR, topic=topics[0], browser_search=args.browser)
+        return
+
     if args.update:
         topics = [t.strip() for t in args.update.split(",")]
         valid = {"resolution", "onvif"}

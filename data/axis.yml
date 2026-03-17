@@ -510,6 +510,9 @@
   model: I8116-E
   verkada_hcl:
     listed: false
+  datasheet: https://www.axis.com/dam/public/15/05/67/datasheet-axis-i8116-e-network-video-intercom-en-US-410819.pdf
+  onvif_profile:
+  - S
 
 - manufacturer: Axis Communications
   model: P3738-PLE

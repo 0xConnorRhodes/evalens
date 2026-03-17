@@ -18,6 +18,9 @@
   model: AV20185DN
   verkada_hcl:
     listed: false
+  datasheet: https://www.surveillance-video.com/media/lanot/attachments/customimport/AV20365DN-HB.pdf
+  onvif_profile:
+  - S
 
 - manufacturer: arecont
   model: AV20476DN

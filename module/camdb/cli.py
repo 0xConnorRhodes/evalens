@@ -11,11 +11,13 @@ Steps:
 """
 
 import argparse
+import contextlib
 import csv
 import os
 import shlex
 import subprocess
 import sys
+import termios
 from pathlib import Path
 
 from iterfzf import iterfzf
@@ -33,6 +35,22 @@ from meta_db.model_merger import (
 )
 from meta_db.hcl_updater import update_all_from_hcl
 from meta_db.research_sheet import deduplicate_by_ip, generate_research_sheet
+
+
+@contextlib.contextmanager
+def _restore_tty():
+    """Save and restore terminal settings around subprocess-based code."""
+    fd = sys.stdin.fileno() if sys.stdin.isatty() else None
+    saved = termios.tcgetattr(fd) if fd is not None else None
+    try:
+        yield
+    finally:
+        if fd is not None and saved is not None:
+            try:
+                termios.tcsetattr(fd, termios.TCSANOW, saved)
+            except Exception:
+                pass
+
 
 class Tee:
     """Write to both a stream and a file simultaneously."""
@@ -527,16 +545,17 @@ def _run(args) -> None:
         if invalid:
             print(f"Error: unknown update topic(s): {', '.join(sorted(invalid))}. Valid: {', '.join(sorted(valid))}")
             sys.exit(1)
-        if "resolution" in topics:
-            print("\nResearching camera specs...")
-            from meta_db.researcher import run_research
-            run_research(model_counts, DATA_DIR)
-            print("Research complete.")
-        if "onvif" in topics:
-            print("\nResearching ONVIF Profile S support...")
-            from meta_db.researcher import run_research_onvif
-            run_research_onvif(model_counts, DATA_DIR)
-            print("Research complete.")
+        with _restore_tty():
+            if "resolution" in topics:
+                print("\nResearching camera specs...")
+                from meta_db.researcher import run_research
+                run_research(model_counts, DATA_DIR)
+                print("Research complete.")
+            if "onvif" in topics:
+                print("\nResearching ONVIF Profile S support...")
+                from meta_db.researcher import run_research_onvif
+                run_research_onvif(model_counts, DATA_DIR)
+                print("Research complete.")
 
 
 if __name__ == "__main__":

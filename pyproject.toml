@@ -24,3 +24,9 @@ dependencies = [
 
 [project.scripts]
 camdb = "camdb.cli:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.151.9",
+    "pytest>=9.0.2",
+]

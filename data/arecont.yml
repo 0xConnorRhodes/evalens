@@ -7,3 +7,25 @@
   datasheet: https://sales.arecontvision.com/marketing/contents/ArecontVision_SurroundVideo-Omni_DS_005_ENG_004.pdf
   onvif_profile:
   - S
+
+- manufacturer: arecont
+  model: AV20175DN
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65200'
+
+- manufacturer: arecont
+  model: AV20185DN
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV20476DN
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV40185DN
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65200'

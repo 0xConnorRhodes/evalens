@@ -29,10 +29,10 @@
   form_factor: fisheye
   verkada_hcl:
     listed: true
+    minimum_firmware_version: 3.28.0.86(27711)
   datasheet: https://danimex.com/Files/Images/Products/Avigilon/avigilon-h4a-dome-camera-indoor-datasheet-en.pdf
   onvif_profile:
   - S
-
 
 - manufacturer: avigilon
   model: Avigilon 3.0C-H4A-D1-IR

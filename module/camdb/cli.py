@@ -77,6 +77,40 @@ def read_input_file(path: Path) -> tuple[list[str], list[dict]]:
         return list(headers), rows
 
 
+def _known_manufacturer_names(data_dir: Path) -> set[str]:
+    """Return a flat set of all canonical + alternate manufacturer names, lower-cased."""
+    mappings = load_mappings(data_dir)
+    return set(mappings.keys())
+
+
+def detect_combined_make_model(values: list[str], known_manufacturers: set[str], threshold: float = 0.5) -> bool:
+    """Return True if >= threshold of non-empty values start with a known manufacturer name."""
+    non_empty = [v for v in values if v and v.strip()]
+    if not non_empty:
+        return False
+    count = sum(1 for v in non_empty if v.split(" ", 1)[0].lower() in known_manufacturers)
+    return count / len(non_empty) >= threshold
+
+
+def split_make_model(value: str) -> tuple[str, str]:
+    """Split 'Axis P3738-PLE' into ('Axis', 'P3738-PLE') using partition on first space."""
+    first, _, rest = value.partition(" ")
+    return first.strip(), rest.strip()
+
+
+def _prompt_combined_make_model(column: str, values: list[str]) -> bool:
+    """Prompt the user to confirm a combined make/model column. Returns True on 'y'."""
+    print(f'\nPotential combined make/model detected in column: "{column}"')
+    non_empty = [v for v in values if v and v.strip()]
+    for i, v in enumerate(non_empty[:10], 1):
+        print(f"  {i}: {v}")
+    try:
+        answer = input("Is this a combined make/model column? [y/N]: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return False
+    return answer in ("y", "Y")
+
+
 def _select_column(headers: list[str], prompt: str, csv_path: Path) -> str | None:
     current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
     os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=right:40%"
@@ -164,14 +198,34 @@ def main() -> None:
                 print(f"Error: {input_csv} does not exist.")
                 sys.exit(1)
             headers, rows = read_input_file(input_csv)
-            manufacturer_col = args.manufacturer or _select_column(headers, "Select Manufacturer Column: ", input_csv)
-            if not manufacturer_col:
-                print("No manufacturer column selected. Exiting.")
-                sys.exit(1)
-            model_col = args.model or _select_column(headers, "Select Model Column: ", input_csv)
-            if not model_col:
-                print("No model column selected. Exiting.")
-                sys.exit(1)
+
+            combined_col = None
+            if not args.manufacturer and not args.model:
+                known_mfrs = _known_manufacturer_names(DATA_DIR)
+                for col in headers:
+                    col_values = [row.get(col, "") for row in rows]
+                    if detect_combined_make_model(col_values, known_mfrs):
+                        if _prompt_combined_make_model(col, col_values):
+                            combined_col = col
+                            break
+
+            if combined_col:
+                for row in rows:
+                    mfr, mdl = split_make_model(row.get(combined_col, ""))
+                    row["__manufacturer"] = mfr
+                    row["__model"] = mdl
+                headers = headers + ["__manufacturer", "__model"]
+                manufacturer_col = "__manufacturer"
+                model_col = "__model"
+            else:
+                manufacturer_col = args.manufacturer or _select_column(headers, "Select Manufacturer Column: ", input_csv)
+                if not manufacturer_col:
+                    print("No manufacturer column selected. Exiting.")
+                    sys.exit(1)
+                model_col = args.model or _select_column(headers, "Select Model Column: ", input_csv)
+                if not model_col:
+                    print("No model column selected. Exiting.")
+                    sys.exit(1)
             _generate_bom(rows, headers, manufacturer_col, model_col, input_csv.stem, DATA_DIR, args.unknown_cam_stream_units)
             if args.open:
                 output_path = Path.cwd() / f"{input_csv.stem}-streamsheet.xlsx"
@@ -342,21 +396,40 @@ def _run(args) -> None:
     # --- Step 1: Select columns ---
     headers, rows = read_input_file(input_csv)
 
-    if args.manufacturer:
-        manufacturer_col = args.manufacturer
-    else:
-        manufacturer_col = _select_column(headers, "Select Manufacturer Column: ", input_csv)
-    if not manufacturer_col:
-        print("No manufacturer column selected. Exiting.")
-        sys.exit(1)
+    combined_col = None
+    if not args.manufacturer and not args.model:
+        known_mfrs = _known_manufacturer_names(DATA_DIR)
+        for col in headers:
+            col_values = [row.get(col, "") for row in rows]
+            if detect_combined_make_model(col_values, known_mfrs):
+                if _prompt_combined_make_model(col, col_values):
+                    combined_col = col
+                    break
 
-    if args.model:
-        model_col = args.model
+    if combined_col:
+        for row in rows:
+            mfr, mdl = split_make_model(row.get(combined_col, ""))
+            row["__manufacturer"] = mfr
+            row["__model"] = mdl
+        headers = headers + ["__manufacturer", "__model"]
+        manufacturer_col = "__manufacturer"
+        model_col = "__model"
     else:
-        model_col = _select_column(headers, "Select Model Column: ", input_csv)
-    if not model_col:
-        print("No model column selected. Exiting.")
-        sys.exit(1)
+        if args.manufacturer:
+            manufacturer_col = args.manufacturer
+        else:
+            manufacturer_col = _select_column(headers, "Select Manufacturer Column: ", input_csv)
+        if not manufacturer_col:
+            print("No manufacturer column selected. Exiting.")
+            sys.exit(1)
+
+        if args.model:
+            model_col = args.model
+        else:
+            model_col = _select_column(headers, "Select Model Column: ", input_csv)
+        if not model_col:
+            print("No model column selected. Exiting.")
+            sys.exit(1)
 
     if args.ip_address is not None:
         ip_col = None if args.ip_address.lower() == "none" else args.ip_address

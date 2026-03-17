@@ -208,3 +208,20 @@
   resolution: 2MP
   verkada_hcl:
     listed: false
+
+- manufacturer: Vivotek
+  model: CC9381-HV
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 2.2002.13.01
+
+- manufacturer: Vivotek
+  model: FD9187-HT-A
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Vivotek
+  model: FE8181V
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '200'

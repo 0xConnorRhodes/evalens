@@ -13,6 +13,7 @@ Steps:
 import argparse
 import csv
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -78,9 +79,11 @@ def read_input_file(path: Path) -> tuple[list[str], list[dict]]:
 
 def _select_column(headers: list[str], prompt: str, csv_path: Path) -> str | None:
     current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
-    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse"
+    os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=right:40%"
+    script_path = Path(__file__).parent / "csv_preview.py"
+    preview_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(str(script_path))} {{}} {shlex.quote(str(csv_path.resolve()))}"
     try:
-        return iterfzf(headers, prompt=prompt)
+        return iterfzf(headers, prompt=prompt, preview=preview_cmd)
     except KeyboardInterrupt:
         return None
 

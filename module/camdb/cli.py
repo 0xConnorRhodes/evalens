@@ -556,9 +556,7 @@ def _run(args) -> None:
         with _restore_tty():
             from meta_db.researcher import run_research_user
             run_research_user(model_counts, DATA_DIR, topic=topics[0], browser_search=args.browser)
-        return
-
-    if args.update:
+    elif args.update:
         topics = [t.strip() for t in args.update.split(",")]
         valid = {"resolution", "onvif"}
         invalid = set(topics) - valid
@@ -576,6 +574,15 @@ def _run(args) -> None:
                 from meta_db.researcher import run_research_onvif
                 run_research_onvif(model_counts, DATA_DIR)
                 print("Research complete.")
+    else:
+        return
+
+    # Regenerate research sheet to reflect any YAML updates from research
+    print(f"\nRegenerating research sheet -> {output_path}")
+    generate_research_sheet(model_counts, DATA_DIR, output_path)
+    print("Done.")
+    if args.open:
+        subprocess.run(["open", str(output_path)])
 
 
 if __name__ == "__main__":

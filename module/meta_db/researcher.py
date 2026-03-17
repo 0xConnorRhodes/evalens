@@ -178,8 +178,6 @@ def _filter_for_user_research(model_counts: dict, data_dir: Path, mappings: dict
             continue
         if entry.get(field) is not None:
             continue
-        if entry.get("datasheet"):
-            continue
         candidates.append((manufacturer_key, model, yaml_file, entry))
     return candidates
 
@@ -248,6 +246,15 @@ def run_research_user(model_counts: dict, data_dir: Path, topic: str, browser_se
             pending_thread = None
 
         print(f"[{i}/{len(candidates)}] {entry.get('manufacturer', manufacturer_key)} — {model}")
+        if entry.get("datasheet"):
+            print(f"  Datasheet URL already known: {entry['datasheet']}")
+            pending_thread = threading.Thread(
+                target=_extract_in_background,
+                args=(entry["datasheet"], manufacturer_key, model, data_dir, field, config),
+                daemon=True,
+            )
+            pending_thread.start()
+            continue
         if browser_search:
             from camdb.config import DATASHEET_SEARCH_URL
             query = quote_plus(f"{entry.get('manufacturer', manufacturer_key)} {model} datasheet")

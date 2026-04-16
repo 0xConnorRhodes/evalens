@@ -212,3 +212,15 @@
   - SND7080
   verkada_hcl:
     listed: false
+
+- manufacturer: Hanwha Techwin
+  model: XNF-9010RV
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.eos.com.au/pub/media/doc/wisenet/DataSheet_XNF-9010RV_201013.pdf
+  resolution: 12MP
+
+- manufacturer: Hanwha Techwin
+  model: XNF-9010RV
+  verkada_hcl:
+    listed: false

@@ -409,3 +409,8 @@
     minimum_firmware_version: '2.33'
   datasheet: https://i-pro.com/products_and_solutions/sites/default/files/2024-01/WV-S8544L%20_%20i-PRO%20Global_R8_240116.pdf
   resolution: 4MP
+
+- manufacturer: i-PRO/Panasonic
+  model: WV-X6531
+  verkada_hcl:
+    listed: false

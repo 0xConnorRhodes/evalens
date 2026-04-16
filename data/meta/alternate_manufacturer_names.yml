@@ -11,11 +11,13 @@ axis:
   file: axis.yml
   alternate_names:
   - axis communications
+  - Aixs
 hanwha:
   name: hanwha
   file: hanwha.yml
   alternate_names:
   - hanwha techwin
+  - Wisenet
 sony:
   name: sony
   file: sony.yml

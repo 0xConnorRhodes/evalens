@@ -20,3 +20,8 @@
     minimum_firmware_version: 1.87.00
   datasheet: https://netcamcenter.com/media/documents/SNC-DH160.pdf
   resolution: 1.4MP
+
+- manufacturer: Sony
+  model: SNC-DS10
+  verkada_hcl:
+    listed: false

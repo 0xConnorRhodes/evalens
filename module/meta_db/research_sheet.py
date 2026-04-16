@@ -31,20 +31,12 @@ def deduplicate_by_ip(
         manufacturers = {row.get(manufacturer_col, "").strip() for row in group} - {""}
 
         if len(models) > 1 or len(manufacturers) > 1:
-            if accept_duplicate_ips:
-                print(f"Info: Duplicate IP {ip} with different models/manufacturers - counting all")
-                for row in group:
-                    model = row.get(model_col, "").strip()
-                    manufacturer = row.get(manufacturer_col, "").strip()
-                    if model and manufacturer:
-                        key = (model, manufacturer)
-                        result[key] = result.get(key, 0) + 1
-            else:
-                print(f"Error: Conflicting data for IP {ip}")
-                print(f"  Models: {models}")
-                print(f"  Manufacturers: {manufacturers}")
-                print("Manual investigation required.")
-                sys.exit(1)
+            for row in group:
+                model = row.get(model_col, "").strip()
+                manufacturer = row.get(manufacturer_col, "").strip()
+                if model and manufacturer:
+                    key = (model, manufacturer)
+                    result[key] = result.get(key, 0) + 1
         else:
             if models and manufacturers:
                 key = (next(iter(models)), next(iter(manufacturers)))
@@ -126,34 +118,60 @@ def generate_research_sheet(
             print(f"Loaded {len(db)} models for {mfg}")
 
     output_rows = []
-    for (model, manufacturer), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):
+    for (model, manufacturer), count in sorted(
+        model_counts.items(), key=lambda x: x[1], reverse=True
+    ):
         db = manufacturer_dbs.get(manufacturer, {})
         specs = db.get(model, {})
-        output_rows.append({
-            "Manufacturer": display_names.get(manufacturer, manufacturer),
-            "Model": model,
-            "Count": count,
-            "Lens Type": _get_lens_type(specs.get("varifocal")),
-            "Environment": specs.get("environment", ""),
-            "Form Factor": specs.get("form_factor", ""),
-            "Resolution": specs.get("resolution", ""),
-            "Verkada Equivalent": get_verkada_equivalent(specs, verkada_entries),
-            "On Verkada HCL": bool(specs.get("verkada_hcl", {}).get("listed")),
-            "ONVIF-S": _supports_onvif_profile_s(specs.get("onvif_profile")),
-            "Known Compatible": bool(specs.get("verkada_hcl", {}).get("listed")) or _supports_onvif_profile_s(specs.get("onvif_profile")),
-        })
+        output_rows.append(
+            {
+                "Manufacturer": display_names.get(manufacturer, manufacturer),
+                "Model": model,
+                "Count": count,
+                "Lens Type": _get_lens_type(specs.get("varifocal")),
+                "Environment": specs.get("environment", ""),
+                "Form Factor": specs.get("form_factor", ""),
+                "Resolution": specs.get("resolution", ""),
+                "Verkada Equivalent": get_verkada_equivalent(specs, verkada_entries),
+                "On Verkada HCL": bool(specs.get("verkada_hcl", {}).get("listed")),
+                "ONVIF-S": _supports_onvif_profile_s(specs.get("onvif_profile")),
+                "Known Compatible": bool(specs.get("verkada_hcl", {}).get("listed"))
+                or _supports_onvif_profile_s(specs.get("onvif_profile")),
+            }
+        )
 
     total = len(output_rows)
-    has_specs = sum(1 for r in output_rows if r["Resolution"] or r["Form Factor"] or r["Environment"])
+    has_specs = sum(
+        1
+        for r in output_rows
+        if r["Resolution"] or r["Form Factor"] or r["Environment"]
+    )
     on_hcl = sum(1 for r in output_rows if r["On Verkada HCL"])
-    no_info = sum(1 for r in output_rows if not r["On Verkada HCL"] and not (r["Resolution"] or r["Form Factor"] or r["Environment"]))
+    no_info = sum(
+        1
+        for r in output_rows
+        if not r["On Verkada HCL"]
+        and not (r["Resolution"] or r["Form Factor"] or r["Environment"])
+    )
 
     print(f"\nCamera summary ({total} unique models):")
     print(f"  Have spec info in camdb:  {has_specs}/{total}")
     print(f"  On Verkada HCL:           {on_hcl}/{total}")
     print(f"  Not on HCL, no spec info: {no_info}/{total}")
 
-    fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent", "On Verkada HCL", "ONVIF-S", "Known Compatible"]
+    fieldnames = [
+        "Manufacturer",
+        "Model",
+        "Count",
+        "Lens Type",
+        "Environment",
+        "Form Factor",
+        "Resolution",
+        "Verkada Equivalent",
+        "On Verkada HCL",
+        "ONVIF-S",
+        "Known Compatible",
+    ]
     hcl_col = fieldnames.index("On Verkada HCL")
     onvif_s_col = fieldnames.index("ONVIF-S")
     known_compatible_col = fieldnames.index("Known Compatible")

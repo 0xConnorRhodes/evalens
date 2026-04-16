@@ -106,7 +106,7 @@ class CamDBClient:
                     sort_keys=False,
                     allow_unicode=True,
                     width=float("inf"),
-                    Dumper=yaml.SafeDumper
+                    Dumper=yaml.SafeDumper,
                 )
 
                 f.write(yaml_output)
@@ -146,7 +146,14 @@ class CamDBClient:
     # CSV Utility Methods
     # ========================================================================
 
-    def _deduplicate_by_ip(self, rows: List[Dict], model_col: str, manufacturer_col: str, ip_col: str, accept_duplicate_ips: bool = False) -> Dict[Tuple[str, str], int]:
+    def _deduplicate_by_ip(
+        self,
+        rows: List[Dict],
+        model_col: str,
+        manufacturer_col: str,
+        ip_col: str,
+        accept_duplicate_ips: bool = False,
+    ) -> Dict[Tuple[str, str], int]:
         """
         Groups rows by IP and handles deduplication with conflict detection.
 
@@ -189,21 +196,12 @@ class CamDBClient:
                 manufacturers.discard("")
 
                 if len(models) > 1 or len(manufacturers) > 1:
-                    if accept_duplicate_ips:
-                        # Count all occurrences when duplicates are accepted
-                        print(f"Info: Duplicate IP {ip} found with different models/manufacturers - counting all occurrences")
-                        for row in group:
-                            model = row.get(model_col, "").strip()
-                            manufacturer = row.get(manufacturer_col, "").strip()
-                            if model and manufacturer:
-                                key = (model, manufacturer)
-                                deduplicated[key] = deduplicated.get(key, 0) + 1
-                    else:
-                        print(f"Error: Conflicting data for IP {ip}")
-                        print(f"  Models: {models}")
-                        print(f"  Manufacturers: {manufacturers}")
-                        print("Manual investigation required.")
-                        sys.exit(1)
+                    for row in group:
+                        model = row.get(model_col, "").strip()
+                        manufacturer = row.get(manufacturer_col, "").strip()
+                        if model and manufacturer:
+                            key = (model, manufacturer)
+                            deduplicated[key] = deduplicated.get(key, 0) + 1
                 else:
                     # All rows have same model/manufacturer
                     if models and manufacturers:
@@ -214,7 +212,14 @@ class CamDBClient:
 
         return deduplicated
 
-    def _calculate_model_counts(self, rows: List[Dict], model_col: str, manufacturer_col: str, ip_col: str, accept_duplicate_ips: bool = False) -> Dict[Tuple[str, str], int]:
+    def _calculate_model_counts(
+        self,
+        rows: List[Dict],
+        model_col: str,
+        manufacturer_col: str,
+        ip_col: str,
+        accept_duplicate_ips: bool = False,
+    ) -> Dict[Tuple[str, str], int]:
         """
         Calculate counts for each unique model by deduplicating based on IP addresses.
 
@@ -228,9 +233,17 @@ class CamDBClient:
         Returns:
             Dictionary mapping (model, manufacturer) tuples to their counts
         """
-        return self._deduplicate_by_ip(rows, model_col, manufacturer_col, ip_col, accept_duplicate_ips)
+        return self._deduplicate_by_ip(
+            rows, model_col, manufacturer_col, ip_col, accept_duplicate_ips
+        )
 
-    def _get_verkada_equivalent(self, resolution: str, environment: str = "", form_factor: str = "", lens_type: str = "") -> str:
+    def _get_verkada_equivalent(
+        self,
+        resolution: str,
+        environment: str = "",
+        form_factor: str = "",
+        lens_type: str = "",
+    ) -> str:
         """
         Get Verkada equivalent for a single camera specification.
 
@@ -334,7 +347,9 @@ class CamDBClient:
         csv_path_resolved = csv_path.resolve()
         return f"python3 {script_path} {{}} {csv_path_resolved}"
 
-    def _select_column_with_fzf(self, headers: List[str], prompt: str, csv_path: Path) -> Optional[str]:
+    def _select_column_with_fzf(
+        self, headers: List[str], prompt: str, csv_path: Path
+    ) -> Optional[str]:
         """
         Interactively select a CSV column using fzf.
 
@@ -347,7 +362,9 @@ class CamDBClient:
             Selected column name or None
         """
         current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
-        os.environ["FZF_DEFAULT_OPTS"] = f"{current_opts} --layout=reverse --preview-window=right:40%"
+        os.environ["FZF_DEFAULT_OPTS"] = (
+            f"{current_opts} --layout=reverse --preview-window=right:40%"
+        )
 
         preview_command = self._create_preview_command(csv_path)
 
@@ -473,14 +490,12 @@ class CamDBClient:
 
         # we don't want manufacturer name in the model name field
         # for example: changes AXIS 3301 to 3301
-        prefixes_to_remove = [
-            "VIVOTEK ", "AXIS "
-        ]
+        prefixes_to_remove = ["VIVOTEK ", "AXIS "]
 
         model_normalized = model
         for prefix in prefixes_to_remove:
             if model_normalized.startswith(prefix):
-                model_normalized = model_normalized[len(prefix):]
+                model_normalized = model_normalized[len(prefix) :]
                 break
 
         return model_normalized.strip()
@@ -489,7 +504,7 @@ class CamDBClient:
         """Load the Verkada HCL CSV and group by manufacturer."""
         hcl_data = {}
 
-        with open(csv_path, 'r', encoding='utf-8') as f:
+        with open(csv_path, "r", encoding="utf-8") as f:
             lines = f.readlines()
 
             csv_start = None
@@ -504,10 +519,10 @@ class CamDBClient:
             csv_reader = csv.DictReader(lines[csv_start:])
 
             for row in csv_reader:
-                manufacturer = row['Manufacturer'].strip()
-                model = row['Model Name'].strip()
-                firmware = row['Minimum Firmware Supported'].strip()
-                notes = row['Notes'].strip()
+                manufacturer = row["Manufacturer"].strip()
+                model = row["Model Name"].strip()
+                firmware = row["Minimum Firmware Supported"].strip()
+                notes = row["Notes"].strip()
 
                 if not manufacturer or not model:
                     continue
@@ -517,29 +532,35 @@ class CamDBClient:
                 if normalized_mfg not in hcl_data:
                     hcl_data[normalized_mfg] = []
 
-                hcl_data[normalized_mfg].append({
-                    'original_manufacturer': manufacturer,
-                    'original_model': model,
-                    'normalized_model': self._normalize_model_name(model),
-                    'firmware': firmware if firmware else None,
-                    'notes': notes if notes else None
-                })
+                hcl_data[normalized_mfg].append(
+                    {
+                        "original_manufacturer": manufacturer,
+                        "original_model": model,
+                        "normalized_model": self._normalize_model_name(model),
+                        "firmware": firmware if firmware else None,
+                        "notes": notes if notes else None,
+                    }
+                )
 
         return hcl_data
 
-    def _find_model_match(self, yaml_model: str, hcl_models: List[Dict]) -> Optional[Dict]:
+    def _find_model_match(
+        self, yaml_model: str, hcl_models: List[Dict]
+    ) -> Optional[Dict]:
         """Find a matching model in the HCL data."""
         yaml_normalized = self._normalize_model_name(yaml_model)
 
         for hcl_model in hcl_models:
-            if yaml_model.lower() == hcl_model['original_model'].lower():
+            if yaml_model.lower() == hcl_model["original_model"].lower():
                 return hcl_model
 
-            if yaml_normalized.lower() == hcl_model['normalized_model'].lower():
+            if yaml_normalized.lower() == hcl_model["normalized_model"].lower():
                 return hcl_model
 
-            if (yaml_normalized.lower() in hcl_model['normalized_model'].lower() or
-                hcl_model['normalized_model'].lower() in yaml_normalized.lower()):
+            if (
+                yaml_normalized.lower() in hcl_model["normalized_model"].lower()
+                or hcl_model["normalized_model"].lower() in yaml_normalized.lower()
+            ):
                 return hcl_model
 
         return None
@@ -547,22 +568,24 @@ class CamDBClient:
     def _update_camera_with_hcl(self, camera: Dict, hcl_match: Optional[Dict]) -> None:
         """Update a camera dictionary with HCL information."""
         if hcl_match:
-            verkada_hcl = {'listed': True}
+            verkada_hcl = {"listed": True}
 
-            if hcl_match['notes'] and 'RTSP support only' in hcl_match['notes']:
-                verkada_hcl['rtsp_only'] = True
+            if hcl_match["notes"] and "RTSP support only" in hcl_match["notes"]:
+                verkada_hcl["rtsp_only"] = True
 
-            if hcl_match['notes']:
-                verkada_hcl['notes'] = hcl_match['notes'].rstrip()
+            if hcl_match["notes"]:
+                verkada_hcl["notes"] = hcl_match["notes"].rstrip()
 
-            if hcl_match['firmware']:
-                verkada_hcl['minimum_firmware_version'] = hcl_match['firmware']
+            if hcl_match["firmware"]:
+                verkada_hcl["minimum_firmware_version"] = hcl_match["firmware"]
 
-            camera['verkada_hcl'] = verkada_hcl
+            camera["verkada_hcl"] = verkada_hcl
         else:
-            camera['verkada_hcl'] = {'listed': False}
+            camera["verkada_hcl"] = {"listed": False}
 
-    def update_db_from_hcl(self, hcl_csv_path: Optional[Path] = None) -> Tuple[int, int]:
+    def update_db_from_hcl(
+        self, hcl_csv_path: Optional[Path] = None
+    ) -> Tuple[int, int]:
         """
         Update CAMDB YAML files with Verkada HCL information.
 
@@ -581,12 +604,12 @@ class CamDBClient:
             return (0, 0)
 
         manufacturer_files = {
-            'axis.yml': 'axis',
-            'bosch.yml': 'bosch',
-            'hanwha.yml': 'hanwha',
-            'panasonic.yml': 'panasonic',
-            'sony.yml': 'sony',
-            'vivotek.yml': 'vivotek'
+            "axis.yml": "axis",
+            "bosch.yml": "bosch",
+            "hanwha.yml": "hanwha",
+            "panasonic.yml": "panasonic",
+            "sony.yml": "sony",
+            "vivotek.yml": "vivotek",
         }
 
         print("Loading Verkada HCL data...")
@@ -622,7 +645,7 @@ class CamDBClient:
                 total_count = len(cameras)
 
                 for camera in cameras:
-                    model = camera.get('model', '')
+                    model = camera.get("model", "")
                     if not model:
                         continue
 
@@ -639,7 +662,9 @@ class CamDBClient:
 
                 total_matched += matched_count
                 total_cameras += total_count
-                print(f"  {manufacturer}: {matched_count}/{total_count} cameras matched")
+                print(
+                    f"  {manufacturer}: {matched_count}/{total_count} cameras matched"
+                )
 
             except Exception as e:
                 print(f"Error processing {yaml_file}: {e}")
@@ -649,7 +674,7 @@ class CamDBClient:
         print(f"Total HCL matches found: {total_matched}")
 
         if total_cameras > 0:
-            print(f"Match rate: {total_matched/total_cameras*100:.1f}%")
+            print(f"Match rate: {total_matched / total_cameras * 100:.1f}%")
 
         return (total_matched, total_cameras)
 
@@ -678,12 +703,16 @@ class CamDBClient:
         headers = self._read_csv_headers(input_csv)
 
         # Select columns
-        manufacturer_col = self._select_column_with_fzf(headers, "Select Manufacturer Column: ", input_csv)
+        manufacturer_col = self._select_column_with_fzf(
+            headers, "Select Manufacturer Column: ", input_csv
+        )
         if not manufacturer_col:
             print("No manufacturer column selected. Exiting.")
             sys.exit(1)
 
-        model_col = self._select_column_with_fzf(headers, "Select Model Column: ", input_csv)
+        model_col = self._select_column_with_fzf(
+            headers, "Select Model Column: ", input_csv
+        )
         if not model_col:
             print("No model column selected. Exiting.")
             sys.exit(1)
@@ -712,7 +741,9 @@ class CamDBClient:
             if not yaml_name:
                 yaml_name = manufacturer_to_yaml.get(manufacturer.lower())
                 if not yaml_name:
-                    print(f"Warning: Unknown manufacturer '{manufacturer}', skipping...")
+                    print(
+                        f"Warning: Unknown manufacturer '{manufacturer}', skipping..."
+                    )
                     continue
 
             yaml_file = self.data_dir / f"{yaml_name}.yml"
@@ -750,10 +781,15 @@ class CamDBClient:
 
                 proper_manufacturer_name = manufacturer
                 if existing_data:
-                    proper_manufacturer_name = existing_data[0].get("manufacturer", manufacturer)
+                    proper_manufacturer_name = existing_data[0].get(
+                        "manufacturer", manufacturer
+                    )
 
                 for model in models:
-                    new_entry = {"manufacturer": proper_manufacturer_name, "model": model}
+                    new_entry = {
+                        "manufacturer": proper_manufacturer_name,
+                        "model": model,
+                    }
                     existing_data.append(new_entry)
 
                 self._save_yaml_file(yaml_file, existing_data)
@@ -827,13 +863,17 @@ class CamDBClient:
             print(f"Auto-detected IP Address column: {ip_col}")
 
         # Select columns
-        model_col = self._select_column_with_fzf(headers, "Select Models Column: ", input_csv)
+        model_col = self._select_column_with_fzf(
+            headers, "Select Models Column: ", input_csv
+        )
         if not model_col:
             print("No model column selected. Exiting.")
             sys.exit(1)
 
         manufacturer_options = headers + ["Custom (enter your own)"]
-        manufacturer_col = self._select_column_with_fzf(manufacturer_options, "Select Manufacturer Column: ", input_csv)
+        manufacturer_col = self._select_column_with_fzf(
+            manufacturer_options, "Select Manufacturer Column: ", input_csv
+        )
         if not manufacturer_col:
             print("No manufacturer column selected. Exiting.")
             sys.exit(1)
@@ -847,13 +887,17 @@ class CamDBClient:
             manufacturer_col = None
 
         firmware_options = headers + ["None"]
-        firmware_col = self._select_column_with_fzf(firmware_options, "Select Firmware Column: ", input_csv)
+        firmware_col = self._select_column_with_fzf(
+            firmware_options, "Select Firmware Column: ", input_csv
+        )
         if not firmware_col:
             print("No firmware column selected. Exiting.")
             sys.exit(1)
 
         if not ip_col:
-            ip_col = self._select_column_with_fzf(headers, "Select IP Address Column: ", input_csv)
+            ip_col = self._select_column_with_fzf(
+                headers, "Select IP Address Column: ", input_csv
+            )
             if not ip_col:
                 print("No IP address column selected. Exiting.")
                 sys.exit(1)
@@ -876,7 +920,7 @@ class CamDBClient:
                 model_col,
                 "_custom_manufacturer",
                 ip_col,
-                accept_duplicate_ips=accept_duplicate_ips
+                accept_duplicate_ips=accept_duplicate_ips,
             )
         else:
             model_counts = self._calculate_model_counts(
@@ -884,7 +928,7 @@ class CamDBClient:
                 model_col,
                 manufacturer_col,
                 ip_col,
-                accept_duplicate_ips=accept_duplicate_ips
+                accept_duplicate_ips=accept_duplicate_ips,
             )
 
         if not model_counts:
@@ -895,7 +939,9 @@ class CamDBClient:
         if custom_manufacturer:
             manufacturers = {custom_manufacturer}
         else:
-            manufacturers = {manufacturer for (model, manufacturer), count in model_counts.items()}
+            manufacturers = {
+                manufacturer for (model, manufacturer), count in model_counts.items()
+            }
 
         # Build manufacturer mapping dynamically from alternate_manufacturer_names.yml
         manufacturer_mapping = self._build_manufacturer_to_yaml_file_mapping()
@@ -909,17 +955,23 @@ class CamDBClient:
             manufacturer_dbs[manufacturer] = db
 
             if not db:
-                print(f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications.")
+                print(
+                    f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications."
+                )
             else:
                 print(f"Loaded database for {manufacturer}: {len(db)} models")
 
-        print(f"Processing {len(manufacturers)} manufacturers: {', '.join(sorted(manufacturers))}")
+        print(
+            f"Processing {len(manufacturers)} manufacturers: {', '.join(sorted(manufacturers))}"
+        )
 
         # Get firmware info
         model_firmware = {}
         if firmware_col == "None":
             for (model, manufacturer_name), count in model_counts.items():
-                model_firmware[(model, manufacturer_name)] = "Customer did not provide this information in their VMS export"
+                model_firmware[(model, manufacturer_name)] = (
+                    "Customer did not provide this information in their VMS export"
+                )
         else:
             for row in rows:
                 model = row.get(model_col, "").strip()
@@ -939,7 +991,9 @@ class CamDBClient:
         # Generate output
         output_rows = []
 
-        for (model, manufacturer_name), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):
+        for (model, manufacturer_name), count in sorted(
+            model_counts.items(), key=lambda x: x[1], reverse=True
+        ):
             # Use manufacturer-specific database
             db = manufacturer_dbs.get(manufacturer_name, {})
             specs = db.get(model, {})
@@ -951,7 +1005,9 @@ class CamDBClient:
             if not verkada_hcl.get("listed"):
                 onvif_profile = specs.get("onvif_profile")
                 if self._should_add_onvif_note(onvif_profile):
-                    additional_notes = "ONVIF listed in datasheet but profile unspecified"
+                    additional_notes = (
+                        "ONVIF listed in datasheet but profile unspecified"
+                    )
 
             row = {
                 "Manufacturer": manufacturer_name,
@@ -967,7 +1023,16 @@ class CamDBClient:
 
         # Write output
         output_file = input_csv.parent / f"{input_csv.stem}-ccq-form{input_csv.suffix}"
-        fieldnames = ["Manufacturer", "Model", "", "Compatibility", "Firmware", " ", "Count", "Additional Notes"]
+        fieldnames = [
+            "Manufacturer",
+            "Model",
+            "",
+            "Compatibility",
+            "Firmware",
+            " ",
+            "Count",
+            "Additional Notes",
+        ]
 
         with open(output_file, "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -1013,18 +1078,24 @@ class CamDBClient:
         if ip_col:
             print(f"Auto-detected IP Address column: {ip_col}")
 
-        model_col = self._select_column_with_fzf(headers, "Select Models Column: ", input_csv)
+        model_col = self._select_column_with_fzf(
+            headers, "Select Models Column: ", input_csv
+        )
         if not model_col:
             print("No model column selected. Exiting.")
             sys.exit(1)
 
-        manufacturer_col = self._select_column_with_fzf(headers, "Select Manufacturer Column: ", input_csv)
+        manufacturer_col = self._select_column_with_fzf(
+            headers, "Select Manufacturer Column: ", input_csv
+        )
         if not manufacturer_col:
             print("No manufacturer column selected. Exiting.")
             sys.exit(1)
 
         if not ip_col:
-            ip_col = self._select_column_with_fzf(headers, "Select IP Address Column: ", input_csv)
+            ip_col = self._select_column_with_fzf(
+                headers, "Select IP Address Column: ", input_csv
+            )
             if not ip_col:
                 print("No IP address column selected. Exiting.")
                 sys.exit(1)
@@ -1033,14 +1104,18 @@ class CamDBClient:
             reader = csv.DictReader(f)
             rows = list(reader)
 
-        model_counts = self._calculate_model_counts(rows, model_col, manufacturer_col, ip_col)
+        model_counts = self._calculate_model_counts(
+            rows, model_col, manufacturer_col, ip_col
+        )
 
         if not model_counts:
             print("No valid camera models found after deduplication.")
             sys.exit(1)
 
         # Determine manufacturers and load all relevant databases
-        manufacturers = {manufacturer for (model, manufacturer), count in model_counts.items()}
+        manufacturers = {
+            manufacturer for (model, manufacturer), count in model_counts.items()
+        }
 
         # Build manufacturer mapping dynamically from alternate_manufacturer_names.yml
         manufacturer_mapping = self._build_manufacturer_to_yaml_file_mapping()
@@ -1054,15 +1129,21 @@ class CamDBClient:
             manufacturer_dbs[manufacturer] = db
 
             if not db:
-                print(f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications.")
+                print(
+                    f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications."
+                )
             else:
                 print(f"Loaded database for {manufacturer}: {len(db)} models")
 
-        print(f"Processing {len(manufacturers)} manufacturers: {', '.join(sorted(manufacturers))}")
+        print(
+            f"Processing {len(manufacturers)} manufacturers: {', '.join(sorted(manufacturers))}"
+        )
 
         output_rows = []
 
-        for (model, manufacturer), count in sorted(model_counts.items(), key=lambda x: x[1], reverse=True):
+        for (model, manufacturer), count in sorted(
+            model_counts.items(), key=lambda x: x[1], reverse=True
+        ):
             # Use manufacturer-specific database
             db = manufacturer_dbs.get(manufacturer, {})
             specs = db.get(model, {})
@@ -1076,7 +1157,7 @@ class CamDBClient:
                 resolution=resolution,
                 environment=environment,
                 form_factor=form_factor,
-                lens_type=lens_type
+                lens_type=lens_type,
             )
 
             row = {
@@ -1091,8 +1172,19 @@ class CamDBClient:
             }
             output_rows.append(row)
 
-        output_file = input_csv.parent / f"{input_csv.stem}-research_sheet{input_csv.suffix}"
-        fieldnames = ["Manufacturer", "Model", "Count", "Lens Type", "Environment", "Form Factor", "Resolution", "Verkada Equivalent"]
+        output_file = (
+            input_csv.parent / f"{input_csv.stem}-research_sheet{input_csv.suffix}"
+        )
+        fieldnames = [
+            "Manufacturer",
+            "Model",
+            "Count",
+            "Lens Type",
+            "Environment",
+            "Form Factor",
+            "Resolution",
+            "Verkada Equivalent",
+        ]
 
         with open(output_file, "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)

@@ -13,6 +13,8 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '65200'
+  datasheet: https://www.sdilink.com/Specsheet/AV20175DN-28.pdf
+  resolution: 5MP
 
 - manufacturer: arecont
   model: AV20185DN
@@ -35,3 +37,147 @@
   verkada_hcl:
     listed: true
     minimum_firmware_version: '65200'
+
+- manufacturer: arecont
+  model: 20175DN
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65200'
+  datasheet: https://sales.arecontvision.com/marketing/contents/ArecontVision_SurroundVideo-Omni_DS_005_ENG_004.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: 20185DN
+  verkada_hcl:
+    listed: false
+  datasheet: https://sales.arecontvision.com/product/surroundvideo+series/av20185dn
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: 20375RS
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.sdilink.com/Specsheet/AREAV20375RS.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: 20476RS
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.surveillance-video.com/media/lanot/attachments/customimport/AV20476RS-Installation-Manual.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: 20576RS
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.a1securitycameras.com/content/product_documents/59137/Arecont-Vision-AV20576RS-Datasheet-A1.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: 20585PM
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65216'
+  datasheet: https://sales.arecontvision.com/product/SurroundVideo+G5/AV20585PM
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: 4655DN
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65201'
+
+- manufacturer: arecont
+  model: 4656DN
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65201'
+
+- manufacturer: arecont
+  model: 5115DN
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: 8185DN
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV1355DN
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV20185(DN)
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV20375RS
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.sdilink.com/Specsheet/AREAV20375RS.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: AV20476RS
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.surveillance-video.com/media/lanot/attachments/customimport/AV20476RS-Installation-Manual.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: AV20576RS
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.a1securitycameras.com/content/product_documents/59137/Arecont-Vision-AV20576RS-Datasheet-A1.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: AV20576RSIR
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV20585PM
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65216'
+
+- manufacturer: arecont
+  model: AV20585RS
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV20975DN
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.a1securitycameras.com/content/product_documents/arecont-pdf-2019-05-27/arecont-AV20975DN-NL-A1.pdf
+  resolution: 5MP
+
+- manufacturer: arecont
+  model: AV2825IR
+  verkada_hcl:
+    listed: false
+
+- manufacturer: arecont
+  model: AV32576RSIR
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65432'
+
+- manufacturer: arecont
+  model: AV4656DN
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: '65201'
+  datasheet: https://www.a1securitycameras.com/content/product_documents/40998/Arecont-Vision-AV4656DN-NL-Datasheet-A1.pdf
+  resolution: 2MP
+
+- manufacturer: arecont
+  model: AV8185DN
+  verkada_hcl:
+    listed: false

@@ -513,9 +513,236 @@
   datasheet: https://www.axis.com/dam/public/15/05/67/datasheet-axis-i8116-e-network-video-intercom-en-US-410819.pdf
   onvif_profile:
   - S
+  resolution: 5MP
 
 - manufacturer: Axis Communications
   model: P3738-PLE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+  datasheet: https://www.axis.com/dam/public/c9/db/1c/datasheet-axis-p3738-ple-panoramic-camera-en-US-487429.pdf
+  resolution: 8MP
+
+- manufacturer: Axis Communications
+  model: '212'
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.axis.com/files/datasheet/ds_212ptz-v_34051_en_0812_lo.pdf
+  resolution: 3.1MP
+
+- manufacturer: Axis Communications
+  model: A8105-E
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 1.65.9
+  datasheet: https://www.axis.com/dam/public/25/0b/ad/datasheet-axis-a8105-e-en-US-359690.pdf
+  resolution: 2.3MP
+
+- manufacturer: Axis Communications
+  model: M3007
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 6.50.5.4
+  datasheet: https://www.axis.com/dam/public/58/d9/dd/axis-m3007-p-network-camera-en-US-211146.pdf
+  resolution: 5MP
+
+- manufacturer: Axis Communications
+  model: M3085-V
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 10.12.91
+  datasheet: https://www.axis.com/dam/public/1c/af/fc/datasheet-axis-m3085-v-dome-camera-en-US-487303.pdf
+  resolution: 2MP
+
+- manufacturer: Axis Communications
+  model: M3216-LVE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 10.12.166
+  datasheet: https://www.axis.com/dam/public/a0/ed/76/datasheet-axis-m3216-lve-dome-camera-en-US-418022.pdf
+  resolution: 4MP
+
+- manufacturer: Axis Communications
+  model: M4216-LV
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.axis.com/dam/public/b4/21/73/datasheet-axis-m4216-lv-dome-camera-en-US-359782.pdf
+  resolution: 4MP
+
+- manufacturer: Axis Communications
+  model: P3719-PLE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+  datasheet: https://www.axis.com/dam/public/30/5c/3b/datasheet-axis-p3719-ple-network-camera-en-US-353763.pdf
+  resolution: 3.7MP
+
+- manufacturer: Axis Communications
+  model: P3807-PVE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 9.80.3.1
+  datasheet: https://www.axis.com/dam/public/3f/2e/ab/datasheet-axis-p3807-pve-network-camera-en-US-352140.pdf
+  resolution: 8.3MP
+
+- manufacturer: Axis Communications
+  model: Q6100-E
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+  datasheet: https://www.axis.com/dam/public/2b/96/e3/datasheet-axis-q6100-e-network-camera-en-US-424512.pdf
+  resolution: 5MP
+
+- manufacturer: Axis Communications
+  model: Q6135-LE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+  datasheet: https://www.axis.com/dam/public/f1/8c/54/datasheet-axis-q6135-le-ptz-network-camera-en-US-367650.pdf
+  resolution: 2MP
+
+- manufacturer: Axis Communications
+  model: '212'
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: 8105-E
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 1.65.9
+  datasheet: https://www.axis.com/dam/public/25/0b/ad/datasheet-axis-a8105-e-en-US-359690.pdf
+
+- manufacturer: Axis Communications
+  model: A8105-E
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 1.65.9
+
+- manufacturer: Axis Communications
+  model: I8816-E
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: M3004
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 5.51.7.6
+
+- manufacturer: Axis Communications
+  model: M3007
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 6.50.5.4
+
+- manufacturer: Axis Communications
+  model: M3077-PLVE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 10.12.114
+  datasheet: https://www.axis.com/dam/public/53/8c/7c/datasheet-axis-m3077-plve-network-camera-en-US-359724.pdf
+  resolution: 6MP
+
+- manufacturer: Axis Communications
+  model: M3085-V
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 10.12.91
+
+- manufacturer: Axis Communications
+  model: M3086-V
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 10.12.91
+  datasheet: https://www.axis.com/dam/public/88/e3/c8/datasheet-axis-m3086-v-dome-camera-en-US-378407.pdf
+  resolution: 4MP
+
+- manufacturer: Axis Communications
+  model: M3216-LVE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 10.12.166
+
+- manufacturer: Axis Communications
+  model: M4216-LV
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: P3715-PLE
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: P3715-PLVE
+  verkada_hcl:
+    listed: true
+  datasheet: https://www.axis.com/dam/public/45/b3/2a/datasheet-axis-p3715-plve-network-camera-en-US-359735.pdf
+  resolution: 2MP
+
+- manufacturer: Axis Communications
+  model: P3719-PLE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+
+- manufacturer: Axis Communications
+  model: P3727-PLE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+  datasheet: https://www.axis.com/dam/public/86/39/b5/datasheet-axis-p3727-ple-panoramic-camera-en-US-367659.pdf
+  resolution: 2MP
+
+- manufacturer: Axis Communications
+  model: P3728-PLE
+  verkada_hcl:
+    listed: false
+
+- manufacturer: Axis Communications
+  model: P3737-PLE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+  datasheet: https://www.axis.com/dam/public/2d/7a/6b/datasheet-axis-p3737-ple-panoramic-camera-en-US-413348.pdf
+  resolution: 5MP
+
+- manufacturer: Axis Communications
+  model: P3748-PLVE
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.axis.com/dam/public/25/65/cb/datasheet-axis-p3748-plve-panoramic-camera-en-US-470826.pdf
+  resolution: 8MP
+
+- manufacturer: Axis Communications
+  model: P3807-PVE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 9.80.3.1
+
+- manufacturer: Axis Communications
+  model: P3827-PVE
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+  datasheet: https://www.axis.com/dam/public/51/bd/23/datasheet-axis-p3827-pve-panoramic-camera-en-US-404154.pdf
+  resolution: 7MP
+
+- manufacturer: Axis Communications
+  model: P5512-E
+  verkada_hcl:
+    listed: false
+  datasheet: https://www.axis.com/dam/public/13/44/31/axis-p5512-e-ptz-dome-network-camera--user-manual-en-US-83445.pdf
+
+- manufacturer: Axis Communications
+  model: Q6100-E
+  verkada_hcl:
+    listed: true
+    minimum_firmware_version: 11.10.61
+
+- manufacturer: Axis Communications
+  model: Q6135-LE
   verkada_hcl:
     listed: true
     minimum_firmware_version: 11.10.61

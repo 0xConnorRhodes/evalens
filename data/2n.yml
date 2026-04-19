@@ -1,8 +1,0 @@
-- manufacturer: 2n
-  model: 2N Helios IP Force
-  verkada_hcl:
-    listed: false
-  datasheet: https://www.2n.com/en-US/download/ip_force_datasheet_letter_uspdf
-  resolution: 1.2MP
-  onvif_profile:
-  - S

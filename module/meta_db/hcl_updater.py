@@ -1,11 +1,8 @@
-from pathlib import Path
-
 from .hcl_parser import find_model_in_hcl
-from .yaml_db import load_entries, save_entries
+from .mongo_db import load_entries, save_entries, get_all_manufacturers
 
 
 def build_hcl_entry(hcl_match: dict | None) -> dict:
-    """Build a verkada_hcl dict from an HCL match (or None for no match)."""
     if not hcl_match:
         return {"listed": False}
 
@@ -23,21 +20,20 @@ def build_hcl_entry(hcl_match: dict | None) -> dict:
     return entry
 
 
-def update_all_from_hcl(hcl_data: dict, data_dir: Path) -> tuple[int, int]:
+def update_all_from_hcl(hcl_data: dict) -> tuple[int, int]:
     """
-    Update all manufacturer YAML files in data_dir with HCL data.
-    Skips verkada.yml and files in meta/ subdirectory.
+    Update all manufacturer entries in MongoDB with HCL data.
+    Skips verkada entries.
     Returns (matched_count, total_count).
     """
     total_matched = 0
     total_cameras = 0
 
-    for yaml_file in sorted(data_dir.glob("*.yml")):
-        if yaml_file.name == "verkada.yml":
+    for manufacturer in get_all_manufacturers():
+        if manufacturer == "verkada":
             continue
 
-        manufacturer = yaml_file.stem
-        cameras = load_entries(yaml_file)
+        cameras = load_entries(manufacturer)
         manufacturer_hcl = hcl_data.get(manufacturer, [])
 
         matched = 0
@@ -53,7 +49,7 @@ def update_all_from_hcl(hcl_data: dict, data_dir: Path) -> tuple[int, int]:
             else:
                 print(f"  Not found: {model}")
 
-        save_entries(yaml_file, cameras)
+        save_entries(manufacturer, cameras)
         total_matched += matched
         total_cameras += len(cameras)
         print(f"  {manufacturer}: {matched}/{len(cameras)} cameras matched")

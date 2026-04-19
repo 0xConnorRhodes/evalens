@@ -12,8 +12,17 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
-import yaml
+
 from iterfzf import iterfzf
+
+from meta_db.mongo_db import (
+    load_model_set as _load_model_set,
+    load_entries as _load_entries,
+    save_entries as _save_entries,
+    load_as_lookup as _load_as_lookup,
+    get_all_manufacturers,
+)
+from meta_db.manufacturer_map import load_mappings, map_to_yaml_name
 
 
 class CamDBClient:
@@ -28,14 +37,7 @@ class CamDBClient:
     """
 
     def __init__(self, data_dir: Optional[Path] = None):
-        """
-        Initialize the CamDB client.
-
-        Args:
-            data_dir: Path to data directory (defaults to project data directory)
-        """
         if data_dir is None:
-            # Default to $CODE/camdb/data
             code_dir = Path(os.environ.get("CODE"))
             data_dir = Path(code_dir) / "camdb" / "data"
 
@@ -44,103 +46,20 @@ class CamDBClient:
         self._verkada_db_cache = None
 
     # ========================================================================
-    # YAML Utility Methods
+    # Database Utility Methods (MongoDB-backed)
     # ========================================================================
 
-    def _load_yaml_models(self, yaml_file: Path) -> set:
-        """
-        Load all possible model names from a YAML file into a set.
+    def _load_models(self, manufacturer: str) -> set:
+        return _load_model_set(manufacturer)
 
-        Args:
-            yaml_file: Path to the YAML file
+    def _load_file(self, manufacturer: str) -> list:
+        return _load_entries(manufacturer)
 
-        Returns:
-            Set of model names (including also_matches aliases)
-        """
-        if not yaml_file.exists():
-            print(f"Warning: YAML file {yaml_file} not found.")
-            return set()
+    def _save_file(self, manufacturer: str, data: list) -> None:
+        _save_entries(manufacturer, data)
 
-        with open(yaml_file, "r") as f:
-            data = yaml.safe_load(f)
-
-        models = set()
-        if data:
-            for entry in data:
-                model = entry.get("model")
-                if model:
-                    models.add(model)
-                    for alias in entry.get("also_matches", []):
-                        models.add(alias)
-
-        return models
-
-    def _load_yaml_file(self, yaml_file: Path) -> list:
-        """
-        Load all entries from a YAML file.
-
-        Args:
-            yaml_file: Path to the YAML file
-
-        Returns:
-            List of camera entries
-        """
-        if not yaml_file.exists():
-            return []
-
-        with open(yaml_file, "r") as f:
-            return yaml.safe_load(f) or []
-
-    def _save_yaml_file(self, yaml_file: Path, data: list) -> None:
-        """
-        Save data to a YAML file with proper formatting.
-
-        Args:
-            yaml_file: Path to the YAML file
-            data: List of camera entries
-        """
-        with open(yaml_file, "w") as f:
-            for i, camera in enumerate(data):
-                yaml_output = yaml.dump(
-                    [camera],
-                    sort_keys=False,
-                    allow_unicode=True,
-                    width=float("inf"),
-                    Dumper=yaml.SafeDumper,
-                )
-
-                f.write(yaml_output)
-                if i < len(data) - 1:
-                    f.write("\n")
-
-    def _load_yaml_db(self, file_path: Path) -> dict:
-        """
-        Load YAML and create a lookup dict by model name, including matches.
-
-        Args:
-            file_path: Path to the YAML file
-
-        Returns:
-            Dictionary mapping model names to camera entries
-        """
-        if not file_path.exists():
-            print(f"Warning: Database file {file_path} not found.")
-            return {}
-
-        with open(file_path, "r") as f:
-            data = yaml.safe_load(f)
-
-        lookup = {}
-        if not data:
-            return lookup
-
-        for entry in data:
-            model = entry.get("model")
-            if model:
-                lookup[model] = entry
-                for alias in entry.get("also_matches", []):
-                    lookup[alias] = entry
-        return lookup
+    def _load_db(self, manufacturer: str) -> dict:
+        return _load_as_lookup(manufacturer)
 
     # ========================================================================
     # CSV Utility Methods
@@ -154,32 +73,16 @@ class CamDBClient:
         ip_col: str,
         accept_duplicate_ips: bool = False,
     ) -> Dict[Tuple[str, str], int]:
-        """
-        Groups rows by IP and handles deduplication with conflict detection.
-
-        Args:
-            rows: List of dictionaries representing CSV rows
-            model_col: Name of the column containing model information
-            manufacturer_col: Name of the column containing manufacturer information
-            ip_col: Name of the column containing IP address information
-            accept_duplicate_ips: If True, count all occurrences even when same IP has different models/manufacturers
-
-        Returns:
-            Dictionary mapping (model, manufacturer) tuples to their counts
-        """
         ip_groups = defaultdict(list)
 
-        # Group rows by IP address
         for row in rows:
             ip = row.get(ip_col, "").strip()
             if ip:
                 ip_groups[ip].append(row)
 
-        # Process each IP group
         deduplicated = {}
         for ip, group in ip_groups.items():
             if len(group) == 1:
-                # Single row for this IP
                 row = group[0]
                 model = row.get(model_col, "").strip()
                 manufacturer = row.get(manufacturer_col, "").strip()
@@ -187,11 +90,9 @@ class CamDBClient:
                     key = (model, manufacturer)
                     deduplicated[key] = deduplicated.get(key, 0) + 1
             else:
-                # Multiple rows for same IP - check for conflicts
                 models = {row.get(model_col, "").strip() for row in group}
                 manufacturers = {row.get(manufacturer_col, "").strip() for row in group}
 
-                # Remove empty strings
                 models.discard("")
                 manufacturers.discard("")
 
@@ -203,7 +104,6 @@ class CamDBClient:
                             key = (model, manufacturer)
                             deduplicated[key] = deduplicated.get(key, 0) + 1
                 else:
-                    # All rows have same model/manufacturer
                     if models and manufacturers:
                         model = next(iter(models))
                         manufacturer = next(iter(manufacturers))
@@ -220,19 +120,6 @@ class CamDBClient:
         ip_col: str,
         accept_duplicate_ips: bool = False,
     ) -> Dict[Tuple[str, str], int]:
-        """
-        Calculate counts for each unique model by deduplicating based on IP addresses.
-
-        Args:
-            rows: List of dictionaries representing CSV rows
-            model_col: Name of the column containing model information
-            manufacturer_col: Name of the column containing manufacturer information
-            ip_col: Name of the column containing IP address information
-            accept_duplicate_ips: If True, count all cameras even when IPs are duplicated across different models/manufacturers
-
-        Returns:
-            Dictionary mapping (model, manufacturer) tuples to their counts
-        """
         return self._deduplicate_by_ip(
             rows, model_col, manufacturer_col, ip_col, accept_duplicate_ips
         )
@@ -244,37 +131,17 @@ class CamDBClient:
         form_factor: str = "",
         lens_type: str = "",
     ) -> str:
-        """
-        Get Verkada equivalent for a single camera specification.
-
-        Args:
-            resolution: Camera resolution (e.g., "2MP", "8MP", "4K")
-            environment: Indoor/outdoor (optional, for future rules)
-            form_factor: Camera form factor (optional, for future rules)
-            lens_type: Fixed/varifocal (optional, for future rules)
-
-        Returns:
-            Verkada model name or empty string
-        """
-        # Load Verkada database if not cached
         if self._verkada_db_cache is None:
             try:
-                verkada_yaml = self.data_dir / "verkada.yml"
-                if verkada_yaml.exists():
-                    self._verkada_db_cache = self._load_yaml_file(verkada_yaml)
-                else:
-                    print(f"Warning: Verkada database {verkada_yaml} not found.")
-                    self._verkada_db_cache = []
+                self._verkada_db_cache = _load_entries("verkada")
             except Exception as e:
                 print(f"Error loading Verkada database: {e}")
                 self._verkada_db_cache = []
 
-        # Parse resolution to numeric megapixels
         resolution_mp = self._parse_resolution(resolution)
         if resolution_mp is None:
             return ""
 
-        # Find matching Verkada cameras
         candidates = []
         for verkada_camera in self._verkada_db_cache:
             verkada_resolution = verkada_camera.get("resolution", "")
@@ -283,21 +150,11 @@ class CamDBClient:
             if verkada_mp is not None and abs(verkada_mp - resolution_mp) < 0.1:
                 candidates.append(verkada_camera)
 
-        # Return first match or empty string
         if candidates:
             return candidates[0].get("model", "")
         return ""
 
     def _parse_resolution(self, resolution_str: str) -> Optional[float]:
-        """
-        Parse resolution string into numeric megapixels.
-
-        Args:
-            resolution_str: Resolution as string (e.g., "2MP", "8MP", "5MP")
-
-        Returns:
-            Float representing megapixels, or None if unparseable
-        """
         if not resolution_str:
             return None
 
@@ -309,22 +166,12 @@ class CamDBClient:
             except ValueError:
                 return None
 
-        # Handle special cases like 4K
         if resolution_str == "4K":
-            return 8.0  # 4K is approximately 8MP
+            return 8.0
 
         return None
 
     def _read_csv_headers(self, csv_path: Path) -> List[str]:
-        """
-        Read headers from a CSV file.
-
-        Args:
-            csv_path: Path to the CSV file
-
-        Returns:
-            List of column headers
-        """
         try:
             with open(csv_path, "r", encoding="utf-8-sig") as f:
                 reader = csv.reader(f)
@@ -334,15 +181,6 @@ class CamDBClient:
             sys.exit(1)
 
     def _create_preview_command(self, csv_path: Path) -> str:
-        """
-        Create a command for fzf column preview using external script.
-
-        Args:
-            csv_path: Path to the CSV file
-
-        Returns:
-            Command string for fzf preview
-        """
         script_path = Path(__file__).parent / "csv_preview.py"
         csv_path_resolved = csv_path.resolve()
         return f"python3 {script_path} {{}} {csv_path_resolved}"
@@ -350,17 +188,6 @@ class CamDBClient:
     def _select_column_with_fzf(
         self, headers: List[str], prompt: str, csv_path: Path
     ) -> Optional[str]:
-        """
-        Interactively select a CSV column using fzf.
-
-        Args:
-            headers: List of column headers
-            prompt: Prompt text for selection
-            csv_path: Path to the CSV file
-
-        Returns:
-            Selected column name or None
-        """
         current_opts = os.environ.get("FZF_DEFAULT_OPTS", "")
         os.environ["FZF_DEFAULT_OPTS"] = (
             f"{current_opts} --layout=reverse --preview-window=right:40%"
@@ -371,15 +198,6 @@ class CamDBClient:
         return iterfzf(headers, prompt=prompt, preview=preview_command)
 
     def _auto_detect_ip_column(self, headers: List[str]) -> Optional[str]:
-        """
-        Auto-detect the IP Address column.
-
-        Args:
-            headers: List of column headers
-
-        Returns:
-            IP column name if found, None otherwise
-        """
         for header in headers:
             if header.lower() == "ip address":
                 return header
@@ -390,118 +208,42 @@ class CamDBClient:
     # ========================================================================
 
     def _load_alternate_manufacturer_names(self) -> dict:
-        """
-        Load alternate manufacturer names mapping from YAML.
-
-        Returns:
-            Dictionary mapping lowercase manufacturer names to YAML file names
-        """
         if self._alt_names_cache is not None:
             return self._alt_names_cache
 
-        alt_names_file = self.data_dir / "meta" / "alternate_manufacturer_names.yml"
-
-        if not alt_names_file.exists():
-            print(f"Warning: Alternate names file {alt_names_file} not found.")
-            self._alt_names_cache = {}
-            return self._alt_names_cache
-
-        with open(alt_names_file, "r") as f:
-            data = yaml.safe_load(f) or {}
-
-        self._alt_names_cache = {
-            alt_name.lower(): i["name"]
-            for i in data.values()
-            if i.get("name")
-            for alt_name in i.get("alternate_names", [])
-        }
+        mappings = load_mappings(self.data_dir)
+        self._alt_names_cache = mappings
         return self._alt_names_cache
 
-    def _build_manufacturer_to_yaml_file_mapping(self) -> dict:
-        """
-        Build manufacturer-to-yaml mapping from alternate_manufacturer_names.yml.
+    def _build_manufacturer_mapping(self) -> dict:
+        return load_mappings(self.data_dir)
 
-        Returns:
-            Dictionary mapping manufacturer names (including alternates) to YAML filenames
-        """
-        alt_names_file = self.data_dir / "meta" / "alternate_manufacturer_names.yml"
-
-        if not alt_names_file.exists():
-            print(f"Warning: Alternate names file {alt_names_file} not found.")
-            return {}
-
-        with open(alt_names_file, "r") as f:
-            data = yaml.safe_load(f) or {}
-
-        manufacturer_to_yaml = {}
-
-        for manufacturer_data in data.values():
-            if not manufacturer_data.get("name"):
-                continue
-
-            yaml_name = manufacturer_data["name"]
-            alternate_names = manufacturer_data.get("alternate_names", [])
-
-            # Map the primary manufacturer name to yaml filename (both cases)
-            manufacturer_to_yaml[yaml_name] = yaml_name
-            manufacturer_to_yaml[yaml_name.lower()] = yaml_name
-            manufacturer_to_yaml[yaml_name.capitalize()] = yaml_name
-
-            # Map all alternate names to the yaml filename
-            for alt_name in alternate_names:
-                manufacturer_to_yaml[alt_name] = yaml_name
-                manufacturer_to_yaml[alt_name.lower()] = yaml_name
-
-        return manufacturer_to_yaml
-
-    def _map_manufacturer_to_yaml(self, manufacturer: str) -> Optional[str]:
-        """
-        Map manufacturer name to YAML filename.
-
-        Args:
-            manufacturer: Manufacturer name
-
-        Returns:
-            YAML filename without extension, or None if not found
-        """
-        alt_names = self._load_alternate_manufacturer_names()
-        return alt_names.get(manufacturer.lower())
+    def _map_manufacturer(self, manufacturer: str) -> Optional[str]:
+        mappings = self._load_alternate_manufacturer_names()
+        return mappings.get(manufacturer.lower())
 
     # ========================================================================
     # HCL Update Method
     # ========================================================================
 
     def _normalize_manufacturer_name(self, name: str) -> str:
-        """Normalize manufacturer names for comparison."""
         name = name.strip().lower()
-
-        # Get dynamic mappings from alternate_manufacturer_names.yml
         mappings = self._load_alternate_manufacturer_names()
-
-        # Check for exact matches first
         if name in mappings:
             return mappings[name]
-
         return name
 
     def _normalize_model_name(self, model: str) -> str:
-        """Normalize model names for comparison."""
         model = model.strip()
-
-        # we don't want manufacturer name in the model name field
-        # for example: changes AXIS 3301 to 3301
         prefixes_to_remove = ["VIVOTEK ", "AXIS "]
-
         model_normalized = model
         for prefix in prefixes_to_remove:
             if model_normalized.startswith(prefix):
                 model_normalized = model_normalized[len(prefix) :]
                 break
-
         return model_normalized.strip()
 
     def _load_verkada_hcl_csv(self, csv_path: Path) -> Dict[str, List[Dict]]:
-        """Load the Verkada HCL CSV and group by manufacturer."""
         hcl_data = {}
 
         with open(csv_path, "r", encoding="utf-8") as f:
@@ -547,7 +289,6 @@ class CamDBClient:
     def _find_model_match(
         self, yaml_model: str, hcl_models: List[Dict]
     ) -> Optional[Dict]:
-        """Find a matching model in the HCL data."""
         yaml_normalized = self._normalize_model_name(yaml_model)
 
         for hcl_model in hcl_models:
@@ -566,7 +307,6 @@ class CamDBClient:
         return None
 
     def _update_camera_with_hcl(self, camera: Dict, hcl_match: Optional[Dict]) -> None:
-        """Update a camera dictionary with HCL information."""
         if hcl_match:
             verkada_hcl = {"listed": True}
 
@@ -586,15 +326,6 @@ class CamDBClient:
     def update_db_from_hcl(
         self, hcl_csv_path: Optional[Path] = None
     ) -> Tuple[int, int]:
-        """
-        Update CAMDB YAML files with Verkada HCL information.
-
-        Args:
-            hcl_csv_path: Path to HCL CSV file (defaults to working_files or testfiles)
-
-        Returns:
-            Tuple of (matched_count, total_count)
-        """
         if hcl_csv_path is None:
             code_dir = Path(os.environ.get("CODE"))
             hcl_csv_path = code_dir / "camdb" / "working_files" / "verkada_hcl.csv"
@@ -602,15 +333,6 @@ class CamDBClient:
         if not hcl_csv_path.exists():
             print(f"Error: HCL CSV file not found at {hcl_csv_path}")
             return (0, 0)
-
-        manufacturer_files = {
-            "axis.yml": "axis",
-            "bosch.yml": "bosch",
-            "hanwha.yml": "hanwha",
-            "panasonic.yml": "panasonic",
-            "sony.yml": "sony",
-            "vivotek.yml": "vivotek",
-        }
 
         print("Loading Verkada HCL data...")
         try:
@@ -624,21 +346,18 @@ class CamDBClient:
             print(f"Error loading CSV: {e}")
             return (0, 0)
 
-        print("\nProcessing manufacturer YAML files...")
+        print("\nProcessing manufacturers...")
 
         total_matched = 0
         total_cameras = 0
 
-        for yaml_file, manufacturer in manufacturer_files.items():
-            yaml_path = self.data_dir / yaml_file
-
-            if not yaml_path.exists():
-                print(f"Warning: {yaml_path} does not exist, skipping...")
+        for manufacturer in get_all_manufacturers():
+            if manufacturer == "verkada":
                 continue
 
             try:
                 print(f"Processing {manufacturer}...")
-                cameras = self._load_yaml_file(yaml_path)
+                cameras = self._load_file(manufacturer)
                 manufacturer_hcl = hcl_data.get(manufacturer, [])
 
                 matched_count = 0
@@ -658,7 +377,7 @@ class CamDBClient:
                     else:
                         print(f"  Not found: {model}")
 
-                self._save_yaml_file(yaml_path, cameras)
+                self._save_file(manufacturer, cameras)
 
                 total_matched += matched_count
                 total_cameras += total_count
@@ -667,7 +386,7 @@ class CamDBClient:
                 )
 
             except Exception as e:
-                print(f"Error processing {yaml_file}: {e}")
+                print(f"Error processing {manufacturer}: {e}")
 
         print(f"\nSummary:")
         print(f"Total cameras processed: {total_cameras}")
@@ -683,16 +402,6 @@ class CamDBClient:
     # ========================================================================
 
     def merge_missing_models(self, input_csv) -> Dict[str, List[str]]:
-        """
-        Find camera models in CSV that aren't in YAML files and add them.
-
-        Args:
-            input_csv: Path to input CSV file (string or Path object)
-
-        Returns:
-            Dictionary mapping manufacturer names to lists of added models
-        """
-        # Convert string to Path object if needed
         if isinstance(input_csv, str):
             input_csv = Path(input_csv)
 
@@ -702,7 +411,6 @@ class CamDBClient:
 
         headers = self._read_csv_headers(input_csv)
 
-        # Select columns
         manufacturer_col = self._select_column_with_fzf(
             headers, "Select Manufacturer Column: ", input_csv
         )
@@ -717,37 +425,32 @@ class CamDBClient:
             print("No model column selected. Exiting.")
             sys.exit(1)
 
-        # Read CSV
         with open(input_csv, "r", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
             rows = list(reader)
 
-        # Get unique manufacturers
         manufacturers = set()
         for row in rows:
             manufacturer = row.get(manufacturer_col, "").strip()
             if manufacturer:
                 manufacturers.add(manufacturer)
 
-        # Build manufacturer names to yaml files mapping dynamically
-        manufacturer_to_yaml = self._build_manufacturer_to_yaml_file_mapping()
+        manufacturer_mapping = self._build_manufacturer_mapping()
 
-        # Find missing models
         all_missing = {}
-        yaml_files_to_update = {}
+        manufacturers_to_update = {}
 
         for manufacturer in sorted(manufacturers):
-            yaml_name = manufacturer_to_yaml.get(manufacturer)
-            if not yaml_name:
-                yaml_name = manufacturer_to_yaml.get(manufacturer.lower())
-                if not yaml_name:
+            manufacturer_key = manufacturer_mapping.get(manufacturer)
+            if not manufacturer_key:
+                manufacturer_key = manufacturer_mapping.get(manufacturer.lower())
+                if not manufacturer_key:
                     print(
                         f"Warning: Unknown manufacturer '{manufacturer}', skipping..."
                     )
                     continue
 
-            yaml_file = self.data_dir / f"{yaml_name}.yml"
-            yaml_models = self._load_yaml_models(yaml_file)
+            db_models = self._load_models(manufacturer_key)
 
             csv_models = set()
             for row in rows:
@@ -756,12 +459,14 @@ class CamDBClient:
                     if model:
                         csv_models.add(model)
 
-            missing = csv_models - yaml_models
+            missing = csv_models - db_models
             if missing:
                 all_missing[manufacturer] = sorted(missing)
-                yaml_files_to_update[manufacturer] = (yaml_file, sorted(missing))
+                manufacturers_to_update[manufacturer] = (
+                    manufacturer_key,
+                    sorted(missing),
+                )
 
-        # Print results
         if all_missing:
             total_missing = sum(len(models) for models in all_missing.values())
             print(f"\nFound {total_missing} missing models:\n")
@@ -772,17 +477,19 @@ class CamDBClient:
                     print(f"  - {model}")
                 print()
 
-            # Add missing models
-            print("Adding missing models to YAML files...")
-            for manufacturer, (yaml_file, models) in yaml_files_to_update.items():
-                print(f"  Updating {yaml_file.name} with {len(models)} new models...")
+            print("Adding missing models to database...")
+            for manufacturer, (
+                manufacturer_key,
+                models,
+            ) in manufacturers_to_update.items():
+                print(f"  Adding {len(models)} new models for {manufacturer}...")
 
-                existing_data = self._load_yaml_file(yaml_file)
+                existing_data = self._load_file(manufacturer_key)
 
                 proper_manufacturer_name = manufacturer
                 if existing_data:
                     proper_manufacturer_name = existing_data[0].get(
-                        "manufacturer", manufacturer
+                        "manufacturer", manufacturer_key
                     )
 
                 for model in models:
@@ -792,17 +499,16 @@ class CamDBClient:
                     }
                     existing_data.append(new_entry)
 
-                self._save_yaml_file(yaml_file, existing_data)
+                self._save_file(manufacturer_key, existing_data)
                 print(f"    Added {len(models)} models for {manufacturer}")
 
             print("\nMissing models added successfully.")
 
-            # Update HCL data
             print("\nUpdating HCL data for newly added models...")
             self.update_db_from_hcl()
 
         else:
-            print("\nNo missing models found. All CSV models are in the yml files.")
+            print("\nNo missing models found. All CSV models are in the database.")
 
         return all_missing
 
@@ -811,7 +517,6 @@ class CamDBClient:
     # ========================================================================
 
     def _get_compatibility_status(self, specs: dict) -> str:
-        """Determine compatibility status based on HCL or ONVIF profile."""
         verkada_hcl = specs.get("verkada_hcl", {})
         if verkada_hcl.get("listed"):
             if verkada_hcl.get("rstp_only"):
@@ -831,23 +536,11 @@ class CamDBClient:
             return "Unknown"
 
     def _should_add_onvif_note(self, onvif_profile) -> bool:
-        """Determine if we should add a note about unspecified ONVIF profile."""
         if isinstance(onvif_profile, str) and onvif_profile.lower() == "unspecified":
             return True
         return False
 
     def generate_ccq_form(self, input_csv, accept_duplicate_ips: bool = False) -> Path:
-        """
-        Generate CCQ form from stream sheet CSV.
-
-        Args:
-            input_csv: Path to input CSV file (string or Path object)
-            accept_duplicate_ips: If True, accept duplicate IPs with different models
-
-        Returns:
-            Path to generated output file
-        """
-        # Convert string to Path object if needed
         if isinstance(input_csv, str):
             input_csv = Path(input_csv)
 
@@ -857,12 +550,10 @@ class CamDBClient:
 
         headers = self._read_csv_headers(input_csv)
 
-        # Auto-detect IP column
         ip_col = self._auto_detect_ip_column(headers)
         if ip_col:
             print(f"Auto-detected IP Address column: {ip_col}")
 
-        # Select columns
         model_col = self._select_column_with_fzf(
             headers, "Select Models Column: ", input_csv
         )
@@ -902,12 +593,10 @@ class CamDBClient:
                 print("No IP address column selected. Exiting.")
                 sys.exit(1)
 
-        # Parse CSV
         with open(input_csv, "r", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
             rows = list(reader)
 
-        # Calculate counts
         if custom_manufacturer:
             temp_rows = []
             for row in rows:
@@ -935,7 +624,6 @@ class CamDBClient:
             print("No valid camera models found after deduplication.")
             sys.exit(1)
 
-        # Determine manufacturers and load all relevant databases
         if custom_manufacturer:
             manufacturers = {custom_manufacturer}
         else:
@@ -943,20 +631,19 @@ class CamDBClient:
                 manufacturer for (model, manufacturer), count in model_counts.items()
             }
 
-        # Build manufacturer mapping dynamically from alternate_manufacturer_names.yml
-        manufacturer_mapping = self._build_manufacturer_to_yaml_file_mapping()
+        manufacturer_mapping = self._build_manufacturer_mapping()
 
-        # Load databases for all detected manufacturers
         manufacturer_dbs = {}
         for manufacturer in manufacturers:
-            yaml_name = manufacturer_mapping.get(manufacturer, manufacturer.lower())
-            yaml_file = self.data_dir / f"{yaml_name}.yml"
-            db = self._load_yaml_db(yaml_file)
+            manufacturer_key = manufacturer_mapping.get(
+                manufacturer, manufacturer.lower()
+            )
+            db = self._load_db(manufacturer_key)
             manufacturer_dbs[manufacturer] = db
 
             if not db:
                 print(
-                    f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications."
+                    f"Warning: No data found for {manufacturer}. Using blank specifications."
                 )
             else:
                 print(f"Loaded database for {manufacturer}: {len(db)} models")
@@ -965,7 +652,6 @@ class CamDBClient:
             f"Processing {len(manufacturers)} manufacturers: {', '.join(sorted(manufacturers))}"
         )
 
-        # Get firmware info
         model_firmware = {}
         if firmware_col == "None":
             for (model, manufacturer_name), count in model_counts.items():
@@ -988,13 +674,11 @@ class CamDBClient:
                     if key not in model_firmware:
                         model_firmware[key] = firmware
 
-        # Generate output
         output_rows = []
 
         for (model, manufacturer_name), count in sorted(
             model_counts.items(), key=lambda x: x[1], reverse=True
         ):
-            # Use manufacturer-specific database
             db = manufacturer_dbs.get(manufacturer_name, {})
             specs = db.get(model, {})
             compatibility = self._get_compatibility_status(specs)
@@ -1021,7 +705,6 @@ class CamDBClient:
             }
             output_rows.append(row)
 
-        # Write output
         output_file = input_csv.parent / f"{input_csv.stem}-ccq-form{input_csv.suffix}"
         fieldnames = [
             "Manufacturer",
@@ -1047,7 +730,6 @@ class CamDBClient:
     # ========================================================================
 
     def _get_lens_type(self, is_varifocal) -> str:
-        """Convert boolean varifocal to string description."""
         if is_varifocal is True:
             return "varifocal"
         elif is_varifocal is False:
@@ -1055,16 +737,6 @@ class CamDBClient:
         return ""
 
     def generate_research_sheet(self, input_csv) -> Path:
-        """
-        Generate research sheet from stream sheet CSV with deduplication.
-
-        Args:
-            input_csv: Path to input CSV file (string or Path object)
-
-        Returns:
-            Path to generated output file
-        """
-        # Convert string to Path object if needed
         if isinstance(input_csv, str):
             input_csv = Path(input_csv)
 
@@ -1112,25 +784,23 @@ class CamDBClient:
             print("No valid camera models found after deduplication.")
             sys.exit(1)
 
-        # Determine manufacturers and load all relevant databases
         manufacturers = {
             manufacturer for (model, manufacturer), count in model_counts.items()
         }
 
-        # Build manufacturer mapping dynamically from alternate_manufacturer_names.yml
-        manufacturer_mapping = self._build_manufacturer_to_yaml_file_mapping()
+        manufacturer_mapping = self._build_manufacturer_mapping()
 
-        # Load databases for all detected manufacturers
         manufacturer_dbs = {}
         for manufacturer in manufacturers:
-            yaml_name = manufacturer_mapping.get(manufacturer, manufacturer.lower())
-            yaml_file = self.data_dir / f"{yaml_name}.yml"
-            db = self._load_yaml_db(yaml_file)
+            manufacturer_key = manufacturer_mapping.get(
+                manufacturer, manufacturer.lower()
+            )
+            db = self._load_db(manufacturer_key)
             manufacturer_dbs[manufacturer] = db
 
             if not db:
                 print(
-                    f"Warning: No data found in {yaml_file} for {manufacturer}. Using blank specifications."
+                    f"Warning: No data found for {manufacturer}. Using blank specifications."
                 )
             else:
                 print(f"Loaded database for {manufacturer}: {len(db)} models")
@@ -1144,7 +814,6 @@ class CamDBClient:
         for (model, manufacturer), count in sorted(
             model_counts.items(), key=lambda x: x[1], reverse=True
         ):
-            # Use manufacturer-specific database
             db = manufacturer_dbs.get(manufacturer, {})
             specs = db.get(model, {})
 

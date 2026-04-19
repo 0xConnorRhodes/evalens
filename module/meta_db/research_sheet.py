@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .manufacturer_map import load_mappings, map_to_yaml_name
-from .yaml_db import load_entries, load_as_lookup
+from .mongo_db import load_entries, load_as_lookup
 
 
 def deduplicate_by_ip(
@@ -46,7 +46,6 @@ def deduplicate_by_ip(
 
 
 def _parse_resolution(res: str) -> float | None:
-    """Parse resolution string to megapixels."""
     if not res:
         return None
     res = res.strip().upper()
@@ -61,7 +60,6 @@ def _parse_resolution(res: str) -> float | None:
 
 
 def get_verkada_equivalent(specs: dict, verkada_entries: list[dict]) -> str:
-    """Find the first Verkada camera matching the given specs by resolution."""
     res_mp = _parse_resolution(specs.get("resolution", ""))
     if res_mp is None:
         return ""
@@ -99,7 +97,7 @@ def generate_research_sheet(
                     Form Factor, Resolution, Verkada Equivalent.
     Returns path to the written file.
     """
-    verkada_entries = load_entries(data_dir / "verkada.yml")
+    verkada_entries = load_entries("verkada")
 
     mappings = load_mappings(data_dir)
     manufacturers = {mfg for (_, mfg) in model_counts}
@@ -107,13 +105,12 @@ def generate_research_sheet(
     manufacturer_dbs: dict[str, dict[str, dict]] = {}
     display_names: dict[str, str] = {}
     for mfg in manufacturers:
-        yaml_name = map_to_yaml_name(mfg, mappings) or mfg.lower()
-        display_names[mfg] = yaml_name.title()
-        yaml_file = data_dir / f"{yaml_name}.yml"
-        db = load_as_lookup(yaml_file)
+        manufacturer_key = map_to_yaml_name(mfg, mappings) or mfg.lower()
+        display_names[mfg] = manufacturer_key.title()
+        db = load_as_lookup(manufacturer_key)
         manufacturer_dbs[mfg] = db
         if not db:
-            print(f"Warning: No data found in {yaml_file} for {mfg}.")
+            print(f"Warning: No data found for {mfg}.")
         else:
             print(f"Loaded {len(db)} models for {mfg}")
 

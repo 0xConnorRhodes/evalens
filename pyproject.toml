@@ -1,34 +1,17 @@
-[build-system]
-requires = ["setuptools"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["module"]
-
 [project]
 name = "camdb"
-version = "0.1.0"
-description = "Add your description here"
-readme = "README.md"
+version = "2.0.0"
+description = ""
 requires-python = ">=3.12"
-dependencies = [
-    "certifi>=2024.0.0",
-    "claude-agent-sdk>=0.1.39",
-    "ipython>=9.8.0",
-    "iterfzf>=1.8.0.62.0",
-    "openpyxl>=3.1.0",
-    "pymongo>=4.0.0",
-    "pypdf>=4.0",
-    "pyyaml>=6.0.3",
-    "rich>=14.2.0",
-    "xlsxwriter>=3.0.0",
-]
+dependencies = []
 
 [project.scripts]
-camdb = "camdb.cli:main"
+test = "main:main"
 
-[dependency-groups]
-dev = [
-    "hypothesis>=6.151.9",
-    "pytest>=9.0.2",
-]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+sources = ["."]
+include = ["main.py"]

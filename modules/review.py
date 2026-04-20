@@ -48,7 +48,10 @@ def cmd_review(args, coll=None):
         if changed:
             print("Changed fields to verify:")
             for field in changed:
-                print(f"  {field}: {cam.get(field, '(not set)')}")
+                val = cam.get(field, '(not set)')
+                if field == "resolution":
+                    val = f"**{val}**"
+                print(f"  {field}: {val}")
         else:
             print("  (no changed fields recorded)")
 
@@ -65,7 +68,9 @@ def cmd_review(args, coll=None):
 
         quit_session = False
         while True:
-            resp = input("\nMark as audited? [y=yes / n=skip / e=edit / q=quit]: ").strip().lower()
+            resp = input("\nMark as audited? [Y=yes / n=skip / e=edit / q=quit]: ").strip().lower()
+            if resp in ("y", ""):
+                resp = "y"
             if resp == "q":
                 print("Quitting.")
                 quit_session = True

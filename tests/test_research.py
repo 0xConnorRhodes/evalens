@@ -1,0 +1,436 @@
+import os
+import tempfile
+from unittest.mock import patch
+
+import openpyxl
+import pytest
+from pymongo import MongoClient
+
+from main import (
+    MONGO_URI,
+    cmd_research,
+    display_table,
+    load_manufacturer_config,
+    match_manufacturer,
+)
+
+TEST_DB = "camdb_test"
+TEST_COLLECTION = "cameras_test"
+
+
+@pytest.fixture
+def config():
+    return load_manufacturer_config()
+
+
+@pytest.fixture
+def mongo_coll():
+    client = MongoClient(MONGO_URI)
+    coll = client[TEST_DB][TEST_COLLECTION]
+    yield coll
+    coll.delete_many({})
+    client.close()
+
+
+def _make_spreadsheet(rows, tmp_path=None):
+    if tmp_path is None:
+        fd, path = tempfile.mkstemp(suffix=".xlsx")
+        os.close(fd)
+    else:
+        path = str(tmp_path)
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    for row in rows:
+        ws.append(row)
+    wb.save(path)
+    wb.close()
+    return path
+
+
+def _make_args(spreadsheet, spec="resolution"):
+    class Args:
+        pass
+
+    args = Args()
+    args.spreadsheet = spreadsheet
+    args.spec = spec
+    return args
+
+
+class TestLoadManufacturerConfig:
+    def test_returns_dict(self, config):
+        assert isinstance(config, dict)
+
+    def test_has_expected_manufacturers(self, config):
+        expected = [
+            "panasonic",
+            "axis",
+            "hanwha",
+            "sony",
+            "vivotek",
+            "bosch",
+            "advidia",
+            "2n",
+            "aiphone",
+            "arecont",
+            "avigilon",
+            "triton",
+        ]
+        for mfr in expected:
+            assert mfr in config
+            assert "name" in config[mfr]
+
+
+class TestMatchManufacturer:
+    def test_exact_match_lowercase(self, config):
+        key, model = match_manufacturer("axis P3738-PLE", config)
+        assert key == "axis"
+        assert model == "P3738-PLE"
+
+    def test_uppercase_input(self, config):
+        key, model = match_manufacturer("AXIS P3738-PLE", config)
+        assert key == "axis"
+        assert model == "P3738-PLE"
+
+    def test_alternate_name(self, config):
+        key, model = match_manufacturer("Wisenet XNF-9010RV", config)
+        assert key == "hanwha"
+        assert model == "XNF-9010RV"
+
+    def test_alternate_name_ipro(self, config):
+        key, model = match_manufacturer("i-PRO WV-X6531", config)
+        assert key == "panasonic"
+        assert model == "WV-X6531"
+
+    def test_alternate_name_capitalized(self, config):
+        key, model = match_manufacturer("Axis M3216-LVE", config)
+        assert key == "axis"
+        assert model == "M3216-LVE"
+
+    def test_unknown_manufacturer(self, config):
+        key, model = match_manufacturer("UnknownCorp XYZ-123", config)
+        assert key is None
+        assert model == "UnknownCorp XYZ-123"
+
+    def test_empty_string(self, config):
+        key, model = match_manufacturer("", config)
+        assert key is None
+
+    def test_whitespace_only(self, config):
+        key, model = match_manufacturer("   ", config)
+        assert key is None
+
+    def test_manufacturer_only_no_model(self, config):
+        key, model = match_manufacturer("axis", config)
+        assert key == "axis"
+        assert model == ""
+
+    def test_leading_whitespace(self, config):
+        key, model = match_manufacturer("  hanwha XNO-8082R", config)
+        assert key == "hanwha"
+        assert model == "XNO-8082R"
+
+    def test_longest_match_wins(self, config):
+        key, model = match_manufacturer("i-PRO/panasonic WV-X6531", config)
+        assert key == "panasonic"
+
+    def test_arecont_vision(self, config):
+        key, model = match_manufacturer("Arecont Vision AV20175DN", config)
+        assert key == "arecont"
+        assert model == "AV20175DN"
+
+
+class TestDisplayTable:
+    def test_outputs_headers_and_rows(self, capsys):
+        headers = ["Name", "Model"]
+        rows = [
+            ("Cam 1", "AXIS P3738"),
+            ("Cam 2", "Hanwha XNF"),
+        ]
+        display_table(headers, rows, n=10)
+        output = capsys.readouterr().out
+        assert "Name" in output
+        assert "Model" in output
+        assert "Cam 1" in output
+        assert "AXIS P3738" in output
+
+    def test_respects_n_limit(self, capsys):
+        headers = ["Col"]
+        rows = [(f"row{i}",) for i in range(20)]
+        display_table(headers, rows, n=5)
+        output = capsys.readouterr().out
+        assert "row0" in output
+        assert "row4" in output
+        assert "row5" not in output
+
+    def test_empty_data_rows(self, capsys):
+        headers = ["A", "B"]
+        display_table(headers, [], n=10)
+        output = capsys.readouterr().out
+        assert "A" in output
+        assert "B" in output
+
+
+class TestCmdResearchCombinedColumn:
+    def test_adds_new_cameras(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        doc1 = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc1 is not None
+        assert doc1["status"] == "research"
+
+        doc2 = mongo_coll.find_one({"manufacturer": "hanwha", "model": "XNO-8082R"})
+        assert doc2 is not None
+        assert doc2["status"] == "research"
+
+    def test_deduplicates_same_camera(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "AXIS P3738-PLE"),
+                ("Side", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        count = mongo_coll.count_documents(
+            {"manufacturer": "axis", "model": "P3738-PLE"}
+        )
+        assert count == 1
+
+    def test_skips_empty_rows(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("", ""),
+                (None, None),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({}) == 1
+
+    def test_reports_existing_with_spec(self, mongo_coll, tmp_path, capsys):
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+                "resolution": "2MP",
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "1 cameras already have 'resolution'" in output
+        assert mongo_coll.count_documents({"status": "research"}) == 0
+
+    def test_reports_existing_missing_spec(self, mongo_coll, tmp_path, capsys):
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "1 cameras exist but lack 'resolution'" in output
+        assert mongo_coll.count_documents({"status": "research"}) == 0
+
+    def test_reports_existing_with_null_spec(self, mongo_coll, tmp_path, capsys):
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+                "resolution": None,
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "1 cameras exist but lack 'resolution'" in output
+
+    def test_exits_on_unmatched_manufacturer(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "FoobarCorp XYZ-999"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            with pytest.raises(SystemExit):
+                cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({}) == 0
+
+    def test_mixed_scenario(self, mongo_coll, tmp_path, capsys):
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+                "resolution": "2MP",
+            }
+        )
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "hanwha",
+                "model": "XNO-8082R",
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+                ("Side", "Bosch FLEXIDOME 5100i"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "1 cameras already have 'resolution'" in output
+        assert "1 cameras exist but lack 'resolution'" in output
+        assert "1 cameras not in database" in output
+
+        doc = mongo_coll.find_one({"manufacturer": "bosch", "model": "FLEXIDOME 5100i"})
+        assert doc is not None
+        assert doc["status"] == "research"
+
+    def test_does_not_modify_production(self, mongo_coll, tmp_path):
+        client = MongoClient(MONGO_URI)
+        prod_coll = client["camdb"]["cameras"]
+        prod_count_before = prod_coll.estimated_document_count()
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "Axis M3216-LVE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        prod_count_after = prod_coll.estimated_document_count()
+        client.close()
+        assert prod_count_before == prod_count_after
+
+
+class TestCmdResearchSeparateColumns:
+    def test_separate_columns(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Manufacturer", "Model"),
+                ("Front", "Axis", "P3738-PLE"),
+                ("Back", "Hanwha", "XNO-8082R"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["n", "2", "3"]):
+            cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({"manufacturer": "axis"}) == 1
+        assert mongo_coll.count_documents({"manufacturer": "hanwha"}) == 1
+
+    def test_separate_columns_unmatched_mfr(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Manufacturer", "Model"),
+                ("Front", "FoobarCorp", "XYZ-999"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["n", "2", "3"]):
+            with pytest.raises(SystemExit):
+                cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({}) == 0
+
+
+class TestCmdResearchEdgeCases:
+    def test_empty_spreadsheet(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet([], tmp_path / "test.xlsx")
+        args = _make_args(sheet_path)
+
+        with pytest.raises(SystemExit):
+            cmd_research(args, coll=mongo_coll)
+
+    def test_headers_only_no_data(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [("Location", "Camera Make/Model")],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({}) == 0

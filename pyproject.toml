@@ -3,10 +3,19 @@ name = "camdb"
 version = "2.0.0"
 description = ""
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "openpyxl",
+    "pymongo",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
 
 [project.scripts]
-test = "main:main"
+camdb = "main:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -14,4 +23,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 sources = ["."]
-include = ["main.py"]
+include = ["main.py", "config/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

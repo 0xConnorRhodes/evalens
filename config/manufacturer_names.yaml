@@ -1,0 +1,53 @@
+panasonic:
+  name: panasonic
+  file: panasonic.yml
+  alternate_names:
+  - panasonic
+  - Panasonic / i-PRO
+  - i-PRO
+  - i-pro/panasonic
+axis:
+  name: axis
+  file: axis.yml
+  alternate_names:
+  - axis communications
+  - Aixs
+hanwha:
+  name: hanwha
+  file: hanwha.yml
+  alternate_names:
+  - hanwha techwin
+  - Wisenet
+sony:
+  name: sony
+  file: sony.yml
+vivotek:
+  name: vivotek
+  file: vivotek.yml
+bosch:
+  name: bosch
+  file: bosch.yml
+advidia:
+  name: advidia
+  alternate_names:
+  - Advidia
+2n:
+  name: 2n
+  alternate_names:
+  - 2N
+aiphone:
+  name: aiphone
+  alternate_names:
+  - AIPHONE
+arecont:
+  name: arecont
+  alternate_names:
+  - Arecont Vision
+avigilon:
+  name: avigilon
+  alternate_names:
+  - Avigilon
+triton:
+  name: triton
+  alternate_names:
+  - Triton

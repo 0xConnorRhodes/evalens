@@ -23,7 +23,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 sources = ["."]
-include = ["main.py", "config/"]
+include = ["main.py", "config/", "modules/", "config.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -6,7 +6,10 @@ import openpyxl
 import yaml
 from pymongo import MongoClient
 
-MONGO_URI = "***REMOVED***"
+from modules.config import load_config
+from modules.review import cmd_review
+
+MONGO_URI = load_config()["mongodb"]["uri"]
 
 
 def load_manufacturer_config():
@@ -205,10 +208,14 @@ def main():
     )
     research_parser.add_argument("spreadsheet", help="Path to spreadsheet file")
 
+    subparsers.add_parser("review", help="Audit cameras marked for review")
+
     args = parser.parse_args()
 
     if args.command == "research":
         cmd_research(args)
+    elif args.command == "review":
+        cmd_review(args)
     else:
         parser.print_help()
 

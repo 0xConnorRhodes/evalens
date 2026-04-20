@@ -1,0 +1,4 @@
+[mongodb]
+uri = "***REMOVED***"
+database = "camdb"
+collection = "cameras"

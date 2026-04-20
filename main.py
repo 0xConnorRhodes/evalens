@@ -157,11 +157,12 @@ def cmd_research(args, coll=None):
         for mfr, model in existing_missing_spec:
             print(f"  {mfr} {model}")
 
+    to_research = []
+
     if new_cameras:
         print(f"\n{len(new_cameras)} cameras not in database (will be added):")
         for mfr, model in new_cameras:
             print(f"  {mfr} {model}")
-
         for mfr, model in new_cameras:
             coll.insert_one(
                 {
@@ -170,7 +171,23 @@ def cmd_research(args, coll=None):
                     "status": "research",
                 }
             )
-        print(f"\nAdded {len(new_cameras)} cameras to database with status='research'")
+        to_research.extend(new_cameras)
+
+    if existing_missing_spec:
+        print(
+            f"\n{len(existing_missing_spec)} cameras exist but lack '{spec}' (will be flagged):"
+        )
+        for mfr, model in existing_missing_spec:
+            print(f"  {mfr} {model}")
+        for mfr, model in existing_missing_spec:
+            coll.update_one(
+                {"manufacturer": mfr, "model": model},
+                {"$set": {"status": "research"}},
+            )
+        to_research.extend(existing_missing_spec)
+
+    if to_research:
+        print(f"\n{len(to_research)} cameras marked with status='research'")
 
     if owns_client:
         client.close()

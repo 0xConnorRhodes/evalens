@@ -278,7 +278,9 @@ class TestCmdResearchCombinedColumn:
 
         output = capsys.readouterr().out
         assert "1 cameras exist but lack 'resolution'" in output
-        assert mongo_coll.count_documents({"status": "research"}) == 0
+        assert "1 cameras marked with status='research'" in output
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc["status"] == "research"
 
     def test_reports_existing_with_null_spec(self, mongo_coll, tmp_path, capsys):
         mongo_coll.insert_one(
@@ -303,6 +305,9 @@ class TestCmdResearchCombinedColumn:
 
         output = capsys.readouterr().out
         assert "1 cameras exist but lack 'resolution'" in output
+        assert "1 cameras marked with status='research'" in output
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc["status"] == "research"
 
     def test_exits_on_unmatched_manufacturer(self, mongo_coll, tmp_path):
         sheet_path = _make_spreadsheet(
@@ -353,10 +358,16 @@ class TestCmdResearchCombinedColumn:
         assert "1 cameras already have 'resolution'" in output
         assert "1 cameras exist but lack 'resolution'" in output
         assert "1 cameras not in database" in output
+        assert "2 cameras marked with status='research'" in output
 
         doc = mongo_coll.find_one({"manufacturer": "bosch", "model": "FLEXIDOME 5100i"})
         assert doc is not None
         assert doc["status"] == "research"
+
+        doc_hanwha = mongo_coll.find_one(
+            {"manufacturer": "hanwha", "model": "XNO-8082R"}
+        )
+        assert doc_hanwha["status"] == "research"
 
     def test_does_not_modify_production(self, mongo_coll, tmp_path):
         client = MongoClient(MONGO_URI)

@@ -24,13 +24,16 @@ def _open_editor_yaml(doc: dict) -> dict | None:
 
 
 def _print_camera_info(cam, index, total):
-    changed = cam.get("changed", [])
     print(f"\n[{index}/{total}] {cam['manufacturer']} {cam['model']}")
     datasheet = cam.get("datasheet")
     if datasheet:
         print(f"Datasheet: {datasheet}")
     else:
         print("(No datasheet on file — verify manually)")
+
+
+def _print_changed_fields(cam):
+    changed = cam.get("changed", [])
     if changed:
         print("\nChanged fields to verify:")
         for field in changed:
@@ -69,6 +72,8 @@ def cmd_review(args, coll=None):
         subprocess.run(["pbcopy"], input=cam["model"].encode())
         print(f"Copied '{cam['model']}' to clipboard.")
 
+        _print_changed_fields(cam)
+
         quit_session = False
         while True:
             resp = input("\nMark as audited? [Y=yes / n=skip / e=edit / q=quit]: ").strip().lower()
@@ -104,6 +109,7 @@ def cmd_review(args, coll=None):
                     coll.update_one({"_id": cam["_id"]}, {"$set": updates})
                     cam.update(updates)
                     _print_camera_info(cam, i, total)
+                    _print_changed_fields(cam)
                 else:
                     print("No changes detected.")
             else:

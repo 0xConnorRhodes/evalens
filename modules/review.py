@@ -49,9 +49,7 @@ def cmd_review(args, coll=None):
             print("Changed fields to verify:")
             for field in changed:
                 val = cam.get(field, '(not set)')
-                if field == "resolution":
-                    val = f"**{val}**"
-                print(f"  {field}: {val}")
+                print(f"  {field}: **{val}**")
         else:
             print("  (no changed fields recorded)")
 

@@ -84,10 +84,11 @@ def cmd_review(args, coll=None):
                 quit_session = True
                 break
             elif resp == "y":
-                coll.update_one(
-                    {"_id": cam["_id"]},
-                    {"$set": {"status": "audited"}, "$unset": {"changed": ""}},
-                )
+                changed_specs = cam.get("changed", [])
+                update: dict = {"$set": {"status": "audited"}, "$unset": {"changed": ""}}
+                if changed_specs:
+                    update["$addToSet"] = {"audited": {"$each": changed_specs}}
+                coll.update_one({"_id": cam["_id"]}, update)
                 print("✓ Audited.")
                 audited += 1
                 break

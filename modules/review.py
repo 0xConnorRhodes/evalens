@@ -45,24 +45,25 @@ def cmd_review(args, coll=None):
         changed = cam.get("changed", [])
 
         print(f"\n[{i}/{total}] {cam['manufacturer']} {cam['model']}")
-        if changed:
-            print("Changed fields to verify:")
-            for field in changed:
-                val = cam.get(field, '(not set)')
-                print(f"  {field}: **{val}**")
-        else:
-            print("  (no changed fields recorded)")
 
         datasheet = cam.get("datasheet")
         if datasheet:
-            print(f"\nDatasheet: {datasheet}")
+            print(f"Datasheet: {datasheet}")
             subprocess.run(["open", datasheet])
             print("Opening in browser...")
         else:
-            print("\n(No datasheet on file — verify manually)")
+            print("(No datasheet on file — verify manually)")
 
         subprocess.run(["pbcopy"], input=cam["model"].encode())
         print(f"Copied '{cam['model']}' to clipboard.")
+
+        if changed:
+            print("\nChanged fields to verify:")
+            for field in changed:
+                val = cam.get(field, '(not set)')
+                print(f"  {field}: \033[32m{val}\033[0m")
+        else:
+            print("\n  (no changed fields recorded)")
 
         quit_session = False
         while True:

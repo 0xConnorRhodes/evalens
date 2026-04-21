@@ -23,6 +23,23 @@ def _open_editor_yaml(doc: dict) -> dict | None:
         os.unlink(path)
 
 
+def _print_camera_info(cam, index, total):
+    changed = cam.get("changed", [])
+    print(f"\n[{index}/{total}] {cam['manufacturer']} {cam['model']}")
+    datasheet = cam.get("datasheet")
+    if datasheet:
+        print(f"Datasheet: {datasheet}")
+    else:
+        print("(No datasheet on file — verify manually)")
+    if changed:
+        print("\nChanged fields to verify:")
+        for field in changed:
+            val = cam.get(field, "(not set)")
+            print(f"  {field}: \033[32m{val}\033[0m")
+    else:
+        print("\n  (no changed fields recorded)")
+
+
 def cmd_review(args, coll=None):
     owns_client = coll is None
     if owns_client:
@@ -42,28 +59,15 @@ def cmd_review(args, coll=None):
     audited = skipped = 0
 
     for i, cam in enumerate(cameras, 1):
-        changed = cam.get("changed", [])
-
-        print(f"\n[{i}/{total}] {cam['manufacturer']} {cam['model']}")
+        _print_camera_info(cam, i, total)
 
         datasheet = cam.get("datasheet")
         if datasheet:
-            print(f"Datasheet: {datasheet}")
             subprocess.run(["open", datasheet])
             print("Opening in browser...")
-        else:
-            print("(No datasheet on file — verify manually)")
 
         subprocess.run(["pbcopy"], input=cam["model"].encode())
         print(f"Copied '{cam['model']}' to clipboard.")
-
-        if changed:
-            print("\nChanged fields to verify:")
-            for field in changed:
-                val = cam.get(field, '(not set)')
-                print(f"  {field}: \033[32m{val}\033[0m")
-        else:
-            print("\n  (no changed fields recorded)")
 
         quit_session = False
         while True:
@@ -99,7 +103,7 @@ def cmd_review(args, coll=None):
                 if updates:
                     coll.update_one({"_id": cam["_id"]}, {"$set": updates})
                     cam.update(updates)
-                    print(f"Updated: {', '.join(updates.keys())}")
+                    _print_camera_info(cam, i, total)
                 else:
                     print("No changes detected.")
             else:

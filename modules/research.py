@@ -133,7 +133,11 @@ def cmd_research(args, coll=None):
     for row in data_rows:
         if model_col is None:
             val = str(row[mfr_col] or "").strip()
-            if val and val.lower() in generic_lower:
+            if not val:
+                filtered_rows.append(row)
+                continue
+            _, model_part = match_manufacturer(val, config)
+            if model_part.lower() in generic_lower:
                 generic_found.append(val)
                 continue
         else:

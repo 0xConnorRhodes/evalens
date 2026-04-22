@@ -6,7 +6,7 @@ import openpyxl
 import pytest
 from pymongo import MongoClient
 
-from main import (
+from modules.research import (
     MONGO_URI,
     cmd_research,
     display_table,

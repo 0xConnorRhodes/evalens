@@ -1,6 +1,5 @@
 panasonic:
   name: panasonic
-  file: panasonic.yml
   alternate_names:
   - panasonic
   - Panasonic / i-PRO
@@ -8,25 +7,20 @@ panasonic:
   - i-pro/panasonic
 axis:
   name: axis
-  file: axis.yml
   alternate_names:
   - axis communications
   - Aixs
 hanwha:
   name: hanwha
-  file: hanwha.yml
   alternate_names:
   - hanwha techwin
   - Wisenet
 sony:
   name: sony
-  file: sony.yml
 vivotek:
   name: vivotek
-  file: vivotek.yml
 bosch:
   name: bosch
-  file: bosch.yml
 advidia:
   name: advidia
   alternate_names:

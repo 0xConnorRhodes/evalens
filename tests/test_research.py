@@ -9,9 +9,12 @@ from pymongo import MongoClient
 from modules.research import (
     MONGO_URI,
     cmd_research,
+    detect_description_phrases,
     display_table,
+    load_descriptions_config,
     load_manufacturer_config,
     match_manufacturer,
+    strip_description,
 )
 
 TEST_DB = "camdb_test"
@@ -445,3 +448,173 @@ class TestCmdResearchEdgeCases:
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({}) == 0
+
+
+class TestLoadDescriptionsConfig:
+    def test_returns_list(self):
+        descriptions = load_descriptions_config()
+        assert isinstance(descriptions, list)
+        assert len(descriptions) > 0
+
+    def test_contains_expected_entries(self):
+        descriptions = load_descriptions_config()
+        assert "Camera" in descriptions
+        assert "Network Camera" in descriptions
+        assert "Dome Camera" in descriptions
+
+
+class TestDetectDescriptionPhrases:
+    @pytest.fixture
+    def descriptions(self):
+        return load_descriptions_config()
+
+    def test_detects_suffix(self, descriptions):
+        found = detect_description_phrases(["P3738-PLE Dome Camera"], descriptions)
+        assert "Dome Camera" in found
+
+    def test_detects_multiple_phrases(self, descriptions):
+        found = detect_description_phrases(
+            ["P3738-PLE Dome Camera", "XNO-8082R Network Camera"], descriptions
+        )
+        assert "Dome Camera" in found
+        assert "Network Camera" in found
+
+    def test_case_insensitive(self, descriptions):
+        found = detect_description_phrases(["P3738-PLE dome camera"], descriptions)
+        assert "Dome Camera" in found
+
+    def test_no_match(self, descriptions):
+        found = detect_description_phrases(["P3738-PLE"], descriptions)
+        assert len(found) == 0
+
+    def test_longest_match_wins(self, descriptions):
+        found = detect_description_phrases(
+            ["Q6135-LE Fixed Dome Network Camera"], descriptions
+        )
+        assert "Fixed Dome Network Camera" in found
+        assert "Camera" not in found
+
+    def test_empty_texts(self, descriptions):
+        found = detect_description_phrases([], descriptions)
+        assert len(found) == 0
+
+
+class TestStripDescription:
+    @pytest.fixture
+    def descriptions(self):
+        return load_descriptions_config()
+
+    def test_strips_suffix(self, descriptions):
+        assert strip_description("P3738-PLE Dome Camera", descriptions) == "P3738-PLE"
+
+    def test_strips_network_camera(self, descriptions):
+        assert (
+            strip_description("XNO-8082R Network Camera", descriptions) == "XNO-8082R"
+        )
+
+    def test_case_insensitive(self, descriptions):
+        assert strip_description("P3738-PLE dome camera", descriptions) == "P3738-PLE"
+
+    def test_longest_match(self, descriptions):
+        assert (
+            strip_description("Q6135-LE Fixed Dome Network Camera", descriptions)
+            == "Q6135-LE"
+        )
+
+    def test_no_match(self, descriptions):
+        assert strip_description("P3738-PLE", descriptions) == "P3738-PLE"
+
+    def test_strips_ptz(self, descriptions):
+        assert strip_description("XNV-8080R PTZ Camera", descriptions) == "XNV-8080R"
+
+
+class TestCmdResearchDescriptionStripping:
+    def test_strips_from_combined_column(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS M3216-LVE Dome Camera"),
+                ("Back", "Hanwha XNO-8082R Network Camera"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2", "y"]):
+            cmd_research(args, coll=mongo_coll)
+
+        doc1 = mongo_coll.find_one({"manufacturer": "axis"})
+        assert doc1["model"] == "M3216-LVE"
+
+        doc2 = mongo_coll.find_one({"manufacturer": "hanwha"})
+        assert doc2["model"] == "XNO-8082R"
+
+    def test_no_strip_when_user_declines(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS M3216-LVE Dome Camera"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2", "n"]):
+            cmd_research(args, coll=mongo_coll)
+
+        doc = mongo_coll.find_one({"manufacturer": "axis"})
+        assert doc["model"] == "M3216-LVE Dome Camera"
+
+    def test_strips_from_separate_columns(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Manufacturer", "Model"),
+                ("Front", "Axis", "P3738-PLE Dome Camera"),
+                ("Back", "Hanwha", "XNO-8082R Network Camera"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["n", "2", "3", "y"]):
+            cmd_research(args, coll=mongo_coll)
+
+        doc1 = mongo_coll.find_one({"manufacturer": "axis"})
+        assert doc1["model"] == "P3738-PLE"
+
+        doc2 = mongo_coll.find_one({"manufacturer": "hanwha"})
+        assert doc2["model"] == "XNO-8082R"
+
+    def test_no_prompt_when_no_descriptions(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        doc = mongo_coll.find_one({"manufacturer": "axis"})
+        assert doc["model"] == "P3738-PLE"
+
+    def test_deduplicates_after_stripping(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE Dome Camera"),
+                ("Back", "AXIS P3738-PLE Network Camera"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2", "y"]):
+            cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({"manufacturer": "axis"}) == 1
+        doc = mongo_coll.find_one({"manufacturer": "axis"})
+        assert doc["model"] == "P3738-PLE"

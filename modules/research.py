@@ -33,6 +33,34 @@ def match_manufacturer(text, config):
     return None, text_stripped
 
 
+def load_descriptions_config():
+    config_path = Path(__file__).parent.parent / "config" / "descriptions_to_strip.yaml"
+    with open(config_path) as f:
+        return yaml.safe_load(f)["descriptions"]
+
+
+def detect_description_phrases(texts, descriptions):
+    sorted_descs = sorted(descriptions, key=len, reverse=True)
+    found = set()
+    for text in texts:
+        text_lower = text.strip().lower()
+        for desc in sorted_descs:
+            if text_lower.endswith(desc.lower()):
+                found.add(desc)
+                break
+    return found
+
+
+def strip_description(text, descriptions):
+    sorted_descs = sorted(descriptions, key=len, reverse=True)
+    text_stripped = text.strip()
+    text_lower = text_stripped.lower()
+    for desc in sorted_descs:
+        if text_lower.endswith(desc.lower()):
+            return text_stripped[: -len(desc)].strip()
+    return text_stripped
+
+
 def display_table(headers, data_rows, n=3):
     col_count = len(headers)
     label_w = max(len(str(h or "")) for h in headers) + 5
@@ -84,6 +112,31 @@ def cmd_research(args, coll=None):
         mfr_col = int(input("Select column number for manufacturer: ").strip()) - 1
         model_col = int(input("Select column number for model: ").strip()) - 1
 
+    descriptions = load_descriptions_config()
+
+    raw_texts = []
+    for row in data_rows:
+        if model_col is None:
+            val = str(row[mfr_col] or "").strip()
+        else:
+            val = str(row[model_col] or "").strip()
+        if val:
+            raw_texts.append(val)
+
+    found = detect_description_phrases(raw_texts, descriptions)
+    strip_descs = False
+
+    if found:
+        print("\nDetected camera description phrases:")
+        for desc in sorted(found):
+            print(f"  - {desc}")
+        response = (
+            input("\nWould you like to strip these before matching? [y/n]: ")
+            .strip()
+            .lower()
+        )
+        strip_descs = response in ("y", "yes")
+
     cameras = {}
     unmatched = set()
 
@@ -96,6 +149,8 @@ def cmd_research(args, coll=None):
             if manufacturer is None:
                 unmatched.add(raw)
                 continue
+            if strip_descs:
+                model = strip_description(model, descriptions)
         else:
             raw_mfr = str(row[mfr_col] or "").strip()
             raw_model = str(row[model_col] or "").strip()
@@ -106,6 +161,8 @@ def cmd_research(args, coll=None):
                 unmatched.add(raw_mfr)
                 continue
             model = raw_model
+            if strip_descs:
+                model = strip_description(model, descriptions)
 
         if model:
             cameras[(manufacturer, model)] = True

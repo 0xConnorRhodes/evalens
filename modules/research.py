@@ -224,7 +224,8 @@ def cmd_research(args, coll=None):
         client = MongoClient(MONGO_URI)
         coll = client["camdb"]["cameras"]
 
-    spec = args.spec
+    specs = [s.strip() for s in args.spec.split(",") if s.strip()]
+    spec_label = ", ".join(specs)
     new_cameras = []
     existing_missing_spec = []
     existing_has_spec = []
@@ -233,13 +234,13 @@ def cmd_research(args, coll=None):
         existing = coll.find_one({"manufacturer": mfr, "model": model})
         if existing is None:
             new_cameras.append((mfr, model))
-        elif spec not in existing or existing.get(spec) is None:
+        elif any(s not in existing or existing.get(s) is None for s in specs):
             existing_missing_spec.append((mfr, model))
         else:
             existing_has_spec.append((mfr, model))
 
     if existing_has_spec:
-        print(f"\n{len(existing_has_spec)} cameras already have '{spec}':")
+        print(f"\n{len(existing_has_spec)} cameras already have '{spec_label}':")
         for mfr, model in existing_has_spec:
             print(f"  {mfr} {model}")
 
@@ -248,7 +249,7 @@ def cmd_research(args, coll=None):
 
     if existing_missing_spec:
         print(
-            f"\n{len(existing_missing_spec)} cameras exist but lack '{spec}' (will be flagged):"
+            f"\n{len(existing_missing_spec)} cameras exist but lack '{spec_label}' (will be flagged):"
         )
         for mfr, model in existing_missing_spec:
             print(f"  {mfr} {model}")
@@ -278,7 +279,7 @@ def cmd_research(args, coll=None):
     if to_research:
         if dry_run:
             print(
-                f"\n[DRY RUN] {len(to_research)} cameras would be marked with status='research'"
+                f"\n[DRY RUN] {len(to_research)} cameras would be marked with status='research' (missing: {spec_label})"
             )
         else:
             print(f"\n{len(to_research)} cameras marked with status='research'")

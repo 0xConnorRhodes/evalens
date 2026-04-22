@@ -703,3 +703,153 @@ class TestCmdResearchGenericNames:
         output = capsys.readouterr().out
         assert "Warning: 1 generic name(s) found" in output
         assert mongo_coll.count_documents({}) == 1
+
+
+class TestCmdResearchMultiSpec:
+    """Tests for --spec with multiple comma-separated fields."""
+
+    def test_all_specs_present_not_flagged(self, mongo_coll, tmp_path, capsys):
+        # Camera already has both resolution and form_factor — should NOT be flagged.
+        # This is the exact bug case: FD9387-HV was wrongly marked research because
+        # "resolution,form_factor" was treated as a single field name.
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "vivotek",
+                "model": "FD9387-HV",
+                "resolution": "5MP",
+                "form_factor": "dome",
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "Vivotek FD9387-HV"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution,form_factor")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "already have 'resolution, form_factor'" in output
+        assert mongo_coll.count_documents({"status": "research"}) == 0
+
+    def test_missing_one_spec_flagged(self, mongo_coll, tmp_path, capsys):
+        # Camera has resolution but not form_factor — should be flagged.
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "vivotek",
+                "model": "FD9387-HV",
+                "resolution": "5MP",
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "Vivotek FD9387-HV"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution,form_factor")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "exist but lack 'resolution, form_factor'" in output
+        doc = mongo_coll.find_one({"manufacturer": "vivotek", "model": "FD9387-HV"})
+        assert doc["status"] == "research"
+
+    def test_missing_all_specs_flagged(self, mongo_coll, tmp_path, capsys):
+        # Camera exists but has neither spec — should be flagged.
+        mongo_coll.insert_one({"manufacturer": "axis", "model": "P3738-PLE"})
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution,form_factor")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "exist but lack 'resolution, form_factor'" in output
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc["status"] == "research"
+
+    def test_null_spec_value_flagged(self, mongo_coll, tmp_path, capsys):
+        # Camera has form_factor explicitly set to None — should still be flagged.
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+                "resolution": "2MP",
+                "form_factor": None,
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution,form_factor")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "exist but lack 'resolution, form_factor'" in output
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc["status"] == "research"
+
+    def test_mixed_multi_spec_scenario(self, mongo_coll, tmp_path, capsys):
+        # One camera has all specs, one is missing a spec, one is new.
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+                "resolution": "2MP",
+                "form_factor": "dome",
+            }
+        )
+        mongo_coll.insert_one(
+            {
+                "manufacturer": "hanwha",
+                "model": "XNO-8082R",
+                "resolution": "2MP",
+            }
+        )
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+                ("Side", "Bosch FLEXIDOME 5100i"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="resolution,form_factor")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "1 cameras already have 'resolution, form_factor'" in output
+        assert "1 cameras exist but lack 'resolution, form_factor'" in output
+        assert "1 cameras not in database" in output
+
+        assert mongo_coll.find_one({"manufacturer": "axis"}).get("status") != "research"
+        assert mongo_coll.find_one({"manufacturer": "hanwha"})["status"] == "research"
+        assert mongo_coll.find_one({"manufacturer": "bosch"})["status"] == "research"

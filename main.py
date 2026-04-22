@@ -2,6 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import argcomplete
 import openpyxl
 import yaml
 from pymongo import MongoClient
@@ -35,32 +36,23 @@ def match_manufacturer(text, config):
     return None, text_stripped
 
 
-def display_table(headers, data_rows, n=10):
+def display_table(headers, data_rows, n=3):
     col_count = len(headers)
-    widths = []
-    for i in range(col_count):
-        w = len(str(headers[i] or ""))
-        for row in data_rows[:n]:
-            val = str(row[i] or "") if i < len(row) else ""
-            w = max(w, len(val))
-        widths.append(min(w, 35))
+    label_w = max(len(str(h or "")) for h in headers) + 5
+    sample_rows = data_rows[:n]
 
-    parts = []
-    for i in range(col_count):
-        label = f"{i + 1}: {headers[i] or ''}"
-        parts.append(f"{label:<{widths[i] + 4}}")
-    print("  ".join(parts))
-
-    print("  ".join("-" * (w + 4) for w in widths))
-
-    for row in data_rows[:n]:
-        parts = []
+    for idx, row in enumerate(sample_rows):
+        if idx > 0:
+            print()
+        print(f"--- Row {idx + 1} ---")
         for i in range(col_count):
             val = str(row[i] or "") if i < len(row) else ""
-            if len(val) > widths[i] + 1:
-                val = val[: widths[i] - 2] + "..."
-            parts.append(f"  {val:<{widths[i] + 2}}")
-        print("  ".join(parts))
+            header_label = f"{i + 1}: {headers[i] or ''}"
+            print(f"  {header_label:<{label_w}}  {val}")
+
+    total = len(data_rows)
+    if total > n:
+        print(f"\n  ... ({total - n} more rows)")
 
 
 def cmd_research(args, coll=None):
@@ -160,20 +152,22 @@ def cmd_research(args, coll=None):
         for mfr, model in existing_missing_spec:
             print(f"  {mfr} {model}")
 
+    dry_run = getattr(args, "dry_run", False)
     to_research = []
 
     if new_cameras:
         print(f"\n{len(new_cameras)} cameras not in database (will be added):")
         for mfr, model in new_cameras:
             print(f"  {mfr} {model}")
-        for mfr, model in new_cameras:
-            coll.insert_one(
-                {
-                    "manufacturer": mfr,
-                    "model": model,
-                    "status": "research",
-                }
-            )
+        if not dry_run:
+            for mfr, model in new_cameras:
+                coll.insert_one(
+                    {
+                        "manufacturer": mfr,
+                        "model": model,
+                        "status": "research",
+                    }
+                )
         to_research.extend(new_cameras)
 
     if existing_missing_spec:
@@ -182,15 +176,21 @@ def cmd_research(args, coll=None):
         )
         for mfr, model in existing_missing_spec:
             print(f"  {mfr} {model}")
-        for mfr, model in existing_missing_spec:
-            coll.update_one(
-                {"manufacturer": mfr, "model": model},
-                {"$set": {"status": "research"}},
-            )
+        if not dry_run:
+            for mfr, model in existing_missing_spec:
+                coll.update_one(
+                    {"manufacturer": mfr, "model": model},
+                    {"$set": {"status": "research"}},
+                )
         to_research.extend(existing_missing_spec)
 
     if to_research:
-        print(f"\n{len(to_research)} cameras marked with status='research'")
+        if dry_run:
+            print(
+                f"\n[DRY RUN] {len(to_research)} cameras would be marked with status='research'"
+            )
+        else:
+            print(f"\n{len(to_research)} cameras marked with status='research'")
 
     if owns_client:
         client.close()
@@ -206,9 +206,16 @@ def main():
     research_parser.add_argument(
         "--spec", required=True, help="Spec field to research (e.g. resolution)"
     )
+    research_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be changed without writing to the database",
+    )
     research_parser.add_argument("spreadsheet", help="Path to spreadsheet file")
 
     subparsers.add_parser("review", help="Audit cameras marked for review")
+
+    argcomplete.autocomplete(parser)
 
     args = parser.parse_args()
 

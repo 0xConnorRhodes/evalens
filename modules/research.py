@@ -60,11 +60,16 @@ def detect_description_phrases(texts, descriptions):
 def strip_description(text, descriptions):
     sorted_descs = sorted(descriptions, key=len, reverse=True)
     text_stripped = text.strip()
-    text_lower = text_stripped.lower()
-    for desc in sorted_descs:
-        if text_lower.endswith(desc.lower()):
-            return text_stripped[: -len(desc)].strip()
-    return text_stripped
+    while True:
+        text_lower = text_stripped.lower()
+        matched = False
+        for desc in sorted_descs:
+            if text_lower.endswith(desc.lower()):
+                text_stripped = text_stripped[: -len(desc)].strip()
+                matched = True
+                break
+        if not matched:
+            return text_stripped
 
 
 def display_table(headers, data_rows, n=3):

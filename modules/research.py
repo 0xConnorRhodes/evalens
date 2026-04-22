@@ -139,11 +139,12 @@ def cmd_research(args, coll=None):
         filtered_rows.append(row)
 
     if generic_found:
+        unique_generic = sorted(set(generic_found))
         print(
             f"\nWarning: {len(generic_found)} generic name(s) found "
             "(not specific camera models, skipping):"
         )
-        for gn in generic_found:
+        for gn in unique_generic:
             print(f"  - {gn}")
 
     raw_texts = []

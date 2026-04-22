@@ -33,6 +33,12 @@ def match_manufacturer(text, config):
     return None, text_stripped
 
 
+def load_generic_names_config():
+    config_path = Path(__file__).parent.parent / "config" / "generic_names.yaml"
+    with open(config_path) as f:
+        return yaml.safe_load(f)["generic_names"]
+
+
 def load_descriptions_config():
     config_path = Path(__file__).parent.parent / "config" / "descriptions_to_strip.yaml"
     with open(config_path) as f:
@@ -112,10 +118,36 @@ def cmd_research(args, coll=None):
         mfr_col = int(input("Select column number for manufacturer: ").strip()) - 1
         model_col = int(input("Select column number for model: ").strip()) - 1
 
+    generic_names = load_generic_names_config()
+    generic_lower = {gn.lower() for gn in generic_names}
+
     descriptions = load_descriptions_config()
 
-    raw_texts = []
+    generic_found = []
+    filtered_rows = []
     for row in data_rows:
+        if model_col is None:
+            val = str(row[mfr_col] or "").strip()
+            if val and val.lower() in generic_lower:
+                generic_found.append(val)
+                continue
+        else:
+            val = str(row[model_col] or "").strip()
+            if val and val.lower() in generic_lower:
+                generic_found.append(val)
+                continue
+        filtered_rows.append(row)
+
+    if generic_found:
+        print(
+            f"\nWarning: {len(generic_found)} generic name(s) found "
+            "(not specific camera models, skipping):"
+        )
+        for gn in generic_found:
+            print(f"  - {gn}")
+
+    raw_texts = []
+    for row in filtered_rows:
         if model_col is None:
             val = str(row[mfr_col] or "").strip()
         else:
@@ -124,23 +156,16 @@ def cmd_research(args, coll=None):
             raw_texts.append(val)
 
     found = detect_description_phrases(raw_texts, descriptions)
-    strip_descs = False
 
     if found:
-        print("\nDetected camera description phrases:")
+        print("\nDetected camera description suffixes (will be stripped):")
         for desc in sorted(found):
             print(f"  - {desc}")
-        response = (
-            input("\nWould you like to strip these before matching? [y/n]: ")
-            .strip()
-            .lower()
-        )
-        strip_descs = response in ("y", "yes")
 
     cameras = {}
     unmatched = set()
 
-    for row in data_rows:
+    for row in filtered_rows:
         if model_col is None:
             raw = str(row[mfr_col] or "").strip()
             if not raw:
@@ -149,8 +174,7 @@ def cmd_research(args, coll=None):
             if manufacturer is None:
                 unmatched.add(raw)
                 continue
-            if strip_descs:
-                model = strip_description(model, descriptions)
+            model = strip_description(model, descriptions)
         else:
             raw_mfr = str(row[mfr_col] or "").strip()
             raw_model = str(row[model_col] or "").strip()
@@ -160,9 +184,7 @@ def cmd_research(args, coll=None):
             if manufacturer is None:
                 unmatched.add(raw_mfr)
                 continue
-            model = raw_model
-            if strip_descs:
-                model = strip_description(model, descriptions)
+            model = strip_description(raw_model, descriptions)
 
         if model:
             cameras[(manufacturer, model)] = True

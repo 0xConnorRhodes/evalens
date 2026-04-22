@@ -15,6 +15,7 @@ hanwha:
   alternate_names:
   - hanwha techwin
   - Wisenet
+  - Samsung Techwin
 sony:
   name: sony
 vivotek:
@@ -45,3 +46,7 @@ triton:
   name: triton
   alternate_names:
   - Triton
+hikvision:
+  name: hikvision
+  alternate_names:
+    - Hangzhou Hikvision Digital Technology Co., Ltd

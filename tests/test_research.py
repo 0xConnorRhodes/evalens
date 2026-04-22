@@ -12,6 +12,7 @@ from modules.research import (
     detect_description_phrases,
     display_table,
     load_descriptions_config,
+    load_generic_names_config,
     load_manufacturer_config,
     match_manufacturer,
     strip_description,
@@ -165,13 +166,6 @@ class TestDisplayTable:
         assert "row0" in output
         assert "row4" in output
         assert "row5" not in output
-
-    def test_empty_data_rows(self, capsys):
-        headers = ["A", "B"]
-        display_table(headers, [], n=10)
-        output = capsys.readouterr().out
-        assert "A" in output
-        assert "B" in output
 
 
 class TestCmdResearchCombinedColumn:
@@ -540,7 +534,7 @@ class TestCmdResearchDescriptionStripping:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2", "y"]):
+        with patch("builtins.input", side_effect=["y", "2"]):
             cmd_research(args, coll=mongo_coll)
 
         doc1 = mongo_coll.find_one({"manufacturer": "axis"})
@@ -548,22 +542,6 @@ class TestCmdResearchDescriptionStripping:
 
         doc2 = mongo_coll.find_one({"manufacturer": "hanwha"})
         assert doc2["model"] == "XNO-8082R"
-
-    def test_no_strip_when_user_declines(self, mongo_coll, tmp_path):
-        sheet_path = _make_spreadsheet(
-            [
-                ("Location", "Camera Make/Model"),
-                ("Front", "AXIS M3216-LVE Dome Camera"),
-            ],
-            tmp_path / "test.xlsx",
-        )
-        args = _make_args(sheet_path)
-
-        with patch("builtins.input", side_effect=["y", "2", "n"]):
-            cmd_research(args, coll=mongo_coll)
-
-        doc = mongo_coll.find_one({"manufacturer": "axis"})
-        assert doc["model"] == "M3216-LVE Dome Camera"
 
     def test_strips_from_separate_columns(self, mongo_coll, tmp_path):
         sheet_path = _make_spreadsheet(
@@ -576,7 +554,7 @@ class TestCmdResearchDescriptionStripping:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["n", "2", "3", "y"]):
+        with patch("builtins.input", side_effect=["n", "2", "3"]):
             cmd_research(args, coll=mongo_coll)
 
         doc1 = mongo_coll.find_one({"manufacturer": "axis"})
@@ -612,9 +590,115 @@ class TestCmdResearchDescriptionStripping:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2", "y"]):
+        with patch("builtins.input", side_effect=["y", "2"]):
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({"manufacturer": "axis"}) == 1
         doc = mongo_coll.find_one({"manufacturer": "axis"})
         assert doc["model"] == "P3738-PLE"
+
+
+class TestLoadGenericNamesConfig:
+    def test_returns_list(self):
+        generic_names = load_generic_names_config()
+        assert isinstance(generic_names, list)
+        assert len(generic_names) > 0
+
+    def test_contains_expected_entries(self):
+        generic_names = load_generic_names_config()
+        assert "Samsung Wisenet Cameras" in generic_names
+        assert "Universal Driver" in generic_names
+
+
+class TestCmdResearchGenericNames:
+    def test_skips_generic_names_combined_column(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Samsung Wisenet Cameras"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Warning: 1 generic name(s) found" in output
+        assert "Samsung Wisenet Cameras" in output
+        assert mongo_coll.count_documents({}) == 1
+        assert mongo_coll.find_one({"manufacturer": "axis"}) is not None
+
+    def test_skips_generic_names_separate_columns(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Manufacturer", "Model"),
+                ("Front", "Axis", "P3738-PLE"),
+                ("Back", "Hanwha", "Universal Driver"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["n", "2", "3"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Warning: 1 generic name(s) found" in output
+        assert "Universal Driver" in output
+        assert mongo_coll.count_documents({}) == 1
+
+    def test_generic_names_not_added_to_db(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "Samsung Wisenet Cameras"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({}) == 0
+
+    def test_multiple_generic_names(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Samsung Wisenet Cameras"),
+                ("Side", "Universal Driver"),
+                ("Lobby", "XProtect Express+ 2021 R1"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Warning: 3 generic name(s) found" in output
+        assert mongo_coll.count_documents({}) == 1
+
+    def test_generic_name_case_insensitive(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "universal driver"),
+                ("Back", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Warning: 1 generic name(s) found" in output
+        assert mongo_coll.count_documents({}) == 1

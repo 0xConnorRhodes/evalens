@@ -200,7 +200,12 @@ def cmd_research(args, coll=None):
             cameras[(manufacturer, model)] = True
 
     if cameras:
-        print(f"\nMatched {len(cameras)} unique cameras:")
+        unique_mfrs = sorted({mfr for mfr, _ in cameras})
+        print(f"\nMatched {len(unique_mfrs)} manufacturer(s):")
+        for mfr in unique_mfrs:
+            count = sum(1 for m, _ in cameras if m == mfr)
+            print(f"  {mfr}: {count} model{'s' if count != 1 else ''}")
+        print(f"\nMatched {len(cameras)} unique camera(s):")
         for mfr, model in sorted(cameras):
             print(f"  {mfr} {model}")
 

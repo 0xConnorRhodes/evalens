@@ -210,10 +210,14 @@ def cmd_research(args, coll=None):
             print(f"  {mfr} {model}")
 
     if unmatched:
-        print(f"\nError: could not match manufacturers for:")
+        print(f"\nWarning: could not match manufacturers for:")
         for u in sorted(unmatched):
             print(f"  {u}")
-        sys.exit(1)
+        if not cameras:
+            sys.exit(1)
+        answer = input("\nProceed with adding matched cameras only? [y/n]: ").strip().lower()
+        if answer not in ("y", "yes"):
+            sys.exit(1)
 
     owns_client = coll is None
     if owns_client:

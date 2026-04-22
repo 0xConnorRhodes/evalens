@@ -190,15 +190,16 @@ def cmd_research(args, coll=None):
         if model:
             cameras[(manufacturer, model)] = True
 
+    if cameras:
+        print(f"\nMatched {len(cameras)} unique cameras:")
+        for mfr, model in sorted(cameras):
+            print(f"  {mfr} {model}")
+
     if unmatched:
         print(f"\nError: could not match manufacturers for:")
         for u in sorted(unmatched):
             print(f"  {u}")
         sys.exit(1)
-
-    print(f"\nFound {len(cameras)} unique cameras:")
-    for mfr, model in sorted(cameras):
-        print(f"  {mfr} {model}")
 
     owns_client = coll is None
     if owns_client:
@@ -224,13 +225,22 @@ def cmd_research(args, coll=None):
         for mfr, model in existing_has_spec:
             print(f"  {mfr} {model}")
 
-    if existing_missing_spec:
-        print(f"\n{len(existing_missing_spec)} cameras exist but lack '{spec}':")
-        for mfr, model in existing_missing_spec:
-            print(f"  {mfr} {model}")
-
     dry_run = getattr(args, "dry_run", False)
     to_research = []
+
+    if existing_missing_spec:
+        print(
+            f"\n{len(existing_missing_spec)} cameras exist but lack '{spec}' (will be flagged):"
+        )
+        for mfr, model in existing_missing_spec:
+            print(f"  {mfr} {model}")
+        if not dry_run:
+            for mfr, model in existing_missing_spec:
+                coll.update_one(
+                    {"manufacturer": mfr, "model": model},
+                    {"$set": {"status": "research"}},
+                )
+        to_research.extend(existing_missing_spec)
 
     if new_cameras:
         print(f"\n{len(new_cameras)} cameras not in database (will be added):")
@@ -246,20 +256,6 @@ def cmd_research(args, coll=None):
                     }
                 )
         to_research.extend(new_cameras)
-
-    if existing_missing_spec:
-        print(
-            f"\n{len(existing_missing_spec)} cameras exist but lack '{spec}' (will be flagged):"
-        )
-        for mfr, model in existing_missing_spec:
-            print(f"  {mfr} {model}")
-        if not dry_run:
-            for mfr, model in existing_missing_spec:
-                coll.update_one(
-                    {"manufacturer": mfr, "model": model},
-                    {"$set": {"status": "research"}},
-                )
-        to_research.extend(existing_missing_spec)
 
     if to_research:
         if dry_run:

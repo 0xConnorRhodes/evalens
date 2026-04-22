@@ -30,9 +30,10 @@ def config():
 @pytest.fixture
 def mongo_coll():
     client = MongoClient(MONGO_URI)
+    client.drop_database(TEST_DB)
     coll = client[TEST_DB][TEST_COLLECTION]
     yield coll
-    coll.delete_many({})
+    client.drop_database(TEST_DB)
     client.close()
 
 

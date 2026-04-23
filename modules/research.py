@@ -49,11 +49,15 @@ def detect_description_phrases(texts, descriptions):
     sorted_descs = sorted(descriptions, key=len, reverse=True)
     found = set()
     for text in texts:
-        text_lower = text.strip().lower()
+        text_stripped = text.strip()
+        text_lower = text_stripped.lower()
         for desc in sorted_descs:
-            if text_lower.endswith(desc.lower()):
-                found.add(desc)
-                break
+            desc_lower = desc.lower()
+            if text_lower.endswith(desc_lower):
+                boundary_pos = len(text_stripped) - len(desc)
+                if boundary_pos == 0 or text_stripped[boundary_pos - 1].isspace():
+                    found.add(desc)
+                    break
     return found
 
 
@@ -64,10 +68,13 @@ def strip_description(text, descriptions):
         text_lower = text_stripped.lower()
         matched = False
         for desc in sorted_descs:
-            if text_lower.endswith(desc.lower()):
-                text_stripped = text_stripped[: -len(desc)].strip()
-                matched = True
-                break
+            desc_lower = desc.lower()
+            if text_lower.endswith(desc_lower):
+                boundary_pos = len(text_stripped) - len(desc)
+                if boundary_pos == 0 or text_stripped[boundary_pos - 1].isspace():
+                    text_stripped = text_stripped[:boundary_pos].strip()
+                    matched = True
+                    break
         if not matched:
             return text_stripped
 
@@ -215,7 +222,9 @@ def cmd_research(args, coll=None):
             print(f"  {u}")
         if not cameras:
             sys.exit(1)
-        answer = input("\nProceed with adding matched cameras only? [y/n]: ").strip().lower()
+        answer = (
+            input("\nProceed with adding matched cameras only? [y/n]: ").strip().lower()
+        )
         if answer not in ("y", "yes"):
             sys.exit(1)
 

@@ -522,6 +522,15 @@ class TestStripDescription:
     def test_strips_ptz(self, descriptions):
         assert strip_description("XNV-8080R PTZ Camera", descriptions) == "XNV-8080R"
 
+    def test_no_strip_without_word_boundary(self, descriptions):
+        assert (
+            strip_description("Avigilon 3.0C-H4A-25G-BO1-IR", descriptions)
+            == "Avigilon 3.0C-H4A-25G-BO1-IR"
+        )
+
+    def test_strips_ir_with_whitespace(self, descriptions):
+        assert strip_description("xyz IR", descriptions) == "xyz"
+
 
 class TestCmdResearchDescriptionStripping:
     def test_strips_from_combined_column(self, mongo_coll, tmp_path):

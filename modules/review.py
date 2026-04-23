@@ -76,7 +76,11 @@ def cmd_review(args, coll=None):
 
         quit_session = False
         while True:
-            resp = input("\nMark as audited? [Y=yes / n=skip / e=edit / q=quit]: ").strip().lower()
+            resp = (
+                input("\nMark as audited? [Y=yes / n=skip / e=edit / q=quit]: ")
+                .strip()
+                .lower()
+            )
             if resp in ("y", ""):
                 resp = "y"
             if resp == "q":
@@ -85,7 +89,10 @@ def cmd_review(args, coll=None):
                 break
             elif resp == "y":
                 changed_specs = cam.get("changed", [])
-                update: dict = {"$set": {"status": "audited"}, "$unset": {"changed": ""}}
+                update: dict = {
+                    "$set": {"status": "audited"},
+                    "$unset": {"changed": ""},
+                }
                 if changed_specs:
                     update["$addToSet"] = {"audited": {"$each": changed_specs}}
                 coll.update_one({"_id": cam["_id"]}, update)
@@ -102,11 +109,13 @@ def cmd_review(args, coll=None):
                     print("No changes (empty file). Skipping edit.")
                     continue
                 updates = {
-                    k: v
-                    for k, v in updated.items()
-                    if k != "_id" and cam.get(k) != v
+                    k: v for k, v in updated.items() if k != "_id" and cam.get(k) != v
                 }
                 if updates:
+                    changed_fields = list(
+                        set(cam.get("changed", []) + list(updates.keys()))
+                    )
+                    updates["changed"] = changed_fields
                     coll.update_one({"_id": cam["_id"]}, {"$set": updates})
                     cam.update(updates)
                     _print_camera_info(cam, i, total)

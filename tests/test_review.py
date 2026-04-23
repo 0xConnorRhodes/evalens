@@ -3,7 +3,7 @@ from unittest.mock import patch
 import pytest
 from pymongo import MongoClient
 
-from main import MONGO_URI
+from modules.research import MONGO_URI
 from modules.review import cmd_review
 
 TEST_DB = "camdb_test"
@@ -96,6 +96,113 @@ class TestAuditedFieldCreated:
         _run_review(mongo_coll, ["y"])
         doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
         assert doc["audited"].count("resolution") == 1
+
+
+def _run_review_with_edit(coll, inputs, edited_doc):
+    with (
+        patch("modules.review.subprocess.run"),
+        patch("builtins.input", side_effect=inputs),
+        patch("modules.review._open_editor_yaml", return_value=edited_doc),
+    ):
+        cmd_review(None, coll=coll)
+
+
+class TestEditTracksChangedFields:
+    def test_edit_adds_changed_field(self, mongo_coll):
+        _insert_review_cam(mongo_coll, resolution="2MP")
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE",
+            "status": "review",
+            "resolution": "4MP",
+        }
+        _run_review_with_edit(mongo_coll, ["e", "n"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert "resolution" in doc.get("changed", [])
+
+    def test_edit_model_tracked_in_changed(self, mongo_coll):
+        _insert_review_cam(mongo_coll)
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE-NEW",
+            "status": "review",
+        }
+        _run_review_with_edit(mongo_coll, ["e", "n"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE-NEW"})
+        assert "model" in doc.get("changed", [])
+
+    def test_edit_preserves_existing_changed_fields(self, mongo_coll):
+        _insert_review_cam(mongo_coll, changed=["resolution"], resolution="2MP")
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE",
+            "status": "review",
+            "resolution": "2MP",
+            "onvif_profile": "G",
+        }
+        _run_review_with_edit(mongo_coll, ["e", "n"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert "resolution" in doc.get("changed", [])
+        assert "onvif_profile" in doc.get("changed", [])
+
+    def test_edit_no_changes_no_changed_update(self, mongo_coll):
+        _insert_review_cam(mongo_coll)
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE",
+            "status": "review",
+        }
+        _run_review_with_edit(mongo_coll, ["y"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert "changed" not in doc
+
+    def test_edit_multiple_fields_all_tracked(self, mongo_coll):
+        _insert_review_cam(mongo_coll, resolution="2MP")
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE-v2",
+            "status": "review",
+            "resolution": "8MP",
+            "onvif_profile": "S",
+        }
+        _run_review_with_edit(mongo_coll, ["e", "n"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE-v2"})
+        assert set(doc["changed"]) == {"model", "resolution", "onvif_profile"}
+
+    def test_edited_fields_appear_in_audited_after_audit(self, mongo_coll):
+        _insert_review_cam(mongo_coll, resolution="2MP")
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE",
+            "status": "review",
+            "resolution": "5MP",
+        }
+        _run_review_with_edit(mongo_coll, ["e", "y"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert "resolution" in doc.get("audited", [])
+
+    def test_edited_model_appears_in_audited_after_audit(self, mongo_coll):
+        _insert_review_cam(mongo_coll)
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE-NEW",
+            "status": "review",
+        }
+        _run_review_with_edit(mongo_coll, ["e", "y"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE-NEW"})
+        assert "model" in doc.get("audited", [])
+
+    def test_edit_and_existing_changed_both_in_audited(self, mongo_coll):
+        _insert_review_cam(mongo_coll, changed=["resolution"], resolution="2MP")
+        edited = {
+            "manufacturer": "axis",
+            "model": "P3738-PLE-v2",
+            "status": "review",
+            "resolution": "2MP",
+        }
+        _run_review_with_edit(mongo_coll, ["e", "y"], edited)
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE-v2"})
+        assert set(doc["audited"]) == {"resolution", "model"}
 
 
 class TestSkipDoesNotAudit:

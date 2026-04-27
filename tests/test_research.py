@@ -8,6 +8,8 @@ from pymongo import MongoClient
 
 from modules.research import (
     MONGO_URI,
+    MONGO_DB,
+    MONGO_COLL,
     cmd_research,
     detect_description_phrases,
     display_table,
@@ -371,7 +373,7 @@ class TestCmdResearchCombinedColumn:
 
     def test_does_not_modify_production(self, mongo_coll, tmp_path):
         client = MongoClient(MONGO_URI)
-        prod_coll = client["camdb"]["cameras"]
+        prod_coll = client[MONGO_DB][MONGO_COLL]
         prod_count_before = prod_coll.estimated_document_count()
 
         sheet_path = _make_spreadsheet(

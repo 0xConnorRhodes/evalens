@@ -7,7 +7,10 @@ from pymongo import MongoClient
 
 from modules.config import load_config
 
-MONGO_URI = load_config()["mongodb"]["uri"]
+_MONGO_CFG = load_config()["mongodb"]
+MONGO_URI = _MONGO_CFG["uri"]
+MONGO_DB = _MONGO_CFG["database"]
+MONGO_COLL = _MONGO_CFG["collection"]
 
 
 def load_manufacturer_config():
@@ -257,7 +260,7 @@ def cmd_research(args, coll=None):
     owns_client = coll is None
     if owns_client:
         client = MongoClient(MONGO_URI)
-        coll = client["camdb"]["cameras"]
+        coll = client[MONGO_DB][MONGO_COLL]
 
     specs = [s.strip() for s in args.spec.split(",") if s.strip()]
     spec_label = ", ".join(specs)

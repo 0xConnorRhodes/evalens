@@ -6,11 +6,10 @@ import openpyxl
 import pytest
 from pymongo import MongoClient
 
-from modules.research import (
-    MONGO_URI,
-    MONGO_DB,
+from modules.camera_processing import (
     MONGO_COLL,
-    cmd_research,
+    MONGO_DB,
+    MONGO_URI,
     detect_description_phrases,
     display_table,
     load_descriptions_config,
@@ -19,6 +18,7 @@ from modules.research import (
     match_manufacturer,
     strip_description,
 )
+from modules.research import cmd_research
 
 TEST_DB = "camdb_test"
 TEST_COLLECTION = "cameras_test"

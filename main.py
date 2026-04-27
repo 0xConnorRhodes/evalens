@@ -2,6 +2,7 @@ import argparse
 
 import argcomplete
 
+from modules.bom import cmd_bom
 from modules.research import cmd_research
 from modules.review import cmd_review
 
@@ -27,6 +28,21 @@ def main():
     )
     research_parser.add_argument("spreadsheet", help="Path to spreadsheet file")
 
+    bom_parser = subparsers.add_parser(
+        "bom", help="Generate a camera summary CSV from a BOM spreadsheet"
+    )
+    bom_parser.add_argument("input_file", help="Path to CSV or XLSX file")
+    bom_parser.add_argument(
+        "--output",
+        "-o",
+        default="camera_summary.csv",
+        help="Output CSV path (default: camera_summary.csv)",
+    )
+    bom_parser.add_argument(
+        "--manufacturer",
+        help="Filter by manufacturer key(s), comma-separated (e.g. arecont,axis)",
+    )
+
     subparsers.add_parser("review", help="Audit cameras marked for review")
 
     argcomplete.autocomplete(parser)
@@ -35,6 +51,8 @@ def main():
 
     if args.command == "research":
         cmd_research(args)
+    elif args.command == "bom":
+        cmd_bom(args)
     elif args.command == "review":
         cmd_review(args)
     else:

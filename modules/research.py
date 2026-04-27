@@ -228,6 +228,32 @@ def cmd_research(args, coll=None):
         if answer not in ("y", "yes"):
             sys.exit(1)
 
+    manufacturer_filter = getattr(args, "manufacturer", None)
+    if manufacturer_filter:
+        requested = [
+            m.strip().lower() for m in manufacturer_filter.split(",") if m.strip()
+        ]
+        valid_keys = {k.lower() for k in config}
+        unknown = [m for m in requested if m not in valid_keys]
+        if unknown:
+            print(f"\nError: unknown manufacturer(s): {', '.join(unknown)}")
+            print(f"Valid manufacturers: {', '.join(sorted(valid_keys))}")
+            sys.exit(1)
+        allowed = set(requested)
+        filtered_cameras = {
+            (mfr, model): v
+            for (mfr, model), v in cameras.items()
+            if mfr.lower() in allowed
+        }
+        skipped = set(cameras.keys()) - set(filtered_cameras.keys())
+        if skipped:
+            print(
+                f"\nFiltered out {len(skipped)} camera(s) not matching manufacturer '{manufacturer_filter}':"
+            )
+            for mfr, model in sorted(skipped):
+                print(f"  {mfr} {model}")
+        cameras = filtered_cameras
+
     owns_client = coll is None
     if owns_client:
         client = MongoClient(MONGO_URI)

@@ -17,6 +17,10 @@ def main():
         "--spec", required=True, help="Spec field to research (e.g. resolution)"
     )
     research_parser.add_argument(
+        "--manufacturer",
+        help="Filter by manufacturer key(s), comma-separated (e.g. arecont,axis)",
+    )
+    research_parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Show what would be changed without writing to the database",

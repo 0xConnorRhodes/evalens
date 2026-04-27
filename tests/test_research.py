@@ -52,13 +52,15 @@ def _make_spreadsheet(rows, tmp_path=None):
     return path
 
 
-def _make_args(spreadsheet, spec="resolution"):
+def _make_args(spreadsheet, spec="resolution", manufacturer=None):
     class Args:
         pass
 
     args = Args()
     args.spreadsheet = spreadsheet
     args.spec = spec
+    args.dry_run = False
+    args.manufacturer = manufacturer
     return args
 
 
@@ -862,3 +864,206 @@ class TestCmdResearchMultiSpec:
         assert mongo_coll.find_one({"manufacturer": "axis"}).get("status") != "research"
         assert mongo_coll.find_one({"manufacturer": "hanwha"})["status"] == "research"
         assert mongo_coll.find_one({"manufacturer": "bosch"})["status"] == "research"
+
+
+class TestCmdResearchManufacturerFilter:
+    def test_single_manufacturer_filter(self, mongo_coll, tmp_path, capsys):
+        mongo_coll.insert_one({"manufacturer": "hanwha", "model": "XNO-8082R"})
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="form_factor", manufacturer="hanwha")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Filtered out 1 camera(s)" in output
+        assert mongo_coll.find_one({"manufacturer": "hanwha"})["status"] == "research"
+        assert mongo_coll.find_one({"manufacturer": "axis"}) is None
+
+    def test_manufacturer_filter_case_insensitive(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "Arecont Vision AV20175DN"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, manufacturer="Arecont")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        doc = mongo_coll.find_one({"manufacturer": "arecont"})
+        assert doc is not None
+        assert doc["status"] == "research"
+
+    def test_manufacturer_filter_no_cameras_match(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, manufacturer="arecont")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Filtered out 1 camera(s)" in output
+        assert mongo_coll.count_documents({}) == 0
+
+    def test_manufacturer_filter_unknown_exits(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, manufacturer="aercont")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            with pytest.raises(SystemExit):
+                cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Error: unknown manufacturer(s): aercont" in output
+        assert "Valid manufacturers:" in output
+        assert mongo_coll.count_documents({}) == 0
+
+    def test_manufacturer_filter_partial_unknown_exits(
+        self, mongo_coll, tmp_path, capsys
+    ):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, manufacturer="axis,foobarcorp")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            with pytest.raises(SystemExit):
+                cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Error: unknown manufacturer(s): foobarcorp" in output
+        assert mongo_coll.count_documents({}) == 0
+
+    def test_multiple_manufacturers_comma_separated(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+                ("Side", "Bosch FLEXIDOME 5100i"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, manufacturer="axis,bosch")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Filtered out 1 camera(s)" in output
+        assert mongo_coll.find_one({"manufacturer": "axis"}) is not None
+        assert mongo_coll.find_one({"manufacturer": "bosch"}) is not None
+        assert mongo_coll.find_one({"manufacturer": "hanwha"}) is None
+
+    def test_manufacturer_filter_with_existing_cameras(
+        self, mongo_coll, tmp_path, capsys
+    ):
+        mongo_coll.insert_one(
+            {"manufacturer": "arecont", "model": "AV20175DN", "form_factor": "dome"}
+        )
+        mongo_coll.insert_one({"manufacturer": "arecont", "model": "AV30165"})
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "Arecont Vision AV20175DN"),
+                ("Back", "Arecont Vision AV30165"),
+                ("Side", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="form_factor", manufacturer="arecont")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "1 cameras already have 'form_factor'" in output
+        assert "1 cameras not in database" not in output.replace("Filtered", "")
+        doc = mongo_coll.find_one({"manufacturer": "arecont", "model": "AV30165"})
+        assert doc["status"] == "research"
+        assert mongo_coll.find_one({"manufacturer": "axis"}) is None
+
+    def test_no_manufacturer_filter_processes_all(self, mongo_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        assert mongo_coll.count_documents({}) == 2
+
+    def test_manufacturer_filter_skipped_message(self, mongo_coll, tmp_path, capsys):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+                ("Side", "Bosch FLEXIDOME 5100i"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, manufacturer="axis")
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "Filtered out 2 camera(s)" in output
+        assert "hanwha XNO-8082R" in output
+        assert "bosch FLEXIDOME 5100i" in output
+
+    def test_manufacturer_filter_with_dry_run(self, mongo_coll, tmp_path, capsys):
+        mongo_coll.insert_one({"manufacturer": "arecont", "model": "AV20175DN"})
+
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Camera Make/Model"),
+                ("Front", "Arecont Vision AV20175DN"),
+                ("Back", "AXIS P3738-PLE"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path, spec="form_factor", manufacturer="arecont")
+        args.dry_run = True
+
+        with patch("builtins.input", side_effect=["y", "2"]):
+            cmd_research(args, coll=mongo_coll)
+
+        output = capsys.readouterr().out
+        assert "[DRY RUN]" in output
+        assert mongo_coll.find_one({"manufacturer": "arecont"}).get("status") is None

@@ -6,6 +6,7 @@ from collections import defaultdict
 from openpyxl import Workbook
 from pymongo import MongoClient
 
+from modules.calc_cc import calc_cc_summary
 from modules.camera_processing import (
     MONGO_COLL,
     MONGO_DB,
@@ -168,6 +169,7 @@ def cmd_bom(args, coll=None):
     ws_cc.append(cc_headers)
 
     cc_count = 0
+    cc_rows = []
     verkada_counts = defaultdict(int)
     unmapped = []
     match_log = []
@@ -210,6 +212,8 @@ def cmd_bom(args, coll=None):
             continue
 
         stream_count = _stream_count(form_factor)
+        stream_units = _stream_units(doc.get("resolution") if doc else None)
+        total_streams = count * stream_count
         ws_cc.append(
             [
                 manufacturer,
@@ -218,11 +222,19 @@ def cmd_bom(args, coll=None):
                 resolution,
                 form_factor,
                 stream_count,
-                _stream_units(doc.get("resolution") if doc else None),
-                count * stream_count,
+                stream_units,
+                total_streams,
             ]
         )
+        cc_rows.append({"total_streams": total_streams, "stream_units": stream_units})
         cc_count += 1
+
+    if cc_rows:
+        ws_cc.append([])
+        cc_summary = calc_cc_summary(cc_rows)
+        ws_cc.append(["CC Bom"])
+        ws_cc.append(["Camera Licenses", cc_summary["camera_licenses"]])
+        ws_cc.append(["CC700-16TB", cc_summary["cc700_16tb"]])
 
     if bom_type == 2:
         ws_vk = wb.create_sheet("Verkada Equivalents")

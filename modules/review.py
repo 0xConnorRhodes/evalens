@@ -90,7 +90,7 @@ def cmd_review(args, coll=None):
             elif resp == "y":
                 changed_specs = cam.get("changed", [])
                 update: dict = {
-                    "$set": {"status": "audited"},
+                    "$set": {"status": "audited", "to_research": []},
                     "$unset": {"changed": ""},
                 }
                 if changed_specs:

@@ -213,6 +213,35 @@ class TestEditTracksChangedFields:
         assert set(doc["audited"]) == {"resolution", "model"}
 
 
+class TestToResearchClearedOnAudit:
+    def test_to_research_cleared_when_audited(self, mongo_coll):
+        _insert_review_cam(
+            mongo_coll,
+            changed=["resolution"],
+            resolution={"megapixels": 2.0},
+            to_research=["resolution", "form_factor"],
+        )
+        _run_review(mongo_coll, ["y"])
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc.get("to_research") == []
+
+    def test_to_research_cleared_with_no_changed(self, mongo_coll):
+        _insert_review_cam(mongo_coll, to_research=["resolution"])
+        _run_review(mongo_coll, ["y"])
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc.get("to_research") == []
+
+    def test_to_research_not_cleared_on_skip(self, mongo_coll):
+        _insert_review_cam(
+            mongo_coll,
+            changed=["resolution"],
+            to_research=["resolution"],
+        )
+        _run_review(mongo_coll, ["n"])
+        doc = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        assert doc["to_research"] == ["resolution"]
+
+
 class TestSkipDoesNotAudit:
     def test_skip_leaves_no_audited_field(self, mongo_coll):
         _insert_review_cam(mongo_coll, changed=["resolution"])

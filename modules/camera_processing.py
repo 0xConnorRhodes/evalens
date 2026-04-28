@@ -1,5 +1,6 @@
 import csv
 import sys
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -313,7 +314,46 @@ def write_cameras_to_db(cameras, specs, coll, dry_run=False):
             print(f"\n{len(to_research)} cameras marked with status='research'")
 
 
+def _load_column_config():
+    path = Path.cwd() / "camdb.toml"
+    if not path.exists():
+        return None
+    try:
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+        return data.get("column_mapping")
+    except Exception:
+        return None
+
+
+def _save_column_config(combined, mfr_col, model_col):
+    path = Path.cwd() / "camdb.toml"
+    with open(path, "w") as f:
+        f.write("[column_mapping]\n")
+        if model_col is None:
+            f.write("combined = true\n")
+            f.write(f"column = {mfr_col + 1}\n")
+        else:
+            f.write("combined = false\n")
+            f.write(f"manufacturer_column = {mfr_col + 1}\n")
+            f.write(f"model_column = {model_col + 1}\n")
+
+
 def prompt_columns(headers, data_rows):
+    saved = _load_column_config()
+    if saved:
+        if saved.get("combined", False):
+            mfr_col = saved["column"] - 1
+            model_col = None
+            print(f"Using saved column config: combined column {saved['column']}")
+        else:
+            mfr_col = saved["manufacturer_column"] - 1
+            model_col = saved["model_column"] - 1
+            print(
+                f"Using saved column config: manufacturer={saved['manufacturer_column']}, model={saved['model_column']}"
+            )
+        return mfr_col, model_col
+
     print()
     display_table(headers, data_rows)
     print()
@@ -330,6 +370,8 @@ def prompt_columns(headers, data_rows):
     else:
         mfr_col = int(input("Select column number for manufacturer: ").strip()) - 1
         model_col = int(input("Select column number for model: ").strip()) - 1
+
+    _save_column_config(combined in ("y", "yes"), mfr_col, model_col)
 
     return mfr_col, model_col
 

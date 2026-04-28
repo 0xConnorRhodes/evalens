@@ -238,7 +238,7 @@ class TestCmdResearchCombinedColumn:
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
-                "resolution": "2MP",
+                "resolution": {"megapixels": 2.0},
             }
         )
 
@@ -332,7 +332,7 @@ class TestCmdResearchCombinedColumn:
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
-                "resolution": "2MP",
+                "resolution": {"megapixels": 2.0},
             }
         )
         mongo_coll.insert_one(
@@ -729,7 +729,7 @@ class TestCmdResearchMultiSpec:
             {
                 "manufacturer": "vivotek",
                 "model": "FD9387-HV",
-                "resolution": "5MP",
+                "resolution": {"megapixels": 5.0},
                 "form_factor": "dome",
             }
         )
@@ -756,7 +756,7 @@ class TestCmdResearchMultiSpec:
             {
                 "manufacturer": "vivotek",
                 "model": "FD9387-HV",
-                "resolution": "5MP",
+                "resolution": {"megapixels": 5.0},
             }
         )
 
@@ -804,7 +804,7 @@ class TestCmdResearchMultiSpec:
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
-                "resolution": "2MP",
+                "resolution": {"megapixels": 2.0},
                 "form_factor": None,
             }
         )
@@ -832,7 +832,7 @@ class TestCmdResearchMultiSpec:
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
-                "resolution": "2MP",
+                "resolution": {"megapixels": 2.0},
                 "form_factor": "dome",
             }
         )
@@ -840,7 +840,7 @@ class TestCmdResearchMultiSpec:
             {
                 "manufacturer": "hanwha",
                 "model": "XNO-8082R",
-                "resolution": "2MP",
+                "resolution": {"megapixels": 2.0},
             }
         )
 

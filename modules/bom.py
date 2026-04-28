@@ -1,7 +1,10 @@
 import csv
 import re
+import subprocess
 import sys
+from collections import defaultdict
 
+from openpyxl import Workbook
 from pymongo import MongoClient
 
 from modules.camera_processing import (
@@ -15,6 +18,7 @@ from modules.camera_processing import (
     prompt_columns,
     prompt_unmatched,
 )
+from modules.verkada_matcher import find_verkada_equivalent
 
 
 def _stream_count(form_factor):
@@ -26,11 +30,19 @@ def _stream_count(form_factor):
     return 1
 
 
+def _resolution_display(resolution):
+    if isinstance(resolution, dict):
+        mp = resolution.get("megapixels")
+        if mp is not None:
+            return int(mp) if mp == int(mp) else mp
+    return "NOT FOUND"
+
+
 def _stream_units(resolution):
-    match = re.match(r"([\d.]+)", str(resolution))
-    if match:
-        mp = float(match.group(1))
-        return 2 if mp > 5 else 1
+    if isinstance(resolution, dict):
+        mp = resolution.get("megapixels")
+        if mp is not None:
+            return 2 if mp > 5 else 1
     return 1
 
 
@@ -52,6 +64,50 @@ def _lookup_camera(coll, manufacturer, model):
     return doc
 
 
+BOM_TYPES = {
+    1: "Full Command Connector",
+    2: "Partial CC / Partial Equivalents",
+    3: "Verkada Equivalents",
+}
+
+
+def _prompt_bom_type():
+    print("\nSelect BOM type:")
+    for num, label in BOM_TYPES.items():
+        print(f"  {num}. {label}")
+    while True:
+        choice = input("\nEnter number: ").strip()
+        try:
+            choice = int(choice)
+            if choice in BOM_TYPES:
+                return choice
+        except ValueError:
+            pass
+        print(f"Invalid choice. Enter a number 1-{len(BOM_TYPES)}.")
+
+
+def _fzf_select_manufacturers(manufacturers):
+    input_text = "\n".join(sorted(manufacturers))
+    result = subprocess.run(
+        [
+            "fzf",
+            "--multi",
+            "--prompt",
+            "Select manufacturers to replace (TAB to multi-select): ",
+        ],
+        input=input_text,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 130:
+        print("\nCancelled.")
+        sys.exit(0)
+    if result.returncode != 0 or not result.stdout.strip():
+        print("\nNo manufacturers selected.")
+        sys.exit(0)
+    return set(result.stdout.strip().splitlines())
+
+
 def cmd_bom(args, coll=None):
     rows = load_spreadsheet(args.input_file)
 
@@ -68,6 +124,11 @@ def cmd_bom(args, coll=None):
 
     mfr_col, model_col = prompt_columns(headers, data_rows)
 
+    bom_type = _prompt_bom_type()
+    if bom_type == 3:
+        print(f"\n{BOM_TYPES[bom_type]} is not yet implemented.")
+        return
+
     cameras, unmatched, config = extract_cameras(
         data_rows, mfr_col, model_col, count=True
     )
@@ -78,6 +139,11 @@ def cmd_bom(args, coll=None):
     manufacturer_filter = getattr(args, "manufacturer", None)
     cameras = filter_by_manufacturer(cameras, manufacturer_filter, config)
 
+    excluded_manufacturers = set()
+    if bom_type == 2:
+        all_manufacturers = {mfr for mfr, _ in cameras}
+        excluded_manufacturers = _fzf_select_manufacturers(all_manufacturers)
+
     owns_client = coll is None
     if owns_client:
         client = MongoClient(MONGO_URI)
@@ -85,44 +151,145 @@ def cmd_bom(args, coll=None):
 
     output_path = args.output
 
-    with open(output_path, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(
-            [
-                "Manufacturer",
-                "Model",
-                "Count",
-                "Resolution",
-                "Form Factor",
-                "Stream Count",
-                "Stream Units",
-            ]
-        )
-        for (manufacturer, model), count in sorted(
-            cameras.items(), key=lambda x: -x[1]
-        ):
-            doc = _lookup_camera(coll, manufacturer, model)
-            if doc:
-                resolution = re.sub(r"MP$", "", str(doc.get("resolution", "")))
-                form_factor = doc.get("form_factor", "")
-                matched_model = doc.get("model", model)
-            else:
-                resolution = "NOT FOUND"
-                form_factor = "NOT FOUND"
-                matched_model = model
+    if bom_type == 1:
+        with open(output_path, "w", newline="") as f:
+            writer = csv.writer(f)
             writer.writerow(
                 [
-                    manufacturer,
-                    matched_model,
-                    count,
-                    resolution,
-                    form_factor,
-                    _stream_count(form_factor),
-                    _stream_units(doc.get("resolution", "") if doc else ""),
+                    "Manufacturer",
+                    "Model",
+                    "Count",
+                    "Resolution",
+                    "Form Factor",
+                    "Stream Count",
+                    "Stream Units",
                 ]
             )
+            for (manufacturer, model), count in sorted(
+                cameras.items(), key=lambda x: -x[1]
+            ):
+                doc = _lookup_camera(coll, manufacturer, model)
+                if doc:
+                    resolution = _resolution_display(doc.get("resolution"))
+                    form_factor = doc.get("form_factor", "")
+                    matched_model = doc.get("model", model)
+                else:
+                    resolution = "NOT FOUND"
+                    form_factor = "NOT FOUND"
+                    matched_model = model
+                writer.writerow(
+                    [
+                        manufacturer,
+                        matched_model,
+                        count,
+                        resolution,
+                        form_factor,
+                        _stream_count(form_factor),
+                        _stream_units(doc.get("resolution") if doc else None),
+                    ]
+                )
+
+        if owns_client:
+            client.close()
+
+        print(f"\nWrote {output_path} with {len(cameras)} unique camera models.")
+        return
+
+    wb = Workbook()
+    ws_cc = wb.active
+    ws_cc.title = "CC Cameras"
+
+    cc_headers = [
+        "Manufacturer",
+        "Model",
+        "Count",
+        "Resolution",
+        "Form Factor",
+        "Stream Count",
+        "Stream Units",
+    ]
+    ws_cc.append(cc_headers)
+
+    cc_count = 0
+    verkada_counts = defaultdict(int)
+    unmapped = []
+    match_log = []
+
+    for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
+        doc = _lookup_camera(coll, manufacturer, model)
+        if doc:
+            resolution = _resolution_display(doc.get("resolution"))
+            form_factor = doc.get("form_factor", "")
+            matched_model = doc.get("model", model)
+            environment = doc.get("environment")
+        else:
+            resolution = "NOT FOUND"
+            form_factor = "NOT FOUND"
+            matched_model = model
+            environment = None
+
+        if manufacturer in excluded_manufacturers:
+            verkada_doc = find_verkada_equivalent(
+                client[MONGO_DB]["verkada"],
+                form_factor,
+                doc.get("resolution") if doc else None,
+                environment,
+            )
+            if verkada_doc:
+                verkada_counts[verkada_doc["model"]] += count
+                key = f"{manufacturer} {matched_model}"
+                if key not in {m[0] for m in match_log}:
+                    match_log.append(
+                        (
+                            key,
+                            verkada_doc["model"],
+                            doc.get("datasheet", "") if doc else "",
+                        )
+                    )
+            else:
+                unmapped.append(
+                    f"{manufacturer} {matched_model} ({resolution}, {form_factor})"
+                )
+            continue
+
+        ws_cc.append(
+            [
+                manufacturer,
+                matched_model,
+                count,
+                resolution,
+                form_factor,
+                _stream_count(form_factor),
+                _stream_units(doc.get("resolution") if doc else None),
+            ]
+        )
+        cc_count += 1
+
+    ws_vk = wb.create_sheet("Verkada Equivalents")
+    vk_headers = ["Verkada Model", "Count"]
+    ws_vk.append(vk_headers)
+    for vk_model, vk_count in sorted(verkada_counts.items(), key=lambda x: -x[1]):
+        ws_vk.append([vk_model, vk_count])
+
+    if unmapped:
+        print("\nWarning: could not map the following to Verkada equivalents:")
+        for entry in unmapped:
+            print(f"  - {entry}")
+
+    if match_log:
+        print("\nVerkada Equivalent Mapping:")
+        for src, vk, ds in match_log:
+            print(f"\n  model: {src}")
+            print(f"  equivalent: {vk}")
+            print(f"  link: {ds}")
+
+    xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
+    wb.save(xlsx_path)
 
     if owns_client:
         client.close()
 
-    print(f"\nWrote {output_path} with {len(cameras)} unique camera models.")
+    print(
+        f"\nWrote {xlsx_path} with {cc_count} CC cameras "
+        f"and {len(verkada_counts)} Verkada models."
+    )

@@ -1,4 +1,3 @@
-import csv
 import re
 import subprocess
 import sys
@@ -150,50 +149,7 @@ def cmd_bom(args, coll=None):
         coll = client[MONGO_DB][MONGO_COLL]
 
     output_path = args.output
-
-    if bom_type == 1:
-        with open(output_path, "w", newline="") as f:
-            writer = csv.writer(f)
-            writer.writerow(
-                [
-                    "Manufacturer",
-                    "Model",
-                    "Count",
-                    "Resolution",
-                    "Form Factor",
-                    "Stream Count",
-                    "Stream Units",
-                ]
-            )
-            for (manufacturer, model), count in sorted(
-                cameras.items(), key=lambda x: -x[1]
-            ):
-                doc = _lookup_camera(coll, manufacturer, model)
-                if doc:
-                    resolution = _resolution_display(doc.get("resolution"))
-                    form_factor = doc.get("form_factor", "")
-                    matched_model = doc.get("model", model)
-                else:
-                    resolution = "NOT FOUND"
-                    form_factor = "NOT FOUND"
-                    matched_model = model
-                writer.writerow(
-                    [
-                        manufacturer,
-                        matched_model,
-                        count,
-                        resolution,
-                        form_factor,
-                        _stream_count(form_factor),
-                        _stream_units(doc.get("resolution") if doc else None),
-                    ]
-                )
-
-        if owns_client:
-            client.close()
-
-        print(f"\nWrote {output_path} with {len(cameras)} unique camera models.")
-        return
+    xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
 
     wb = Workbook()
     ws_cc = wb.active
@@ -207,6 +163,7 @@ def cmd_bom(args, coll=None):
         "Form Factor",
         "Stream Count",
         "Stream Units",
+        "Total Streams",
     ]
     ws_cc.append(cc_headers)
 
@@ -228,7 +185,7 @@ def cmd_bom(args, coll=None):
             matched_model = model
             environment = None
 
-        if manufacturer in excluded_manufacturers:
+        if bom_type == 2 and manufacturer in excluded_manufacturers:
             verkada_doc = find_verkada_equivalent(
                 client[MONGO_DB]["verkada"],
                 form_factor,
@@ -252,6 +209,7 @@ def cmd_bom(args, coll=None):
                 )
             continue
 
+        stream_count = _stream_count(form_factor)
         ws_cc.append(
             [
                 manufacturer,
@@ -259,17 +217,19 @@ def cmd_bom(args, coll=None):
                 count,
                 resolution,
                 form_factor,
-                _stream_count(form_factor),
+                stream_count,
                 _stream_units(doc.get("resolution") if doc else None),
+                count * stream_count,
             ]
         )
         cc_count += 1
 
-    ws_vk = wb.create_sheet("Verkada Equivalents")
-    vk_headers = ["Verkada Model", "Count"]
-    ws_vk.append(vk_headers)
-    for vk_model, vk_count in sorted(verkada_counts.items(), key=lambda x: -x[1]):
-        ws_vk.append([vk_model, vk_count])
+    if bom_type == 2:
+        ws_vk = wb.create_sheet("Verkada Equivalents")
+        vk_headers = ["Verkada Model", "Count"]
+        ws_vk.append(vk_headers)
+        for vk_model, vk_count in sorted(verkada_counts.items(), key=lambda x: -x[1]):
+            ws_vk.append([vk_model, vk_count])
 
     if unmapped:
         print("\nWarning: could not map the following to Verkada equivalents:")
@@ -283,13 +243,12 @@ def cmd_bom(args, coll=None):
             print(f"  equivalent: {vk}")
             print(f"  link: {ds}")
 
-    xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
     wb.save(xlsx_path)
 
     if owns_client:
         client.close()
 
-    print(
-        f"\nWrote {xlsx_path} with {cc_count} CC cameras "
-        f"and {len(verkada_counts)} Verkada models."
-    )
+    summary = f"\nWrote {xlsx_path} with {cc_count} camera models."
+    if bom_type == 2:
+        summary += f" and {len(verkada_counts)} Verkada models."
+    print(summary)

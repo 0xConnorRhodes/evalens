@@ -286,7 +286,7 @@ def write_cameras_to_db(cameras, specs, coll, dry_run=False):
             for mfr, model in existing_missing_spec:
                 coll.update_one(
                     {"manufacturer": mfr, "model": model},
-                    {"$set": {"status": "research"}},
+                    {"$set": {"status": "research", "to_research": specs}},
                 )
         to_research.extend(existing_missing_spec)
 
@@ -301,6 +301,7 @@ def write_cameras_to_db(cameras, specs, coll, dry_run=False):
                         "manufacturer": mfr,
                         "model": model,
                         "status": "research",
+                        "to_research": specs,
                     }
                 )
         to_research.extend(new_cameras)

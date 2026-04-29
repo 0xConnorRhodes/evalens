@@ -32,14 +32,27 @@ def _print_camera_info(cam, index, total):
         print("(No datasheet on file — verify manually)")
 
 
-def _print_changed_fields(cam):
+def _print_spec_summary(cam):
+    displayed = set()
     changed = cam.get("changed", [])
+    to_research = cam.get("to_research", [])
+
     if changed:
         print("\nChanged fields to verify:")
         for field in changed:
             val = cam.get(field, "(not set)")
             print(f"  {field}: \033[32m{val}\033[0m")
-    else:
+            displayed.add(field)
+
+    research_only = [f for f in to_research if f not in displayed]
+    if research_only:
+        print("\nResearched fields:")
+        for field in research_only:
+            val = cam.get(field, "(not set)")
+            print(f"  {field}: \033[32m{val}\033[0m")
+            displayed.add(field)
+
+    if not changed and not research_only:
         print("\n  (no changed fields recorded)")
 
 
@@ -72,7 +85,7 @@ def cmd_review(args, coll=None):
         subprocess.run(["pbcopy"], input=cam["model"].encode())
         print(f"Copied '{cam['model']}' to clipboard.")
 
-        _print_changed_fields(cam)
+        _print_spec_summary(cam)
 
         quit_session = False
         while True:
@@ -119,7 +132,7 @@ def cmd_review(args, coll=None):
                     coll.update_one({"_id": cam["_id"]}, {"$set": updates})
                     cam.update(updates)
                     _print_camera_info(cam, i, total)
-                    _print_changed_fields(cam)
+                    _print_spec_summary(cam)
                 else:
                     print("No changes detected.")
             else:

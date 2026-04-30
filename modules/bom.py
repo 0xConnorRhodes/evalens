@@ -255,7 +255,10 @@ def cmd_bom(args, coll=None):
         cc_summary = calc_cc_summary(cc_rows)
         ws_cc.append(["CC Bom"])
         ws_cc.append(["Camera Licenses", cc_summary["camera_licenses"]])
-        ws_cc.append(["CC700-16TB", cc_summary["cc700_16tb"]])
+        for sku, count in cc_summary["cc_counts"].items():
+            if count > 0:
+                ws_cc.append([sku, count])
+        ws_cc.append(["Leftover Stream Units", cc_summary["leftover_stream_units"]])
 
     if bom_type == 2:
         ws_vk = wb.create_sheet("Verkada Equivalents")

@@ -5,3 +5,4 @@ collection = "third_party"
 
 [output_files.bom]
 full_cc_bom = "full_cc_bom.xlsx"
+excluded_form_factors = ["speaker"]

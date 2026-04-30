@@ -185,7 +185,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         doc1 = mongo_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
@@ -208,7 +208,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         count = mongo_coll.count_documents(
@@ -228,7 +228,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({}) == 1
@@ -251,7 +251,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path, spec="resolution")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -275,7 +275,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path, spec="resolution")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -302,7 +302,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path, spec="resolution")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -321,7 +321,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             with pytest.raises(SystemExit):
                 cmd_research(args, coll=mongo_coll)
 
@@ -353,7 +353,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path, spec="resolution")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -385,7 +385,7 @@ class TestCmdResearchCombinedColumn:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         prod_count_after = prod_coll.estimated_document_count()
@@ -405,7 +405,7 @@ class TestCmdResearchSeparateColumns:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["n", "2", "3"]):
+        with patch("builtins.input", side_effect=["n", "2", "3", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({"manufacturer": "axis"}) == 1
@@ -421,7 +421,7 @@ class TestCmdResearchSeparateColumns:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["n", "2", "3"]):
+        with patch("builtins.input", side_effect=["n", "2", "3", "", ""]):
             with pytest.raises(SystemExit):
                 cmd_research(args, coll=mongo_coll)
 
@@ -443,7 +443,7 @@ class TestCmdResearchEdgeCases:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({}) == 0
@@ -548,7 +548,7 @@ class TestCmdResearchDescriptionStripping:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         doc1 = mongo_coll.find_one({"manufacturer": "axis"})
@@ -568,7 +568,7 @@ class TestCmdResearchDescriptionStripping:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["n", "2", "3"]):
+        with patch("builtins.input", side_effect=["n", "2", "3", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         doc1 = mongo_coll.find_one({"manufacturer": "axis"})
@@ -587,7 +587,7 @@ class TestCmdResearchDescriptionStripping:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         doc = mongo_coll.find_one({"manufacturer": "axis"})
@@ -604,7 +604,7 @@ class TestCmdResearchDescriptionStripping:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({"manufacturer": "axis"}) == 1
@@ -636,7 +636,7 @@ class TestCmdResearchGenericNames:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -656,7 +656,7 @@ class TestCmdResearchGenericNames:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["n", "2", "3"]):
+        with patch("builtins.input", side_effect=["n", "2", "3", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -674,7 +674,7 @@ class TestCmdResearchGenericNames:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({}) == 0
@@ -692,7 +692,7 @@ class TestCmdResearchGenericNames:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -710,7 +710,7 @@ class TestCmdResearchGenericNames:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -743,7 +743,7 @@ class TestCmdResearchMultiSpec:
         )
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -769,7 +769,7 @@ class TestCmdResearchMultiSpec:
         )
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -790,7 +790,7 @@ class TestCmdResearchMultiSpec:
         )
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -818,7 +818,7 @@ class TestCmdResearchMultiSpec:
         )
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -855,7 +855,7 @@ class TestCmdResearchMultiSpec:
         )
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -882,7 +882,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, spec="form_factor", manufacturer="hanwha")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -900,7 +900,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, manufacturer="Arecont")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         doc = mongo_coll.find_one({"manufacturer": "arecont"})
@@ -917,7 +917,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, manufacturer="arecont")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -934,7 +934,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, manufacturer="aercont")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             with pytest.raises(SystemExit):
                 cmd_research(args, coll=mongo_coll)
 
@@ -955,7 +955,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, manufacturer="axis,foobarcorp")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             with pytest.raises(SystemExit):
                 cmd_research(args, coll=mongo_coll)
 
@@ -975,7 +975,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, manufacturer="axis,bosch")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -1003,7 +1003,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, spec="form_factor", manufacturer="arecont")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -1024,7 +1024,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path)
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         assert mongo_coll.count_documents({}) == 2
@@ -1041,7 +1041,7 @@ class TestCmdResearchManufacturerFilter:
         )
         args = _make_args(sheet_path, manufacturer="axis")
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out
@@ -1063,7 +1063,7 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path, spec="form_factor", manufacturer="arecont")
         args.dry_run = True
 
-        with patch("builtins.input", side_effect=["y", "2"]):
+        with patch("builtins.input", side_effect=["y", "2", "", ""]):
             cmd_research(args, coll=mongo_coll)
 
         output = capsys.readouterr().out

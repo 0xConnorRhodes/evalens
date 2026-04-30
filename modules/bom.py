@@ -123,7 +123,9 @@ def cmd_bom(args, coll=None):
         print("Error: file has headers but no data rows")
         sys.exit(1)
 
-    mfr_col, model_col = prompt_columns(headers, data_rows)
+    mfr_col, model_col, _ip_col, _mac_col, input_mode = prompt_columns(
+        headers, data_rows
+    )
 
     bom_type = _prompt_bom_type()
     if bom_type == 3:
@@ -181,6 +183,14 @@ def cmd_bom(args, coll=None):
     match_log = []
     no_db_entry = {}
     spec_not_found = {}
+    omitted = []
+
+    excluded_ff = set(
+        ff.lower()
+        for ff in config.get("output_files", {})
+        .get("bom", {})
+        .get("excluded_form_factors", [])
+    )
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
         doc = _lookup_camera(coll, manufacturer, model)
@@ -232,9 +242,16 @@ def cmd_bom(args, coll=None):
                 )
             continue
 
+        if form_factor.lower() in excluded_ff:
+            omitted.append(f"{manufacturer} {matched_model}")
+            continue
+
         stream_count = _stream_count(form_factor)
         stream_units = _stream_units(doc.get("resolution") if doc else None)
-        total_streams = count * stream_count
+        if input_mode == "per-stream":
+            total_streams = count
+        else:
+            total_streams = count * stream_count
         ws_cc.append(
             [
                 manufacturer,
@@ -291,6 +308,11 @@ def cmd_bom(args, coll=None):
         print("\nNo database entry found for:")
         for mfr, model in sorted(no_db_entry):
             print(f"  - {mfr} {model}")
+
+    if omitted:
+        print("\nOmitted from BOM (excluded form factor):")
+        for entry in sorted(set(omitted)):
+            print(f"  - {entry}")
 
     wb.save(xlsx_path)
 

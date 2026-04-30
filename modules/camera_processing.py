@@ -1,6 +1,8 @@
 import csv
+import re
 import sys
 import tomllib
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -97,6 +99,33 @@ def strip_description(text, descriptions):
                     break
         if not matched:
             return text_stripped
+
+
+def _check_duplicates(data_rows, col_idx):
+    values = []
+    for row in data_rows:
+        val = str(row[col_idx] or "").strip()
+        if val:
+            values.append(val)
+    counts = Counter(values)
+    return {v: c for v, c in counts.items() if c > 1}
+
+
+def _extract_address(val):
+    ip_match = re.search(r"(\d+\.\d+\.\d+\.\d+)", str(val or ""))
+    if ip_match:
+        return ip_match.group(1)
+    return str(val or "").strip()
+
+
+def _check_address_duplicates(data_rows, col_idx):
+    values = []
+    for row in data_rows:
+        addr = _extract_address(row[col_idx])
+        if addr:
+            values.append(addr)
+    counts = Counter(values)
+    return {v: c for v, c in counts.items() if c > 1}
 
 
 def display_table(headers, data_rows, n=3):
@@ -327,17 +356,28 @@ def _load_column_config():
         return None
 
 
-def _save_column_config(combined, mfr_col, model_col):
+def _save_column_config(
+    combined, mfr_col, model_col, ip_col=None, mac_col=None, input_mode="per-camera"
+):
     path = Path.cwd() / "camdb.toml"
     with open(path, "w") as f:
         f.write("[column_mapping]\n")
-        if model_col is None:
+        if combined:
             f.write("combined = true\n")
             f.write(f"column = {mfr_col + 1}\n")
         else:
             f.write("combined = false\n")
             f.write(f"manufacturer_column = {mfr_col + 1}\n")
             f.write(f"model_column = {model_col + 1}\n")
+        if ip_col is not None:
+            f.write(f"ip_column = {ip_col + 1}\n")
+        else:
+            f.write('ip_column = "none"\n')
+        if mac_col is not None:
+            f.write(f"mac_column = {mac_col + 1}\n")
+        else:
+            f.write('mac_column = "none"\n')
+        f.write(f'input_mode = "{input_mode}"\n')
 
 
 def prompt_columns(headers, data_rows):
@@ -353,7 +393,27 @@ def prompt_columns(headers, data_rows):
             print(
                 f"Using saved column config: manufacturer={saved['manufacturer_column']}, model={saved['model_column']}"
             )
-        return mfr_col, model_col
+
+        ip_col = None
+        raw_ip = saved.get("ip_column")
+        if raw_ip and raw_ip != "none":
+            ip_col = raw_ip - 1
+            print(f"Using saved IP address column: {raw_ip}")
+        else:
+            print("IP address column: skipped")
+
+        mac_col = None
+        raw_mac = saved.get("mac_column")
+        if raw_mac and raw_mac != "none":
+            mac_col = raw_mac - 1
+            print(f"Using saved MAC address column: {raw_mac}")
+        else:
+            print("MAC address column: skipped")
+
+        input_mode = saved.get("input_mode", "per-camera")
+        print(f"Input mode: {input_mode}")
+
+        return mfr_col, model_col, ip_col, mac_col, input_mode
 
     print()
     display_table(headers, data_rows)
@@ -372,9 +432,56 @@ def prompt_columns(headers, data_rows):
         mfr_col = int(input("Select column number for manufacturer: ").strip()) - 1
         model_col = int(input("Select column number for model: ").strip()) - 1
 
-    _save_column_config(combined in ("y", "yes"), mfr_col, model_col)
+    ip_col = None
+    ip_input = input(
+        "Select column number for IP address (leave blank to skip): "
+    ).strip()
+    if ip_input:
+        ip_col = int(ip_input) - 1
 
-    return mfr_col, model_col
+    mac_col = None
+    mac_input = input(
+        "Select column number for MAC address (leave blank to skip): "
+    ).strip()
+    if mac_input:
+        mac_col = int(mac_input) - 1
+
+    input_mode = "per-camera"
+    has_dupes = False
+
+    if ip_col is not None:
+        ip_dupes = _check_address_duplicates(data_rows, ip_col)
+        if ip_dupes:
+            has_dupes = True
+            print(f"\nDuplicate IP addresses found ({len(ip_dupes)}):")
+            for ip, count in sorted(ip_dupes.items(), key=lambda x: -x[1]):
+                print(f"  {ip}: {count} occurrences")
+
+    if mac_col is not None:
+        mac_dupes = _check_duplicates(data_rows, mac_col)
+        if mac_dupes:
+            has_dupes = True
+            print(f"\nDuplicate MAC addresses found ({len(mac_dupes)}):")
+            for mac, count in sorted(mac_dupes.items(), key=lambda x: -x[1]):
+                print(f"  {mac}: {count} occurrences")
+
+    if has_dupes:
+        answer = (
+            input(
+                "\nIs this input sheet one line per-stream "
+                "(as opposed to one line per-camera)? [y/n]: "
+            )
+            .strip()
+            .lower()
+        )
+        if answer in ("y", "yes"):
+            input_mode = "per-stream"
+
+    _save_column_config(
+        combined in ("y", "yes"), mfr_col, model_col, ip_col, mac_col, input_mode
+    )
+
+    return mfr_col, model_col, ip_col, mac_col, input_mode
 
 
 def prompt_separate_columns(headers, data_rows):

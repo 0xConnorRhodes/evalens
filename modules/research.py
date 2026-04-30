@@ -26,7 +26,7 @@ def cmd_research(args, coll=None):
     headers = [str(h or "").strip() for h in rows[0]]
     data_rows = rows[1:]
 
-    mfr_col, model_col = prompt_columns(headers, data_rows)
+    mfr_col, model_col, _, _, _ = prompt_columns(headers, data_rows)
 
     cameras, unmatched, config = extract_cameras(data_rows, mfr_col, model_col)
 

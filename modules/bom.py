@@ -179,19 +179,34 @@ def cmd_bom(args, coll=None):
     verkada_counts = defaultdict(int)
     unmapped = []
     match_log = []
+    no_db_entry = {}
+    spec_not_found = {}
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
         doc = _lookup_camera(coll, manufacturer, model)
         if doc:
             resolution = _resolution_display(doc.get("resolution"))
-            form_factor = doc.get("form_factor", "")
+            form_factor = doc.get("form_factor") or ""
             matched_model = doc.get("model", model)
             environment = doc.get("environment")
+            missing = []
+            if resolution == "NOT FOUND":
+                missing.append("resolution")
+            if not doc.get("form_factor"):
+                missing.append("form_factor")
+            if missing:
+                key = (manufacturer, matched_model)
+                existing = spec_not_found.get(key, [])
+                for s in missing:
+                    if s not in existing:
+                        existing.append(s)
+                spec_not_found[key] = existing
         else:
             resolution = "NOT FOUND"
             form_factor = "NOT FOUND"
             matched_model = model
             environment = None
+            no_db_entry[(manufacturer, model)] = True
 
         if bom_type == 2 and manufacturer in excluded_manufacturers:
             verkada_doc = find_verkada_equivalent(
@@ -260,6 +275,19 @@ def cmd_bom(args, coll=None):
             print(f"\n  model: {src}")
             print(f"  equivalent: {vk}")
             print(f"  link: {ds}")
+
+    if spec_not_found:
+        print(
+            "\nSpecs not found (item exists in database but is missing specifications):"
+        )
+        for (mfr, model), missing in sorted(spec_not_found.items()):
+            specs = ", ".join(missing)
+            print(f"  - {mfr} {model}: missing {specs}")
+
+    if no_db_entry:
+        print("\nNo database entry found for:")
+        for mfr, model in sorted(no_db_entry):
+            print(f"  - {mfr} {model}")
 
     wb.save(xlsx_path)
 

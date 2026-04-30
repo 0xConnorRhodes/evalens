@@ -2,3 +2,6 @@
 uri = "***REMOVED***"
 database = "camdb"
 collection = "third_party"
+
+[output_files.bom]
+full_cc_bom = "full_cc_bom.xlsx"

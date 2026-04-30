@@ -18,6 +18,7 @@ from modules.camera_processing import (
     prompt_columns,
     prompt_unmatched,
 )
+from modules.config import load_config
 from modules.verkada_matcher import find_verkada_equivalent
 
 
@@ -150,7 +151,12 @@ def cmd_bom(args, coll=None):
         coll = client[MONGO_DB][MONGO_COLL]
 
     output_path = args.output
-    xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
+    config = load_config()
+    bom_output = config.get("output_files", {}).get("bom", {})
+    if bom_type == 1 and bom_output.get("full_cc_bom"):
+        xlsx_path = bom_output["full_cc_bom"]
+    else:
+        xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
 
     wb = Workbook()
     ws_cc = wb.active

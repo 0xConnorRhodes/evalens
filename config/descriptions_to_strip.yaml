@@ -19,3 +19,15 @@ descriptions:
   - Box Camera
   - Mic
   - IR
+  - (Custom)
+  - "[Custom]"
+  - ONVIF
+  - (16:9)
+  - (CH1)
+  - (CH2)
+  - (CH3)
+  - (CH4)
+  - (CH5)
+  - (CH5) - PTZ
+  - "{Custom}"
+  - (16:10)

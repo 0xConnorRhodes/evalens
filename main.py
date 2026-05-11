@@ -49,7 +49,14 @@ def main():
         help="Do not open the generated spreadsheet after creation",
     )
 
-    subparsers.add_parser("review", help="Audit cameras marked for review")
+    review_parser = subparsers.add_parser(
+        "review", help="Audit cameras marked for review"
+    )
+    review_parser.add_argument(
+        "-v",
+        action="store_true",
+        help="Review from camdb.verkada instead of camdb.third_party",
+    )
 
     argcomplete.autocomplete(parser)
 

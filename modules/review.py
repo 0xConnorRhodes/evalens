@@ -61,7 +61,8 @@ def cmd_review(args, coll=None):
     if owns_client:
         cfg = load_config()["mongodb"]
         client = MongoClient(cfg["uri"])
-        coll = client[cfg["database"]][cfg["collection"]]
+        collection_name = "verkada" if getattr(args, "v", False) else cfg["collection"]
+        coll = client[cfg["database"]][collection_name]
 
     cameras = list(coll.find({"status": "review"}))
     total = len(cameras)

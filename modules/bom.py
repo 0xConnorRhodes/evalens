@@ -133,6 +133,7 @@ def cmd_bom(args, coll=None):
 
     cc_count = 0
     cc_rows = []
+    rrman_rows = []
     verkada_counts = defaultdict(int)
     unmapped = []
     match_log = []
@@ -146,6 +147,17 @@ def cmd_bom(args, coll=None):
         .get("bom", {})
         .get("excluded_form_factors", [])
     )
+
+    detail_headers = [
+        "Manufacturer",
+        "Model",
+        "Count",
+        "Resolution",
+        "Form Factor",
+        "Stream Count",
+        "Stream Units",
+        "Total Streams",
+    ]
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
         doc = _lookup_camera(coll, manufacturer, model)
@@ -173,6 +185,13 @@ def cmd_bom(args, coll=None):
             environment = None
             no_db_entry[(manufacturer, model)] = True
 
+        stream_count = _stream_count(form_factor)
+        stream_units = _stream_units(doc.get("resolution") if doc else None)
+        if input_mode == "per-stream":
+            total_streams = count
+        else:
+            total_streams = count * stream_count
+
         if manufacturer.lower() in rrman_manufacturers:
             verkada_doc = find_verkada_equivalent(
                 client[MONGO_DB]["verkada"],
@@ -195,18 +214,24 @@ def cmd_bom(args, coll=None):
                 unmapped.append(
                     f"{manufacturer} {matched_model} ({resolution}, {form_factor})"
                 )
+            rrman_rows.append(
+                [
+                    manufacturer,
+                    matched_model,
+                    count,
+                    resolution,
+                    form_factor,
+                    stream_count,
+                    stream_units,
+                    total_streams,
+                ]
+            )
             continue
 
         if form_factor.lower() in excluded_ff:
             omitted.append(f"{manufacturer} {matched_model}")
             continue
 
-        stream_count = _stream_count(form_factor)
-        stream_units = _stream_units(doc.get("resolution") if doc else None)
-        if input_mode == "per-stream":
-            total_streams = count
-        else:
-            total_streams = count * stream_count
         ws_cc.append(
             [
                 manufacturer,
@@ -234,8 +259,11 @@ def cmd_bom(args, coll=None):
 
     if rrman_manufacturers:
         ws_vk = wb.create_sheet("Verkada Equivalents")
-        vk_headers = ["Verkada Model", "Count"]
-        ws_vk.append(vk_headers)
+        ws_vk.append(detail_headers)
+        for row in rrman_rows:
+            ws_vk.append(row)
+        ws_vk.append([])
+        ws_vk.append(["Verkada Model", "Count"])
         for vk_model, vk_count in sorted(verkada_counts.items(), key=lambda x: -x[1]):
             ws_vk.append([vk_model, vk_count])
 

@@ -1,4 +1,6 @@
+import os
 import re
+import subprocess
 import sys
 from collections import defaultdict
 
@@ -88,16 +90,21 @@ def cmd_bom(args, coll=None):
     print_camera_summary(cameras)
     prompt_unmatched(unmatched, cameras)
 
+    rrman_all = False
     rrman_manufacturers = set()
     if args.rrman:
-        requested = [m.strip().lower() for m in args.rrman.split(",") if m.strip()]
-        valid_keys = {k.lower() for k in config}
-        unknown = [m for m in requested if m not in valid_keys]
-        if unknown:
-            print(f"\nError: unknown manufacturer(s): {', '.join(unknown)}")
-            print(f"Valid manufacturers: {', '.join(sorted(valid_keys))}")
-            sys.exit(1)
-        rrman_manufacturers = set(requested)
+        raw = args.rrman.strip().lower()
+        if raw == "all":
+            rrman_all = True
+        else:
+            requested = [m.strip() for m in args.rrman.split(",") if m.strip()]
+            valid_keys = {k.lower() for k in config}
+            unknown = [m for m in requested if m not in valid_keys]
+            if unknown:
+                print(f"\nError: unknown manufacturer(s): {', '.join(unknown)}")
+                print(f"Valid manufacturers: {', '.join(sorted(valid_keys))}")
+                sys.exit(1)
+            rrman_manufacturers = set(requested)
 
     owns_client = coll is None
     if owns_client:
@@ -107,17 +114,15 @@ def cmd_bom(args, coll=None):
     output_path = args.output
     config = load_config()
     bom_output = config.get("output_files", {}).get("bom", {})
-    if rrman_manufacturers:
+    if rrman_all:
+        xlsx_path = "all_verkada_bom.xlsx"
+    elif rrman_manufacturers:
         mfr_suffix = "_".join(sorted(rrman_manufacturers))
         xlsx_path = f"hybrid_bom_cc_{mfr_suffix}_rr.xlsx"
     elif bom_output.get("full_cc_bom"):
         xlsx_path = bom_output["full_cc_bom"]
     else:
         xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
-
-    wb = Workbook()
-    ws_cc = wb.active
-    ws_cc.title = "CC Cameras"
 
     cc_headers = [
         "Manufacturer",
@@ -129,7 +134,17 @@ def cmd_bom(args, coll=None):
         "Stream Units",
         "Total Streams",
     ]
-    ws_cc.append(cc_headers)
+    vk_headers = cc_headers[:5] + ["Verkada Equivalent"]
+
+    wb = Workbook()
+    if rrman_all:
+        ws_vk = wb.active
+        ws_vk.title = "Verkada Equivalents"
+        ws_vk.append(vk_headers)
+    else:
+        ws_cc = wb.active
+        ws_cc.title = "CC Cameras"
+        ws_cc.append(cc_headers)
 
     cc_count = 0
     cc_rows = []
@@ -147,17 +162,6 @@ def cmd_bom(args, coll=None):
         .get("bom", {})
         .get("excluded_form_factors", [])
     )
-
-    detail_headers = [
-        "Manufacturer",
-        "Model",
-        "Count",
-        "Resolution",
-        "Form Factor",
-        "Stream Count",
-        "Stream Units",
-        "Total Streams",
-    ]
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
         doc = _lookup_camera(coll, manufacturer, model)
@@ -192,7 +196,7 @@ def cmd_bom(args, coll=None):
         else:
             total_streams = count * stream_count
 
-        if manufacturer.lower() in rrman_manufacturers:
+        if manufacturer.lower() in rrman_manufacturers or rrman_all:
             verkada_doc = find_verkada_equivalent(
                 client[MONGO_DB]["verkada"],
                 form_factor,
@@ -214,6 +218,7 @@ def cmd_bom(args, coll=None):
                 unmapped.append(
                     f"{manufacturer} {matched_model} ({resolution}, {form_factor})"
                 )
+            verkada_model = verkada_doc["model"] if verkada_doc else ""
             rrman_rows.append(
                 [
                     manufacturer,
@@ -221,9 +226,7 @@ def cmd_bom(args, coll=None):
                     count,
                     resolution,
                     form_factor,
-                    stream_count,
-                    stream_units,
-                    total_streams,
+                    verkada_model,
                 ]
             )
             continue
@@ -248,24 +251,38 @@ def cmd_bom(args, coll=None):
         cc_count += 1
 
     if cc_rows:
-        ws_cc.append([])
         cc_summary = calc_cc_summary(cc_rows)
-        ws_cc.append(["CC Bom"])
-        ws_cc.append(["Camera Licenses", cc_summary["camera_licenses"]])
+        r = 1
+        ws_cc.cell(row=r, column=10, value="CC Bom")
+        r += 1
+        ws_cc.cell(row=r, column=10, value="Camera Licenses")
+        ws_cc.cell(row=r, column=11, value=cc_summary["camera_licenses"])
+        r += 1
         for sku, count in cc_summary["cc_counts"].items():
             if count > 0:
-                ws_cc.append([sku, count])
-        ws_cc.append(["Leftover Stream Units", cc_summary["leftover_stream_units"]])
+                ws_cc.cell(row=r, column=10, value=sku)
+                ws_cc.cell(row=r, column=11, value=count)
+                r += 1
+        ws_cc.cell(row=r, column=10, value="Leftover Stream Units")
+        ws_cc.cell(row=r, column=11, value=cc_summary["leftover_stream_units"])
 
-    if rrman_manufacturers:
-        ws_vk = wb.create_sheet("Verkada Equivalents")
-        ws_vk.append(detail_headers)
-        for row in rrman_rows:
-            ws_vk.append(row)
-        ws_vk.append([])
-        ws_vk.append(["Verkada Model", "Count"])
+    if rrman_manufacturers or rrman_all:
+        if rrman_all:
+            ws_vk = wb.active
+            for row in rrman_rows:
+                ws_vk.append(row)
+        else:
+            ws_vk = wb.create_sheet("Verkada Equivalents")
+            ws_vk.append(vk_headers)
+            for row in rrman_rows:
+                ws_vk.append(row)
+        ws_vk.cell(row=1, column=8, value="Verkada Model")
+        ws_vk.cell(row=1, column=9, value="Count")
+        r = 2
         for vk_model, vk_count in sorted(verkada_counts.items(), key=lambda x: -x[1]):
-            ws_vk.append([vk_model, vk_count])
+            ws_vk.cell(row=r, column=8, value=vk_model)
+            ws_vk.cell(row=r, column=9, value=vk_count)
+            r += 1
 
     if unmapped:
         print("\nWarning: could not map the following to Verkada equivalents:")
@@ -302,7 +319,13 @@ def cmd_bom(args, coll=None):
     if owns_client:
         client.close()
 
-    summary = f"\nWrote {xlsx_path} with {cc_count} camera models."
-    if rrman_manufacturers:
-        summary += f" and {len(verkada_counts)} Verkada models."
+    if rrman_all:
+        summary = f"\nWrote {xlsx_path} with {len(verkada_counts)} Verkada models."
+    else:
+        summary = f"\nWrote {xlsx_path} with {cc_count} camera models."
+        if rrman_manufacturers:
+            summary += f" and {len(verkada_counts)} Verkada models."
     print(summary)
+
+    if not args.no_open:
+        subprocess.run(["open", xlsx_path])

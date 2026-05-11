@@ -40,7 +40,13 @@ def main():
     )
     bom_parser.add_argument(
         "--rrman",
-        help="Replace manufacturers with Verkada equivalents, comma-separated (e.g. arecont,axis)",
+        "-r",
+        help="Replace manufacturers with Verkada equivalents, comma-separated (e.g. arecont,axis), or 'all' for all manufacturers",
+    )
+    bom_parser.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Do not open the generated spreadsheet after creation",
     )
 
     subparsers.add_parser("review", help="Audit cameras marked for review")

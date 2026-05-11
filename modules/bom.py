@@ -1,5 +1,4 @@
 import re
-import subprocess
 import sys
 from collections import defaultdict
 
@@ -12,7 +11,6 @@ from modules.camera_processing import (
     MONGO_DB,
     MONGO_URI,
     extract_cameras,
-    filter_by_manufacturer,
     load_spreadsheet,
     print_camera_summary,
     prompt_columns,
@@ -65,50 +63,6 @@ def _lookup_camera(coll, manufacturer, model):
     return doc
 
 
-BOM_TYPES = {
-    1: "Full Command Connector",
-    2: "Partial CC / Partial Equivalents",
-    3: "Verkada Equivalents",
-}
-
-
-def _prompt_bom_type():
-    print("\nSelect BOM type:")
-    for num, label in BOM_TYPES.items():
-        print(f"  {num}. {label}")
-    while True:
-        choice = input("\nEnter number: ").strip()
-        try:
-            choice = int(choice)
-            if choice in BOM_TYPES:
-                return choice
-        except ValueError:
-            pass
-        print(f"Invalid choice. Enter a number 1-{len(BOM_TYPES)}.")
-
-
-def _fzf_select_manufacturers(manufacturers):
-    input_text = "\n".join(sorted(manufacturers))
-    result = subprocess.run(
-        [
-            "fzf",
-            "--multi",
-            "--prompt",
-            "Select manufacturers to replace (TAB to multi-select): ",
-        ],
-        input=input_text,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode == 130:
-        print("\nCancelled.")
-        sys.exit(0)
-    if result.returncode != 0 or not result.stdout.strip():
-        print("\nNo manufacturers selected.")
-        sys.exit(0)
-    return set(result.stdout.strip().splitlines())
-
-
 def cmd_bom(args, coll=None):
     rows = load_spreadsheet(args.input_file)
 
@@ -127,11 +81,6 @@ def cmd_bom(args, coll=None):
         headers, data_rows
     )
 
-    bom_type = _prompt_bom_type()
-    if bom_type == 3:
-        print(f"\n{BOM_TYPES[bom_type]} is not yet implemented.")
-        return
-
     cameras, unmatched, config = extract_cameras(
         data_rows, mfr_col, model_col, count=True
     )
@@ -139,13 +88,16 @@ def cmd_bom(args, coll=None):
     print_camera_summary(cameras)
     prompt_unmatched(unmatched, cameras)
 
-    manufacturer_filter = getattr(args, "manufacturer", None)
-    cameras = filter_by_manufacturer(cameras, manufacturer_filter, config)
-
-    excluded_manufacturers = set()
-    if bom_type == 2:
-        all_manufacturers = {mfr for mfr, _ in cameras}
-        excluded_manufacturers = _fzf_select_manufacturers(all_manufacturers)
+    rrman_manufacturers = set()
+    if args.rrman:
+        requested = [m.strip().lower() for m in args.rrman.split(",") if m.strip()]
+        valid_keys = {k.lower() for k in config}
+        unknown = [m for m in requested if m not in valid_keys]
+        if unknown:
+            print(f"\nError: unknown manufacturer(s): {', '.join(unknown)}")
+            print(f"Valid manufacturers: {', '.join(sorted(valid_keys))}")
+            sys.exit(1)
+        rrman_manufacturers = set(requested)
 
     owns_client = coll is None
     if owns_client:
@@ -155,7 +107,10 @@ def cmd_bom(args, coll=None):
     output_path = args.output
     config = load_config()
     bom_output = config.get("output_files", {}).get("bom", {})
-    if bom_type == 1 and bom_output.get("full_cc_bom"):
+    if rrman_manufacturers:
+        mfr_suffix = "_".join(sorted(rrman_manufacturers))
+        xlsx_path = f"hybrid_bom_cc_{mfr_suffix}_rr.xlsx"
+    elif bom_output.get("full_cc_bom"):
         xlsx_path = bom_output["full_cc_bom"]
     else:
         xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
@@ -218,7 +173,7 @@ def cmd_bom(args, coll=None):
             environment = None
             no_db_entry[(manufacturer, model)] = True
 
-        if bom_type == 2 and manufacturer in excluded_manufacturers:
+        if manufacturer.lower() in rrman_manufacturers:
             verkada_doc = find_verkada_equivalent(
                 client[MONGO_DB]["verkada"],
                 form_factor,
@@ -277,7 +232,7 @@ def cmd_bom(args, coll=None):
                 ws_cc.append([sku, count])
         ws_cc.append(["Leftover Stream Units", cc_summary["leftover_stream_units"]])
 
-    if bom_type == 2:
+    if rrman_manufacturers:
         ws_vk = wb.create_sheet("Verkada Equivalents")
         vk_headers = ["Verkada Model", "Count"]
         ws_vk.append(vk_headers)
@@ -320,6 +275,6 @@ def cmd_bom(args, coll=None):
         client.close()
 
     summary = f"\nWrote {xlsx_path} with {cc_count} camera models."
-    if bom_type == 2:
+    if rrman_manufacturers:
         summary += f" and {len(verkada_counts)} Verkada models."
     print(summary)

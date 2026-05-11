@@ -39,8 +39,8 @@ def main():
         help="Output CSV path (default: camera_summary.csv)",
     )
     bom_parser.add_argument(
-        "--manufacturer",
-        help="Filter by manufacturer key(s), comma-separated (e.g. arecont,axis)",
+        "--rrman",
+        help="Replace manufacturers with Verkada equivalents, comma-separated (e.g. arecont,axis)",
     )
 
     subparsers.add_parser("review", help="Audit cameras marked for review")

@@ -129,12 +129,13 @@ def cmd_bom(args, coll=None):
         "Model",
         "Count",
         "Resolution",
+        "Environment",
         "Form Factor",
         "Stream Count",
         "Stream Units",
         "Total Streams",
     ]
-    vk_headers = cc_headers[:5] + ["Verkada Equivalent"]
+    vk_headers = cc_headers[:6] + ["Verkada Equivalent"]
 
     wb = Workbook()
     if rrman_all:
@@ -226,6 +227,7 @@ def cmd_bom(args, coll=None):
                     matched_model,
                     count,
                     resolution,
+                    environment or "",
                     form_factor,
                     verkada_model,
                 ]
@@ -242,6 +244,7 @@ def cmd_bom(args, coll=None):
                 matched_model,
                 count,
                 resolution,
+                environment or "",
                 form_factor,
                 stream_count,
                 stream_units,
@@ -254,18 +257,18 @@ def cmd_bom(args, coll=None):
     if cc_rows:
         cc_summary = calc_cc_summary(cc_rows)
         r = 1
-        ws_cc.cell(row=r, column=10, value="CC Bom")
+        ws_cc.cell(row=r, column=11, value="CC Bom")
         r += 1
-        ws_cc.cell(row=r, column=10, value="Camera Licenses")
-        ws_cc.cell(row=r, column=11, value=cc_summary["camera_licenses"])
+        ws_cc.cell(row=r, column=11, value="Camera Licenses")
+        ws_cc.cell(row=r, column=12, value=cc_summary["camera_licenses"])
         r += 1
         for sku, count in cc_summary["cc_counts"].items():
             if count > 0:
-                ws_cc.cell(row=r, column=10, value=sku)
-                ws_cc.cell(row=r, column=11, value=count)
+                ws_cc.cell(row=r, column=11, value=sku)
+                ws_cc.cell(row=r, column=12, value=count)
                 r += 1
-        ws_cc.cell(row=r, column=10, value="Leftover Stream Units")
-        ws_cc.cell(row=r, column=11, value=cc_summary["leftover_stream_units"])
+        ws_cc.cell(row=r, column=11, value="Leftover Stream Units")
+        ws_cc.cell(row=r, column=12, value=cc_summary["leftover_stream_units"])
 
     if rrman_manufacturers or rrman_all:
         if rrman_all:
@@ -277,12 +280,12 @@ def cmd_bom(args, coll=None):
             ws_vk.append(vk_headers)
             for row in rrman_rows:
                 ws_vk.append(row)
-        ws_vk.cell(row=1, column=8, value="Verkada Model")
-        ws_vk.cell(row=1, column=9, value="Count")
+        ws_vk.cell(row=1, column=9, value="Verkada Model")
+        ws_vk.cell(row=1, column=10, value="Count")
         r = 2
         for vk_model, vk_count in sorted(verkada_counts.items(), key=lambda x: -x[1]):
-            ws_vk.cell(row=r, column=8, value=vk_model)
-            ws_vk.cell(row=r, column=9, value=vk_count)
+            ws_vk.cell(row=r, column=9, value=vk_model)
+            ws_vk.cell(row=r, column=10, value=vk_count)
             r += 1
 
     if unmapped:

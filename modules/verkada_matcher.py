@@ -17,14 +17,14 @@ def _get_megapixels(resolution):
     return None
 
 
-def _round_up_resolution(mp, available_mp):
+def _resolve_resolution(mp, available_mp):
     if mp is None or not available_mp:
         return None
     tiers = sorted(available_mp)
     for avail in tiers:
         if avail >= mp:
             return avail
-    return None
+    return tiers[-1]
 
 
 def extract_channel_count(ff):
@@ -44,7 +44,7 @@ def find_verkada_equivalent(
 
     ff = form_factor.strip().lower()
 
-    base_query = {"latest": True, "form_factor": ff}
+    base_query = {"latest": True, "skip": {"$ne": True}, "form_factor": ff}
     channel_count = extract_channel_count(ff)
     if channel_count is not None:
         base_query["lens_count"] = channel_count
@@ -81,7 +81,7 @@ def find_verkada_equivalent(
     if not available_mp:
         return None
 
-    target_mp = _round_up_resolution(mp, available_mp)
+    target_mp = _resolve_resolution(mp, available_mp)
     if target_mp is None:
         return None
 

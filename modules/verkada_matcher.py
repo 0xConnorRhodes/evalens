@@ -1,19 +1,5 @@
 import re
-
-VERKADA_RESOLUTIONS_MP = [3.0, 5.0, 8.0]
-
-FORM_FACTOR_ALIASES = {
-    "bullet": "bullet",
-    "dome": "dome",
-    "mini dome": "dome",
-    "mini-dome": "dome",
-    "flush mount dome": "dome",
-    "fisheye dome": "dome",
-    "fisheye": "dome",
-    "2 lens multisensor": "multisensor",
-    "3 lens multisensor": "multisensor",
-    "4 lens multisensor": "multisensor",
-}
+import warnings
 
 
 def _get_megapixels(resolution):
@@ -31,20 +17,14 @@ def _get_megapixels(resolution):
     return None
 
 
-def round_resolution(mp, available_mp=None):
-    if mp is None:
+def _round_up_resolution(mp, available_mp):
+    if mp is None or not available_mp:
         return None
-    tiers = sorted(available_mp) if available_mp else sorted(VERKADA_RESOLUTIONS_MP)
+    tiers = sorted(available_mp)
     for avail in tiers:
         if avail >= mp:
             return avail
-    return tiers[-1]
-
-
-def normalize_form_factor(ff):
-    if not ff:
-        return None
-    return FORM_FACTOR_ALIASES.get(ff.strip().lower())
+    return None
 
 
 def extract_channel_count(ff):
@@ -56,25 +36,44 @@ def extract_channel_count(ff):
     return None
 
 
-def find_verkada_equivalent(verkada_coll, form_factor, resolution, environment=None):
-    verkada_ff = normalize_form_factor(form_factor)
-    if verkada_ff is None:
+def find_verkada_equivalent(
+    verkada_coll, form_factor, resolution, environment=None, lens_type=None
+):
+    if not form_factor:
+        return None
+
+    ff = form_factor.strip().lower()
+
+    base_query = {"latest": True, "form_factor": ff}
+    channel_count = extract_channel_count(ff)
+    if channel_count is not None:
+        base_query["lens_count"] = channel_count
+
+    ff_candidates = list(verkada_coll.find(base_query))
+    if not ff_candidates and "lens_count" in base_query:
+        del base_query["lens_count"]
+        ff_candidates = list(verkada_coll.find(base_query))
+
+    if not ff_candidates:
+        warnings.warn(f"No Verkada equivalent for form factor: '{form_factor}'")
         return None
 
     mp = _get_megapixels(resolution)
 
-    base_query = {"form_factor": verkada_ff}
-    channel_count = extract_channel_count(form_factor)
-    if channel_count is not None:
-        base_query["channel_count"] = channel_count
+    if environment:
+        env_matches = [c for c in ff_candidates if c.get("environment") == environment]
+        if env_matches:
+            ff_candidates = env_matches
 
-    ff_candidates = list(verkada_coll.find(base_query))
-    if not ff_candidates and "channel_count" in base_query:
-        del base_query["channel_count"]
-        ff_candidates = list(verkada_coll.find(base_query))
-
-    if not ff_candidates:
-        return None
+    if lens_type:
+        lt = lens_type.strip().lower()
+        lt_matches = [c for c in ff_candidates if c.get("lens_type") == lt]
+        if lt_matches:
+            ff_candidates = lt_matches
+        else:
+            no_lt = [c for c in ff_candidates if not c.get("lens_type")]
+            if no_lt:
+                ff_candidates = no_lt
 
     available_mp = sorted(
         {_get_megapixels(c.get("resolution")) for c in ff_candidates} - {None}
@@ -82,7 +81,7 @@ def find_verkada_equivalent(verkada_coll, form_factor, resolution, environment=N
     if not available_mp:
         return None
 
-    target_mp = round_resolution(mp, available_mp)
+    target_mp = _round_up_resolution(mp, available_mp)
     if target_mp is None:
         return None
 
@@ -93,15 +92,4 @@ def find_verkada_equivalent(verkada_coll, form_factor, resolution, environment=N
     if not candidates:
         return None
 
-    has_env_variety = len({c.get("environment") for c in candidates}) > 1
-
-    if has_env_variety and environment:
-        env_matches = [c for c in candidates if c.get("environment") == environment]
-        if env_matches:
-            return env_matches[0]
-
-    if not environment or not has_env_variety:
-        return candidates[0]
-
-    outdoor_matches = [c for c in candidates if c.get("environment") == "outdoor"]
-    return outdoor_matches[0] if outdoor_matches else candidates[0]
+    return candidates[0]

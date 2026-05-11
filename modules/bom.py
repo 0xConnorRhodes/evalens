@@ -202,6 +202,7 @@ def cmd_bom(args, coll=None):
                 form_factor,
                 doc.get("resolution") if doc else None,
                 environment,
+                doc.get("lens_type") if doc else None,
             )
             if verkada_doc:
                 verkada_counts[verkada_doc["model"]] += count
@@ -288,13 +289,6 @@ def cmd_bom(args, coll=None):
         print("\nWarning: could not map the following to Verkada equivalents:")
         for entry in unmapped:
             print(f"  - {entry}")
-
-    if match_log:
-        print("\nVerkada Equivalent Mapping:")
-        for src, vk, ds in match_log:
-            print(f"\n  model: {src}")
-            print(f"  equivalent: {vk}")
-            print(f"  link: {ds}")
 
     if spec_not_found:
         print(

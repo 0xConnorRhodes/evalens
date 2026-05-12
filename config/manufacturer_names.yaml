@@ -43,6 +43,7 @@ avigilon:
   name: avigilon
   alternate_names:
   - Avigilon
+  - Avigilon (ONVIF)
 triton:
   name: triton
   alternate_names:

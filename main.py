@@ -3,11 +3,15 @@ import argparse
 import argcomplete
 
 from modules.bom import cmd_bom
+from modules.config import load_config
 from modules.research import cmd_research
 from modules.review import cmd_review
 
 
 def main():
+    cfg = load_config()
+    default_specs = ",".join(cfg.get("research", {}).get("default_specs", []))
+
     parser = argparse.ArgumentParser(prog="camdb")
     subparsers = parser.add_subparsers(dest="command")
 
@@ -15,7 +19,9 @@ def main():
         "research", help="Research camera specs from a spreadsheet"
     )
     research_parser.add_argument(
-        "--spec", required=True, help="Spec field to research (e.g. resolution)"
+        "--spec",
+        default=default_specs,
+        help="Specs to research, comma-separated (default: from config)",
     )
     research_parser.add_argument(
         "--manufacturer",

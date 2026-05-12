@@ -147,7 +147,7 @@ def display_table(headers, data_rows, n=3):
         print(f"\n  ... ({total - n} more rows)")
 
 
-def extract_cameras(rows, mfr_col, model_col, count=False):
+def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None):
     config = load_manufacturer_config()
     generic_names = load_generic_names_config()
     generic_lower = {gn.lower() for gn in generic_names}
@@ -198,16 +198,23 @@ def extract_cameras(rows, mfr_col, model_col, count=False):
             print(f"  - {desc}")
 
     cameras = {}
-    unmatched = set()
+    unmatched = []
 
-    for row in filtered_rows:
+    for idx, row in enumerate(filtered_rows):
         if model_col is None:
             raw = str(row[mfr_col] or "").strip()
             if not raw:
                 continue
             manufacturer, model = match_manufacturer(raw, config)
             if manufacturer is None:
-                unmatched.add(raw)
+                unmatched.append(
+                    {
+                        "file": filepath,
+                        "row": idx + 2,
+                        "value": raw,
+                        "full_row": row,
+                    }
+                )
                 continue
             model = strip_description(model, descriptions)
         else:
@@ -217,7 +224,14 @@ def extract_cameras(rows, mfr_col, model_col, count=False):
                 continue
             manufacturer, _ = match_manufacturer(raw_mfr, config)
             if manufacturer is None:
-                unmatched.add(raw_mfr)
+                unmatched.append(
+                    {
+                        "file": filepath,
+                        "row": idx + 2,
+                        "value": raw_mfr,
+                        "full_row": row,
+                    }
+                )
                 continue
             model = strip_description(raw_model, descriptions)
 
@@ -247,9 +261,19 @@ def print_camera_summary(cameras):
 def prompt_unmatched(unmatched, cameras):
     if not unmatched:
         return
-    print(f"\nWarning: could not match manufacturers for:")
-    for u in sorted(unmatched):
-        print(f"  {u}")
+    unique_values = sorted({u["value"] for u in unmatched})
+    print(
+        f"\nWarning: could not match manufacturers for {len(unique_values)} value(s):"
+    )
+    for val in unique_values:
+        entries = [u for u in unmatched if u["value"] == val]
+        print(f'\n  "{val}"')
+        for entry in entries:
+            file_label = entry["file"] or "(unknown file)"
+            row_label = entry["row"]
+            row_data = entry["full_row"]
+            row_str = " | ".join(str(c or "") for c in row_data)
+            print(f"    {file_label}, row {row_label}: {row_str}")
     if not cameras:
         sys.exit(1)
     answer = (

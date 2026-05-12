@@ -3,6 +3,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 from openpyxl import Workbook
 from pymongo import MongoClient
@@ -84,7 +85,11 @@ def cmd_bom(args, coll=None):
     )
 
     cameras, unmatched, config = extract_cameras(
-        data_rows, mfr_col, model_col, count=True
+        data_rows,
+        mfr_col,
+        model_col,
+        count=True,
+        filepath=Path(args.input_file).name,
     )
 
     print_camera_summary(cameras)

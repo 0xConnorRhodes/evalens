@@ -59,7 +59,7 @@ def _make_args(spreadsheet, spec="resolution", manufacturer=None):
         pass
 
     args = Args()
-    args.spreadsheet = spreadsheet
+    args.spreadsheets = [spreadsheet]
     args.spec = spec
     args.dry_run = False
     args.manufacturer = manufacturer

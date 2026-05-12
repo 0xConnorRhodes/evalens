@@ -28,11 +28,14 @@ def main():
         help="Filter by manufacturer key(s), comma-separated (e.g. arecont,axis)",
     )
     research_parser.add_argument(
+        "-d",
         "--dry-run",
         action="store_true",
         help="Show what would be changed without writing to the database",
     )
-    research_parser.add_argument("spreadsheet", help="Path to spreadsheet file")
+    research_parser.add_argument(
+        "spreadsheets", nargs="+", help="Path to spreadsheet file(s) (supports globs)"
+    )
 
     bom_parser = subparsers.add_parser(
         "bom", help="Generate a camera summary CSV from a BOM spreadsheet"

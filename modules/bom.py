@@ -68,7 +68,7 @@ def _lookup_camera(coll, manufacturer, model):
     return doc
 
 
-def _process_single_bom(input_file, output_path, rrman_arg, no_open, coll, client):
+def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open, coll, client):
     rows = load_spreadsheet(input_file)
 
     if not rows:
@@ -159,6 +159,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, no_open, coll, clien
     no_db_entry = {}
     spec_not_found = {}
     omitted = []
+    has_encoders = False
 
     excluded_ff = set(
         ff.lower()
@@ -192,6 +193,14 @@ def _process_single_bom(input_file, output_path, rrman_arg, no_open, coll, clien
             matched_model = model
             environment = None
             no_db_entry[(manufacturer, model)] = True
+
+        is_encoder = "encoder" in form_factor.lower()
+        if is_encoder:
+            has_encoders = True
+            if encoder_arg is not None:
+                resolution = _resolution_display({"megapixels": encoder_arg})
+                if doc:
+                    doc["resolution"] = {"megapixels": encoder_arg}
 
         stream_count = _stream_count(form_factor)
         stream_units = _stream_units(doc.get("resolution") if doc else None)
@@ -314,6 +323,13 @@ def _process_single_bom(input_file, output_path, rrman_arg, no_open, coll, clien
         for entry in sorted(set(omitted)):
             print(f"  - {entry}")
 
+    if has_encoders and encoder_arg is None:
+        print(
+            "\nWarning: encoder devices detected but --encoder was not specified. "
+            "Encoder resolutions will use database values. "
+            "Use --encoder <megapixels> to override."
+        )
+
     wb.save(xlsx_path)
 
     if rrman_all:
@@ -340,7 +356,7 @@ def cmd_bom(args, coll=None, client=None):
             client = MongoClient(MONGO_URI)
             coll = client[MONGO_DB][MONGO_COLL]
         _process_single_bom(
-            str(input_path), output, args.rrman, args.no_open, coll, client
+            str(input_path), output, args.rrman, args.encoder, args.no_open, coll, client
         )
         if owns_client:
             client.close()
@@ -364,7 +380,7 @@ def cmd_bom(args, coll=None, client=None):
             output = str(bom_dir / xlsx_file.name)
             print(f"--- {xlsx_file.name} ---")
             _process_single_bom(
-                str(xlsx_file), output, args.rrman, True, coll, client
+                str(xlsx_file), output, args.rrman, args.encoder, True, coll, client
             )
             print()
 

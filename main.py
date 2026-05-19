@@ -56,6 +56,11 @@ def main():
         help="Replace manufacturers with Verkada equivalents, comma-separated (e.g. arecont,axis), or 'all' for all manufacturers",
     )
     bom_parser.add_argument(
+        "--encoder",
+        type=float,
+        help="Megapixels to use as resolution for all encoder devices",
+    )
+    bom_parser.add_argument(
         "--no-open",
         action="store_true",
         help="Do not open the generated spreadsheet after creation",

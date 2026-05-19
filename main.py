@@ -38,14 +38,17 @@ def main():
     )
 
     bom_parser = subparsers.add_parser(
-        "bom", help="Generate a camera summary CSV from a BOM spreadsheet"
+        "bom", help="Generate a camera summary spreadsheet from BOM spreadsheet(s)"
     )
-    bom_parser.add_argument("input_file", help="Path to CSV or XLSX file")
+    bom_parser.add_argument(
+        "input_path",
+        help="Path to a single XLSX file or a folder of XLSX files",
+    )
     bom_parser.add_argument(
         "--output",
         "-o",
-        default="camera_summary.csv",
-        help="Output CSV path (default: camera_summary.csv)",
+        default=None,
+        help="Output path (only used for single file mode; default: <input_name>.xlsx)",
     )
     bom_parser.add_argument(
         "--rrman",

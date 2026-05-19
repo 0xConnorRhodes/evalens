@@ -27,6 +27,8 @@ def _stream_count(form_factor):
     ff = form_factor.lower()
     if "4 lens" in ff:
         return 4
+    if "3 lens" in ff:
+        return 3
     if "2 lens" in ff:
         return 2
     return 1
@@ -66,30 +68,30 @@ def _lookup_camera(coll, manufacturer, model):
     return doc
 
 
-def cmd_bom(args, coll=None):
-    rows = load_spreadsheet(args.input_file)
+def _process_single_bom(input_file, output_path, rrman_arg, no_open, coll, client):
+    rows = load_spreadsheet(input_file)
 
     if not rows:
-        print("Error: file is empty")
-        sys.exit(1)
+        print(f"Error: {input_file} is empty")
+        return False
 
     headers = [str(h or "").strip() for h in rows[0]]
     data_rows = rows[1:]
 
     if not data_rows:
-        print("Error: file has headers but no data rows")
-        sys.exit(1)
+        print(f"Error: {input_file} has headers but no data rows")
+        return False
 
     mfr_col, model_col, _ip_col, _mac_col, input_mode = prompt_columns(
         headers, data_rows
     )
 
-    cameras, unmatched, config = extract_cameras(
+    cameras, unmatched, ext_config = extract_cameras(
         data_rows,
         mfr_col,
         model_col,
         count=True,
-        filepath=Path(args.input_file).name,
+        filepath=Path(input_file).name,
     )
 
     print_camera_summary(cameras)
@@ -97,26 +99,20 @@ def cmd_bom(args, coll=None):
 
     rrman_all = False
     rrman_manufacturers = set()
-    if args.rrman:
-        raw = args.rrman.strip().lower()
+    if rrman_arg:
+        raw = rrman_arg.strip().lower()
         if raw == "all":
             rrman_all = True
         else:
-            requested = [m.strip() for m in args.rrman.split(",") if m.strip()]
-            valid_keys = {k.lower() for k in config}
+            requested = [m.strip() for m in rrman_arg.split(",") if m.strip()]
+            valid_keys = {k.lower() for k in ext_config}
             unknown = [m for m in requested if m not in valid_keys]
             if unknown:
                 print(f"\nError: unknown manufacturer(s): {', '.join(unknown)}")
                 print(f"Valid manufacturers: {', '.join(sorted(valid_keys))}")
-                sys.exit(1)
+                return False
             rrman_manufacturers = set(requested)
 
-    owns_client = coll is None
-    if owns_client:
-        client = MongoClient(MONGO_URI)
-        coll = client[MONGO_DB][MONGO_COLL]
-
-    output_path = args.output
     config = load_config()
     bom_output = config.get("output_files", {}).get("bom", {})
     if rrman_all:
@@ -124,10 +120,12 @@ def cmd_bom(args, coll=None):
     elif rrman_manufacturers:
         mfr_suffix = "_".join(sorted(rrman_manufacturers))
         xlsx_path = f"hybrid_bom_cc_{mfr_suffix}_rr.xlsx"
+    elif output_path:
+        xlsx_path = output_path
     elif bom_output.get("full_cc_bom"):
         xlsx_path = bom_output["full_cc_bom"]
     else:
-        xlsx_path = output_path.rsplit(".", 1)[0] + ".xlsx"
+        xlsx_path = "camera_summary.xlsx"
 
     cc_headers = [
         "Manufacturer",
@@ -318,9 +316,6 @@ def cmd_bom(args, coll=None):
 
     wb.save(xlsx_path)
 
-    if owns_client:
-        client.close()
-
     if rrman_all:
         summary = f"\nWrote {xlsx_path} with {len(verkada_counts)} Verkada models."
     else:
@@ -329,5 +324,55 @@ def cmd_bom(args, coll=None):
             summary += f" and {len(verkada_counts)} Verkada models."
     print(summary)
 
-    if not args.no_open:
+    if not no_open:
         subprocess.run(["open", xlsx_path])
+
+    return True
+
+
+def cmd_bom(args, coll=None, client=None):
+    input_path = Path(args.input_path)
+
+    if input_path.is_file():
+        output = args.output or str(input_path.with_suffix(".xlsx"))
+        owns_client = client is None
+        if owns_client:
+            client = MongoClient(MONGO_URI)
+            coll = client[MONGO_DB][MONGO_COLL]
+        _process_single_bom(
+            str(input_path), output, args.rrman, args.no_open, coll, client
+        )
+        if owns_client:
+            client.close()
+    elif input_path.is_dir():
+        xlsx_files = sorted(input_path.glob("*.xlsx"))
+        if not xlsx_files:
+            print(f"No .xlsx files found in {input_path}")
+            sys.exit(1)
+
+        bom_dir = input_path / "BOM"
+        bom_dir.mkdir(exist_ok=True)
+
+        owns_client = client is None
+        if owns_client:
+            client = MongoClient(MONGO_URI)
+            coll = client[MONGO_DB][MONGO_COLL]
+
+        print(f"Processing {len(xlsx_files)} spreadsheet(s) in {input_path}...\n")
+
+        for xlsx_file in xlsx_files:
+            output = str(bom_dir / xlsx_file.name)
+            print(f"--- {xlsx_file.name} ---")
+            _process_single_bom(
+                str(xlsx_file), output, args.rrman, True, coll, client
+            )
+            print()
+
+        if owns_client:
+            client.close()
+
+        if not args.no_open:
+            subprocess.run(["open", str(bom_dir)])
+    else:
+        print(f"Error: {input_path} is not a file or directory")
+        sys.exit(1)

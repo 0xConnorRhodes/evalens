@@ -115,13 +115,13 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
 
     config = load_config()
     bom_output = config.get("output_files", {}).get("bom", {})
-    if rrman_all:
+    if output_path:
+        xlsx_path = output_path
+    elif rrman_all:
         xlsx_path = "all_verkada_bom.xlsx"
     elif rrman_manufacturers:
         mfr_suffix = "_".join(sorted(rrman_manufacturers))
         xlsx_path = f"hybrid_bom_cc_{mfr_suffix}_rr.xlsx"
-    elif output_path:
-        xlsx_path = output_path
     elif bom_output.get("full_cc_bom"):
         xlsx_path = bom_output["full_cc_bom"]
     else:
@@ -350,7 +350,7 @@ def cmd_bom(args, coll=None, client=None):
     input_path = Path(args.input_path)
 
     if input_path.is_file():
-        output = args.output or str(input_path.with_suffix(".xlsx"))
+        output = args.output
         owns_client = client is None
         if owns_client:
             client = MongoClient(MONGO_URI)

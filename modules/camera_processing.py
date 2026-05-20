@@ -1,7 +1,9 @@
 import csv
+import io
 import re
 import sys
 import tomllib
+import zipfile
 from collections import Counter
 from pathlib import Path
 
@@ -15,6 +17,28 @@ MONGO_URI = _MONGO_CFG["uri"]
 MONGO_DB = _MONGO_CFG["database"]
 MONGO_COLL = _MONGO_CFG["collection"]
 
+_STRICT_NS = "http://purl.oclc.org/ooxml/spreadsheetml/main"
+_TRANS_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_STRICT_REL = "http://purl.oclc.org/ooxml/officeDocument/relationships"
+_TRANS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def _convert_strict_xlsx(filepath):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(filepath, "r") as zin:
+        with zipfile.ZipFile(buf, "w") as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename.endswith(".xml") or item.filename.endswith(".rels"):
+                    text = data.decode("utf-8")
+                    text = text.replace(_STRICT_NS, _TRANS_NS)
+                    text = text.replace(_STRICT_REL, _TRANS_REL)
+                    text = text.replace(' conformance="strict"', "")
+                    data = text.encode("utf-8")
+                zout.writestr(item, data)
+    buf.seek(0)
+    return buf
+
 
 def load_spreadsheet(filepath):
     import openpyxl
@@ -22,7 +46,13 @@ def load_spreadsheet(filepath):
     path = Path(filepath)
     suffix = path.suffix.lower()
     if suffix in (".xlsx", ".xls"):
-        wb = openpyxl.load_workbook(filepath, read_only=True)
+        with zipfile.ZipFile(filepath, "r") as z:
+            names = z.namelist()
+            wb_xml = z.read("xl/workbook.xml").decode("utf-8") if "xl/workbook.xml" in names else ""
+        source = filepath
+        if _STRICT_NS in wb_xml:
+            source = _convert_strict_xlsx(filepath)
+        wb = openpyxl.load_workbook(source)
         ws = wb.active
         rows = list(ws.iter_rows(values_only=True))
         wb.close()

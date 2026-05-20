@@ -4,7 +4,7 @@ import re
 import sys
 import tomllib
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import yaml
@@ -175,6 +175,147 @@ def display_table(headers, data_rows, n=3):
     total = len(data_rows)
     if total > n:
         print(f"\n  ... ({total - n} more rows)")
+
+
+def dedup_per_stream_rows(data_rows, name_col, mfr_col, model_col):
+    if name_col is None or len(data_rows) < 4:
+        return data_rows
+
+    config = _load_full_config()
+    dedup_config = config.get("dedup", {})
+
+    groups = defaultdict(list)
+    for row in data_rows:
+        mfr = str(row[mfr_col] or "").strip()
+        model = str(row[model_col] or "").strip()
+        groups[(mfr, model)].append(row)
+
+    filtered = []
+    parent_count = 0
+    dup_count = 0
+    config_changed = False
+
+    for (mfr, model), rows in groups.items():
+        if len(rows) < 4:
+            seen = set()
+            for row in rows:
+                rk = tuple(str(c or "") for c in row)
+                if rk not in seen:
+                    seen.add(rk)
+                    filtered.append(row)
+            continue
+
+        names = [str(row[name_col] or "").strip() for row in rows]
+        unique_names = set(names)
+
+        potential_parents = {}
+        for name in unique_names:
+            if not name:
+                continue
+            children = sorted(
+                other
+                for other in unique_names
+                if other != name
+                and re.match(re.escape(name) + r"\s*\(\d+\)", other)
+            )
+            if children:
+                potential_parents[name] = children
+
+        name_counts = Counter(names)
+        potential_dups = {n: c for n, c in name_counts.items() if c > 1}
+
+        model_dedup = dedup_config.get(model, {})
+        remove_set = set(model_dedup.get("remove", []))
+        keep_set = set(model_dedup.get("keep", []))
+
+        parents_to_remove = set()
+        unresolved_parents = {}
+        if potential_parents:
+            print(f"\nDetected potential parent/head rows for \"{model}\":")
+        for name, children in sorted(potential_parents.items()):
+            if name in remove_set:
+                parents_to_remove.add(name)
+                print(f"  [saved] \"{name}\" -> remove")
+            elif name in keep_set:
+                print(f"  [saved] \"{name}\" -> keep")
+            else:
+                print(f"  {name}")
+                for child in children:
+                    print(f"    {child}")
+                unresolved_parents[name] = children
+        if unresolved_parents:
+            answer = input(
+                f"\n  Remove all {len(unresolved_parents)} parent/head rows? [y/n]: "
+            ).strip().lower()
+            if answer in ("y", "yes"):
+                parents_to_remove.update(unresolved_parents)
+                remove_set.update(unresolved_parents)
+            else:
+                keep_set.update(unresolved_parents)
+            config_changed = True
+
+        dups_to_remove = set()
+        dup_candidates = {
+            n: c for n, c in potential_dups.items() if n not in parents_to_remove
+        }
+        unresolved_dups = {}
+        if dup_candidates:
+            print(f"\nDetected potential duplicate rows for \"{model}\":")
+        for name, count in sorted(dup_candidates.items()):
+            if name in remove_set:
+                dups_to_remove.add(name)
+                print(f"  [saved] \"{name}\" (x{count}) -> remove")
+            elif name in keep_set:
+                print(f"  [saved] \"{name}\" (x{count}) -> keep")
+            else:
+                print(f"  \"{name}\" appears {count} times")
+                unresolved_dups[name] = count
+        if unresolved_dups:
+            answer = input(
+                f"\n  Remove all {len(unresolved_dups)} duplicate sets? [y/n]: "
+            ).strip().lower()
+            if answer in ("y", "yes"):
+                dups_to_remove.update(unresolved_dups)
+                remove_set.update(unresolved_dups)
+            else:
+                keep_set.update(unresolved_dups)
+            config_changed = True
+
+        new_model_dedup = {
+            "remove": sorted(remove_set),
+            "keep": sorted(keep_set),
+        }
+        if new_model_dedup != dedup_config.get(model, {}):
+            config_changed = True
+            dedup_config[model] = new_model_dedup
+
+        seen = set()
+        for row in rows:
+            name = str(row[name_col] or "").strip()
+            if name in parents_to_remove:
+                parent_count += 1
+                continue
+            rk = tuple(str(c or "") for c in row)
+            if rk in seen:
+                if name in dups_to_remove:
+                    dup_count += 1
+                    continue
+            seen.add(rk)
+            filtered.append(row)
+
+    if config_changed:
+        config["dedup"] = dedup_config
+        _save_full_config(config)
+
+    if parent_count or dup_count:
+        parts = []
+        if parent_count:
+            parts.append(f"{parent_count} parent/head row(s)")
+        if dup_count:
+            parts.append(f"{dup_count} duplicate row(s)")
+        print(f"\nFiltered: removed {' and '.join(parts)} from per-stream input")
+
+    return filtered
 
 
 def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None):
@@ -398,44 +539,60 @@ def write_cameras_to_db(cameras, specs, coll, dry_run=False):
             print(f"\n{len(to_research)} cameras marked with status='research'")
 
 
-def _load_column_config():
+def _load_full_config():
     path = Path.cwd() / "camdb.toml"
     if not path.exists():
-        return None
+        return {}
     try:
         with open(path, "rb") as f:
-            data = tomllib.load(f)
-        return data.get("column_mapping")
+            return tomllib.load(f)
     except Exception:
-        return None
+        return {}
 
 
-def _save_column_config(
-    combined, mfr_col, model_col, ip_col=None, mac_col=None, input_mode="per-camera"
-):
+def _save_full_config(config):
     path = Path.cwd() / "camdb.toml"
     with open(path, "w") as f:
+        cm = config.get("column_mapping", {})
         f.write("[column_mapping]\n")
-        if combined:
+        if cm.get("combined", False):
             f.write("combined = true\n")
-            f.write(f"column = {mfr_col + 1}\n")
+            f.write(f"column = {cm['column']}\n")
         else:
             f.write("combined = false\n")
-            f.write(f"manufacturer_column = {mfr_col + 1}\n")
-            f.write(f"model_column = {model_col + 1}\n")
-        if ip_col is not None:
-            f.write(f"ip_column = {ip_col + 1}\n")
+            f.write(f"manufacturer_column = {cm['manufacturer_column']}\n")
+            f.write(f"model_column = {cm['model_column']}\n")
+        ip = cm.get("ip_column", "none")
+        if isinstance(ip, int):
+            f.write(f"ip_column = {ip}\n")
         else:
             f.write('ip_column = "none"\n')
-        if mac_col is not None:
-            f.write(f"mac_column = {mac_col + 1}\n")
+        mac = cm.get("mac_column", "none")
+        if isinstance(mac, int):
+            f.write(f"mac_column = {mac}\n")
         else:
             f.write('mac_column = "none"\n')
-        f.write(f'input_mode = "{input_mode}"\n')
+        f.write(f'input_mode = "{cm.get("input_mode", "per-camera")}"\n')
+
+        dedup = config.get("dedup", {})
+        for model_key in sorted(dedup.keys()):
+            decisions = dedup[model_key]
+            remove = decisions.get("remove", [])
+            keep = decisions.get("keep", [])
+            if not remove and not keep:
+                continue
+            escaped = model_key.replace('"', '\\"')
+            f.write(f'\n[dedup."{escaped}"]\n')
+            if remove:
+                items = ", ".join(f'"{s.replace(chr(34), chr(92)+chr(34))}"' for s in remove)
+                f.write(f"remove = [{items}]\n")
+            if keep:
+                items = ", ".join(f'"{s.replace(chr(34), chr(92)+chr(34))}"' for s in keep)
+                f.write(f"keep = [{items}]\n")
 
 
 def prompt_columns(headers, data_rows):
-    saved = _load_column_config()
+    saved = _load_full_config().get("column_mapping")
     if saved:
         if saved.get("combined", False):
             mfr_col = saved["column"] - 1
@@ -501,12 +658,10 @@ def prompt_columns(headers, data_rows):
         mac_col = int(mac_input) - 1
 
     input_mode = "per-camera"
-    has_dupes = False
 
     if ip_col is not None:
         ip_dupes = _check_address_duplicates(data_rows, ip_col)
         if ip_dupes:
-            has_dupes = True
             print(f"\nDuplicate IP addresses found ({len(ip_dupes)}):")
             for ip, count in sorted(ip_dupes.items(), key=lambda x: -x[1]):
                 print(f"  {ip}: {count} occurrences")
@@ -514,26 +669,43 @@ def prompt_columns(headers, data_rows):
     if mac_col is not None:
         mac_dupes = _check_duplicates(data_rows, mac_col)
         if mac_dupes:
-            has_dupes = True
             print(f"\nDuplicate MAC addresses found ({len(mac_dupes)}):")
             for mac, count in sorted(mac_dupes.items(), key=lambda x: -x[1]):
                 print(f"  {mac}: {count} occurrences")
 
-    if has_dupes:
-        answer = (
-            input(
-                "\nIs this input sheet one line per-stream "
-                "(as opposed to one line per-camera)? [y/n]: "
-            )
-            .strip()
-            .lower()
+    answer = (
+        input(
+            "\nIs this input sheet one line per-stream "
+            "(as opposed to one line per-camera)? [y/n]: "
         )
-        if answer in ("y", "yes"):
-            input_mode = "per-stream"
+        .strip()
+        .lower()
+    )
+    if answer in ("y", "yes"):
+        input_mode = "per-stream"
 
     _save_column_config(
         combined in ("y", "yes"), mfr_col, model_col, ip_col, mac_col, input_mode
     )
+
+    return mfr_col, model_col, ip_col, mac_col, input_mode
+
+
+def _save_column_config(combined, mfr_col, model_col, ip_col=None, mac_col=None, input_mode="per-camera"):
+    config = _load_full_config()
+    cm = {}
+    if combined:
+        cm["combined"] = True
+        cm["column"] = mfr_col + 1
+    else:
+        cm["combined"] = False
+        cm["manufacturer_column"] = mfr_col + 1
+        cm["model_column"] = model_col + 1
+    cm["ip_column"] = (ip_col + 1) if ip_col is not None else "none"
+    cm["mac_column"] = (mac_col + 1) if mac_col is not None else "none"
+    cm["input_mode"] = input_mode
+    config["column_mapping"] = cm
+    _save_full_config(config)
 
     return mfr_col, model_col, ip_col, mac_col, input_mode
 

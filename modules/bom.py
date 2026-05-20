@@ -13,6 +13,7 @@ from modules.camera_processing import (
     MONGO_COLL,
     MONGO_DB,
     MONGO_URI,
+    dedup_per_stream_rows,
     extract_cameras,
     load_spreadsheet,
     print_camera_summary,
@@ -85,6 +86,19 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
     mfr_col, model_col, _ip_col, _mac_col, input_mode = prompt_columns(
         headers, data_rows
     )
+
+    if input_mode == "per-stream":
+        skip_cols = {mfr_col, model_col}
+        if _ip_col is not None:
+            skip_cols.add(_ip_col)
+        if _mac_col is not None:
+            skip_cols.add(_mac_col)
+        name_col = next(
+            (i for i in range(len(headers)) if i not in skip_cols), None
+        )
+        data_rows = dedup_per_stream_rows(
+            data_rows, name_col, mfr_col, model_col
+        )
 
     cameras, unmatched, ext_config = extract_cameras(
         data_rows,
@@ -206,8 +220,14 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
         stream_units = _stream_units(doc.get("resolution") if doc else None)
         if input_mode == "per-stream":
             total_streams = count
+            physical_count = (
+                (count + stream_count - 1) // stream_count
+                if stream_count > 1
+                else count
+            )
         else:
             total_streams = count * stream_count
+            physical_count = count
 
         if manufacturer.lower() in rrman_manufacturers or rrman_all:
             verkada_doc = find_verkada_equivalent(
@@ -218,7 +238,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
                 doc.get("lens_type") if doc else None,
             )
             if verkada_doc:
-                verkada_counts[verkada_doc["model"]] += count
+                verkada_counts[verkada_doc["model"]] += physical_count
                 key = f"{manufacturer} {matched_model}"
                 if key not in {m[0] for m in match_log}:
                     match_log.append(
@@ -237,7 +257,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
                 [
                     manufacturer,
                     matched_model,
-                    count,
+                    physical_count,
                     resolution,
                     environment or "",
                     form_factor,

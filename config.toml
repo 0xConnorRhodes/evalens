@@ -6,6 +6,7 @@ collection = "third_party"
 [output_files.bom]
 full_cc_bom = "full_cc_bom.xlsx"
 excluded_form_factors = ["speaker"]
+default_encoder_model = "CD53-E"
 
 [research]
 default_specs = ["form_factor", "resolution", "environment", "onvif"]

@@ -44,6 +44,9 @@ def find_verkada_equivalent(
 
     ff = form_factor.strip().lower()
 
+    if "3 lens" in ff:
+        ff = ff.replace("3 lens", "4 lens")
+
     base_query = {"latest": True, "skip": {"$ne": True}, "form_factor": ff}
     channel_count = extract_channel_count(ff)
     if channel_count is not None:

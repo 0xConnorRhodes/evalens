@@ -20,7 +20,7 @@ from modules.camera_processing import (
     prompt_columns,
     prompt_unmatched,
 )
-from modules.config import load_config
+from modules.config import load_config, set_config_value
 from modules.verkada_matcher import find_verkada_equivalent
 
 
@@ -174,6 +174,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
     spec_not_found = {}
     omitted = []
     has_encoders = False
+    encoder_override_model = None
 
     excluded_ff = set(
         ff.lower()
@@ -215,6 +216,17 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
                 resolution = _resolution_display({"megapixels": encoder_arg})
                 if doc:
                     doc["resolution"] = {"megapixels": encoder_arg}
+            if (rrman_all or manufacturer.lower() in rrman_manufacturers) and encoder_override_model is None:
+                default_model = config.get("output_files", {}).get("bom", {}).get("default_encoder_model", "")
+                if default_model:
+                    encoder_override_model = default_model
+                    print(f"\nUsing encoder model from config: {encoder_override_model}")
+                else:
+                    encoder_override_model = input(
+                        "\nEncoder devices detected. Enter Verkada model name for encoder equivalents: "
+                    ).strip()
+                    if encoder_override_model:
+                        set_config_value("output_files.bom", "default_encoder_model", encoder_override_model)
 
         stream_count = _stream_count(form_factor)
         stream_units = _stream_units(doc.get("resolution") if doc else None)
@@ -230,13 +242,16 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
             physical_count = count
 
         if manufacturer.lower() in rrman_manufacturers or rrman_all:
-            verkada_doc = find_verkada_equivalent(
-                client[MONGO_DB]["verkada"],
-                form_factor,
-                doc.get("resolution") if doc else None,
-                environment,
-                doc.get("lens_type") if doc else None,
-            )
+            if is_encoder and encoder_override_model:
+                verkada_doc = {"model": encoder_override_model}
+            else:
+                verkada_doc = find_verkada_equivalent(
+                    client[MONGO_DB]["verkada"],
+                    form_factor,
+                    doc.get("resolution") if doc else None,
+                    environment,
+                    doc.get("lens_type") if doc else None,
+                )
             if verkada_doc:
                 verkada_counts[verkada_doc["model"]] += physical_count
                 key = f"{manufacturer} {matched_model}"

@@ -53,3 +53,5 @@ hikvision:
   name: hikvision
   alternate_names:
     - Hangzhou Hikvision Digital Technology Co., Ltd
+interlogix:
+  name: interlogix

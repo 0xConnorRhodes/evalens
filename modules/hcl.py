@@ -214,31 +214,48 @@ def _hcl_diff(old, new):
     return "; ".join(parts)
 
 
-def _prompt_delist(doc, old, models_by_mfr, dry_run):
-    """Ask the user whether to delist a camera no longer in the HCL.
+def _print_camera_details(doc):
+    """Print every field of a camera doc (except ``_id``) for review."""
+    for key in sorted(doc.keys()):
+        if key == "_id":
+            continue
+        print(f"    {key}: {doc[key]}")
 
-    Returns True if the camera should be delisted, False to leave as-is.
+
+def _prompt_delist(doc, old, models_by_mfr, dry_run):
+    """Prompt the user to delist, delete, leave unchanged, or quit.
+
+    Returns one of ``"delist"``, ``"delete"``, ``"skip"``, or ``"quit"``.
     """
     label = f"{doc.get('manufacturer')}/{doc.get('model')}"
     print(f"\n  {label}")
-    print(f"    current: {old}")
-    print(f"    not found in latest HCL (was True)")
+    print(f"    (not found in latest HCL — was listed=True)")
+    _print_camera_details(doc)
     similar = _find_similar_hcl_models(
         doc.get("model", ""), doc.get("manufacturer", ""), models_by_mfr
     )
     if similar:
-        print(f"    similar in HCL: {', '.join(similar)}")
+        print(f"    [hint] similar in HCL: {', '.join(similar)}")
     if dry_run:
-        return False
+        return "skip"
+    print()
     while True:
-        resp = input("  Delist (set listed=False)? [y/N/q=quit]: ").strip().lower()
-        if resp in ("", "n"):
-            return False
-        if resp == "y":
-            return True
-        if resp == "q":
-            raise KeyboardInterrupt
-        print("  Enter y, n, or q.")
+        resp = input(
+            "  1) Delist (set listed=False)\n"
+            "  2) Delete (remove from database)\n"
+            "  3) Leave unchanged\n"
+            "  4) Quit\n"
+            "  Choose [3]: "
+        ).strip()
+        if resp in ("", "3"):
+            return "skip"
+        if resp == "1":
+            return "delist"
+        if resp == "2":
+            return "delete"
+        if resp == "4":
+            return "quit"
+        print("  Enter 1, 2, 3, or 4.")
 
 
 def cmd_hcl_sync(args, coll=None):
@@ -281,10 +298,7 @@ def cmd_hcl_sync(args, coll=None):
         delist_candidates = []  # (doc, old_hcl) - currently True, not in HCL
         unchanged = 0
 
-        for doc in coll.find(
-            query,
-            {"manufacturer": 1, "model": 1, "also_matches": 1, "verkada_hcl": 1},
-        ):
+        for doc in coll.find(query):
             new = _compute_new_hcl(doc, lookup, mfr_config)
             if new is None:
                 continue
@@ -314,6 +328,7 @@ def cmd_hcl_sync(args, coll=None):
 
         # Prompt for delist candidates one at a time.
         delisted = 0
+        deleted = 0
         kept = 0
         if delist_candidates:
             print(file=sys.stderr)
@@ -324,23 +339,32 @@ def cmd_hcl_sync(args, coll=None):
             )
             try:
                 for doc, old in delist_candidates:
-                    if _prompt_delist(doc, old, models_by_mfr, dry_run):
+                    action = _prompt_delist(doc, old, models_by_mfr, dry_run)
+                    if action == "delist":
                         if not dry_run:
                             coll.update_one(
                                 {"_id": doc["_id"]},
                                 {"$set": {"verkada_hcl": {"listed": False}}},
                             )
                         delisted += 1
+                    elif action == "delete":
+                        if not dry_run:
+                            coll.delete_one({"_id": doc["_id"]})
+                        deleted += 1
+                    elif action == "quit":
+                        kept += len(delist_candidates) - delisted - deleted - kept
+                        break
                     else:
                         kept += 1
             except KeyboardInterrupt:
-                print("\nDelist prompting interrupted.", file=sys.stderr)
+                print("\nPrompting interrupted.", file=sys.stderr)
 
         print(file=sys.stderr)
         print("=" * 70, file=sys.stderr)
         mode = "[DRY RUN] " if dry_run else ""
         print(f"{mode}On-HCL updates applied: {len(will_write)}", file=sys.stderr)
         print(f"{mode}Delisted:              {delisted}", file=sys.stderr)
+        print(f"{mode}Deleted:               {deleted}", file=sys.stderr)
         print(f"{mode}Kept listed:           {kept}", file=sys.stderr)
         print(f"{mode}Unchanged:             {unchanged}", file=sys.stderr)
     finally:

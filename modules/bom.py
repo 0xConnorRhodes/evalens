@@ -23,6 +23,8 @@ from modules.camera_processing import (
 from modules.config import load_config, set_config_value
 from modules.verkada_matcher import find_verkada_equivalent
 
+MISSING_SENTINEL = ("unknown", "(missing model info)")
+
 
 def _stream_count(form_factor):
     ff = form_factor.lower()
@@ -69,7 +71,7 @@ def _lookup_camera(coll, manufacturer, model):
     return doc
 
 
-def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open, coll, client):
+def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing_arg, no_open, coll, client):
     rows = load_spreadsheet(input_file)
 
     if not rows:
@@ -100,16 +102,22 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
             data_rows, name_col, mfr_col, model_col
         )
 
+    missing_cameras = []
     cameras, unmatched, ext_config = extract_cameras(
         data_rows,
         mfr_col,
         model_col,
         count=True,
         filepath=Path(input_file).name,
+        missing=missing_cameras,
     )
 
     print_camera_summary(cameras)
     prompt_unmatched(unmatched, cameras)
+
+    has_missing = bool(missing_cameras)
+    if has_missing and missing_arg is not None:
+        cameras[MISSING_SENTINEL] = len(missing_cameras)
 
     rrman_all = False
     rrman_manufacturers = set()
@@ -184,30 +192,37 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
     )
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
-        doc = _lookup_camera(coll, manufacturer, model)
-        if doc:
+        if (manufacturer, model) == MISSING_SENTINEL:
+            doc = {"resolution": {"megapixels": missing_arg}}
             resolution = _resolution_display(doc.get("resolution"))
-            form_factor = doc.get("form_factor") or ""
-            matched_model = doc.get("model", model)
-            environment = doc.get("environment")
-            missing = []
-            if resolution == "NOT FOUND":
-                missing.append("resolution")
-            if not doc.get("form_factor"):
-                missing.append("form_factor")
-            if missing:
-                key = (manufacturer, matched_model)
-                existing = spec_not_found.get(key, [])
-                for s in missing:
-                    if s not in existing:
-                        existing.append(s)
-                spec_not_found[key] = existing
-        else:
-            resolution = "NOT FOUND"
-            form_factor = "NOT FOUND"
+            form_factor = "unknown (assumed)"
             matched_model = model
             environment = None
-            no_db_entry[(manufacturer, model)] = True
+        else:
+            doc = _lookup_camera(coll, manufacturer, model)
+            if doc:
+                resolution = _resolution_display(doc.get("resolution"))
+                form_factor = doc.get("form_factor") or ""
+                matched_model = doc.get("model", model)
+                environment = doc.get("environment")
+                missing = []
+                if resolution == "NOT FOUND":
+                    missing.append("resolution")
+                if not doc.get("form_factor"):
+                    missing.append("form_factor")
+                if missing:
+                    key = (manufacturer, matched_model)
+                    existing = spec_not_found.get(key, [])
+                    for s in missing:
+                        if s not in existing:
+                            existing.append(s)
+                    spec_not_found[key] = existing
+            else:
+                resolution = "NOT FOUND"
+                form_factor = "NOT FOUND"
+                matched_model = model
+                environment = None
+                no_db_entry[(manufacturer, model)] = True
 
         is_encoder = "encoder" in form_factor.lower()
         if is_encoder:
@@ -365,6 +380,30 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, no_open
             "Use --encoder <megapixels> to override."
         )
 
+    if has_missing:
+        if missing_arg is None:
+            print(
+                f"\nWarning: {len(missing_cameras)} camera(s) with missing model info "
+                "were skipped. Use --missing <megapixels> to include them with an "
+                "assumed resolution."
+            )
+            print("Skipped rows:")
+            for entry in missing_cameras:
+                file_label = entry["file"] or "(unknown file)"
+                print(
+                    f"  - {file_label}, row {entry['row']}: {entry['label']}"
+                )
+        else:
+            print(
+                f"\nAssumed {len(missing_cameras)} camera(s) with missing model info "
+                f"at {missing_arg} MP (per --missing)."
+            )
+            for entry in missing_cameras:
+                file_label = entry["file"] or "(unknown file)"
+                print(
+                    f"  - {file_label}, row {entry['row']}: {entry['label']}"
+                )
+
     wb.save(xlsx_path)
 
     if rrman_all:
@@ -391,7 +430,7 @@ def cmd_bom(args, coll=None, client=None):
             client = MongoClient(MONGO_URI)
             coll = client[MONGO_DB][MONGO_COLL]
         _process_single_bom(
-            str(input_path), output, args.rrman, args.encoder, args.no_open, coll, client
+            str(input_path), output, args.rrman, args.encoder, args.missing, args.no_open, coll, client
         )
         if owns_client:
             client.close()
@@ -415,7 +454,7 @@ def cmd_bom(args, coll=None, client=None):
             output = str(bom_dir / xlsx_file.name)
             print(f"--- {xlsx_file.name} ---")
             _process_single_bom(
-                str(xlsx_file), output, args.rrman, args.encoder, True, coll, client
+                str(xlsx_file), output, args.rrman, args.encoder, args.missing, True, coll, client
             )
             print()
 

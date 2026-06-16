@@ -5,6 +5,7 @@ import argcomplete
 from modules.bom import cmd_bom
 from modules.config import load_config
 from modules.filter import cmd_filter
+from modules.hcl import cmd_hcl_sync
 from modules.research import cmd_research
 from modules.review import cmd_review
 
@@ -62,6 +63,11 @@ def main():
         help="Megapixels to use as resolution for all encoder devices",
     )
     bom_parser.add_argument(
+        "--missing",
+        type=float,
+        help="Megapixels to assume for cameras where model info is missing",
+    )
+    bom_parser.add_argument(
         "--no-open",
         action="store_true",
         help="Do not open the generated spreadsheet after creation",
@@ -98,6 +104,21 @@ def main():
         help="Review from camdb.verkada instead of camdb.third_party",
     )
 
+    hcl_parser = subparsers.add_parser(
+        "hcl-sync",
+        help="Download the latest Verkada HCL and update third_party.verkada_hcl",
+    )
+    hcl_parser.add_argument(
+        "--manufacturer",
+        help="Only sync these manufacturer keys, comma-separated (e.g. arecont,axis)",
+    )
+    hcl_parser.add_argument(
+        "-d",
+        "--dry-run",
+        action="store_true",
+        help="Show what would be changed without writing to the database",
+    )
+
     argcomplete.autocomplete(parser)
 
     args = parser.parse_args()
@@ -110,6 +131,8 @@ def main():
         cmd_filter(args)
     elif args.command == "review":
         cmd_review(args)
+    elif args.command == "hcl-sync":
+        cmd_hcl_sync(args)
     else:
         parser.print_help()
 

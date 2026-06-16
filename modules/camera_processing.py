@@ -318,7 +318,17 @@ def dedup_per_stream_rows(data_rows, name_col, mfr_col, model_col):
     return filtered
 
 
-def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None):
+def _row_label(row, skip_cols):
+    for i, v in enumerate(row):
+        if i in skip_cols:
+            continue
+        sv = str(v or "").strip()
+        if sv:
+            return sv
+    return "(unknown)"
+
+
+def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None, missing=None):
     config = load_manufacturer_config()
     generic_names = load_generic_names_config()
     generic_lower = {gn.lower() for gn in generic_names}
@@ -375,6 +385,14 @@ def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None):
         if model_col is None:
             raw = str(row[mfr_col] or "").strip()
             if not raw:
+                if missing is not None:
+                    missing.append(
+                        {
+                            "file": filepath,
+                            "row": idx + 2,
+                            "label": _row_label(row, {mfr_col}),
+                        }
+                    )
                 continue
             manufacturer, model = match_manufacturer(raw, config)
             if manufacturer is None:
@@ -392,6 +410,14 @@ def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None):
             raw_mfr = str(row[mfr_col] or "").strip()
             raw_model = str(row[model_col] or "").strip()
             if not raw_mfr or not raw_model:
+                if missing is not None:
+                    missing.append(
+                        {
+                            "file": filepath,
+                            "row": idx + 2,
+                            "label": _row_label(row, {mfr_col, model_col}),
+                        }
+                    )
                 continue
             manufacturer, _ = match_manufacturer(raw_mfr, config)
             if manufacturer is None:

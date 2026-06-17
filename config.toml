@@ -8,5 +8,10 @@ full_cc_bom = "full_cc_bom.xlsx"
 excluded_form_factors = ["speaker"]
 default_encoder_model = "CD53-E"
 
+[output_files.compatibility_report]
+green = ["listed on Verkada hcl", "onvif profile s supported"]
+yellow = ["onvif profiles unspecified"]
+red = ["not compatible"]
+
 [research]
 default_specs = ["form_factor", "resolution", "environment", "onvif"]

@@ -4,6 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
 from pymongo import MongoClient
 
 from modules.bom import _lookup_camera, _resolution_display
@@ -17,6 +18,91 @@ from modules.camera_processing import (
     print_camera_summary,
     prompt_columns,
 )
+from modules.config import load_config
+
+COMPATIBILITY_COLUMN = 7
+
+_COLOR_HEX = {
+    "green": "C6EFCE",
+    "yellow": "FFEB9C",
+    "red": "FFC7CE",
+}
+
+_HEADER_FONT = Font(size=16, bold=True)
+_BODY_FONT = Font(size=16)
+# Column width units are relative to the size-11 default font; scale so the
+# 16pt body text actually fits (what Excel's double-click auto-fit would do).
+_WIDTH_SCALE = 16 / 11
+
+
+def _compatibility_fills():
+    """Return {compatibility_value: PatternFill} from config.toml color groups."""
+    cfg = load_config().get("output_files", {}).get("compatibility_report", {})
+    fills = {}
+    for color, values in cfg.items():
+        hex_ = _COLOR_HEX.get(color.lower())
+        if not hex_:
+            continue
+        fill = PatternFill(fill_type="solid", fgColor=hex_)
+        for value in values:
+            fills[value] = fill
+    return fills
+
+
+def _apply_compat_fill(ws, fills, compat):
+    fill = fills.get(compat)
+    if fill:
+        ws.cell(row=ws.max_row, column=COMPATIBILITY_COLUMN).fill = fill
+
+
+SUMMARY_LABEL_COLUMN = 9  # I — one blank column (H) separates it from the table
+SUMMARY_VALUE_COLUMN = 10  # J
+
+
+def _write_summary_section(ws, compat_models, compat_totals):
+    """Write model/camera-count summary to the right of the main table."""
+    categories = [
+        ("Known compatible", ["listed on Verkada hcl", "onvif profile s supported"]),
+        ("Requires onsite testing", ["onvif profiles unspecified", "rtsp supported"]),
+        ("Not compatible", ["not compatible"]),
+    ]
+
+    rows = [
+        ("Total models", sum(compat_models.values())),
+        ("Total cameras", sum(compat_totals.values())),
+    ]
+    for label, keys in categories:
+        models = sum(compat_models.get(k, 0) for k in keys)
+        cameras = sum(compat_totals.get(k, 0) for k in keys)
+        rows.append((f"{label} models", models))
+        rows.append((f"{label} cameras", cameras))
+
+    for r, (label, value) in enumerate(rows, start=1):
+        ws.cell(row=r, column=SUMMARY_LABEL_COLUMN, value=label)
+        ws.cell(row=r, column=SUMMARY_VALUE_COLUMN, value=value)
+
+
+def _format_sheet(ws):
+    """Apply font sizing/bold header and auto-fit columns to their text."""
+    for row in ws.iter_rows():
+        for cell in row:
+            cell.font = _BODY_FONT
+    for col in range(1, COMPATIBILITY_COLUMN + 1):
+        ws.cell(row=1, column=col).font = _HEADER_FONT
+
+    # Bold the summary labels (text descriptions beside the counts).
+    for row in ws.iter_rows(min_col=SUMMARY_LABEL_COLUMN, max_col=SUMMARY_LABEL_COLUMN):
+        cell = row[0]
+        if cell.value is not None:
+            cell.font = _HEADER_FONT
+
+    for column_cells in ws.columns:
+        letter = column_cells[0].column_letter
+        longest = max(
+            (len(str(c.value)) for c in column_cells if c.value is not None),
+            default=0,
+        )
+        ws.column_dimensions[letter].width = longest * _WIDTH_SCALE + 2
 
 
 def _compatibility(doc):
@@ -97,7 +183,10 @@ def _process_single_report(input_file, output_path, no_open, coll):
     ws.title = "Compatibility Report"
     ws.append(out_headers)
 
+    fills = _compatibility_fills()
     compat_counts = defaultdict(int)
+    compat_models = defaultdict(int)
+    compat_totals = defaultdict(int)
     no_db_entry = []
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
@@ -126,16 +215,27 @@ def _process_single_report(input_file, output_path, no_open, coll):
                 compat,
             ]
         )
+        _apply_compat_fill(ws, fills, compat)
         compat_counts[compat] += 1
+        compat_models[compat] += 1
+        compat_totals[compat] += count
 
     # Blank rows (missing model info) — aggregated into a single row.
     blank_count = len(missing_cameras)
     if blank_count:
         ws.append(["", "BLANK", blank_count, "", "", "", "not compatible"])
+        _apply_compat_fill(ws, fills, "not compatible")
+        compat_models["not compatible"] += 1
+        compat_totals["not compatible"] += blank_count
 
     # Unmatched rows — one per unique unrecognized value.
     for value, count in sorted(unmatched_counts.items(), key=lambda x: -x[1]):
         ws.append(["", value, count, "", "", "", "not compatible"])
+        _apply_compat_fill(ws, fills, "not compatible")
+        compat_models["not compatible"] += 1
+        compat_totals["not compatible"] += count
+
+    _write_summary_section(ws, compat_models, compat_totals)
 
     if no_db_entry:
         print("\nNo database entry found for:")
@@ -160,6 +260,7 @@ def _process_single_report(input_file, output_path, no_open, coll):
     if output_path is None:
         output_path = "compatibility_report.xlsx"
 
+    _format_sheet(ws)
     wb.save(output_path)
     total_rows = len(cameras) + (1 if blank_count else 0) + len(unmatched_counts)
     print(f"\nWrote {output_path} with {total_rows} rows.")

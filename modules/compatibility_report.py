@@ -59,7 +59,7 @@ SUMMARY_LABEL_COLUMN = 9  # I — one blank column (H) separates it from the tab
 SUMMARY_VALUE_COLUMN = 10  # J
 
 
-def _write_summary_section(ws, compat_models, compat_totals):
+def _write_summary_section(ws, compat_models, compat_totals, fills):
     """Write model/camera-count summary to the right of the main table."""
     categories = [
         ("Known compatible", ["listed on Verkada hcl", "onvif profile s supported"]),
@@ -68,18 +68,22 @@ def _write_summary_section(ws, compat_models, compat_totals):
     ]
 
     rows = [
-        ("Total models", sum(compat_models.values())),
-        ("Total cameras", sum(compat_totals.values())),
+        ("Total models", sum(compat_models.values()), None),
+        ("Total cameras", sum(compat_totals.values()), None),
     ]
     for label, keys in categories:
         models = sum(compat_models.get(k, 0) for k in keys)
         cameras = sum(compat_totals.get(k, 0) for k in keys)
-        rows.append((f"{label} models", models))
-        rows.append((f"{label} cameras", cameras))
+        fill = fills.get(keys[0])
+        rows.append((f"{label} models", models, fill))
+        rows.append((f"{label} cameras", cameras, fill))
 
-    for r, (label, value) in enumerate(rows, start=1):
-        ws.cell(row=r, column=SUMMARY_LABEL_COLUMN, value=label)
-        ws.cell(row=r, column=SUMMARY_VALUE_COLUMN, value=value)
+    for r, (label, value, fill) in enumerate(rows, start=1):
+        label_cell = ws.cell(row=r, column=SUMMARY_LABEL_COLUMN, value=label)
+        value_cell = ws.cell(row=r, column=SUMMARY_VALUE_COLUMN, value=value)
+        if fill:
+            label_cell.fill = fill
+            value_cell.fill = fill
 
 
 def _format_sheet(ws):
@@ -235,7 +239,7 @@ def _process_single_report(input_file, output_path, no_open, coll):
         compat_models["not compatible"] += 1
         compat_totals["not compatible"] += count
 
-    _write_summary_section(ws, compat_models, compat_totals)
+    _write_summary_section(ws, compat_models, compat_totals, fills)
 
     if no_db_entry:
         print("\nNo database entry found for:")

@@ -6,6 +6,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.styles import Font
 from pymongo import MongoClient
 
 from modules.calc_cc import calc_cc_summary
@@ -24,6 +25,12 @@ from modules.config import load_config, set_config_value
 from modules.verkada_matcher import find_verkada_equivalent
 
 MISSING_SENTINEL = ("unknown", "(missing model info)")
+
+_HEADER_FONT = Font(size=16, bold=True)
+_BODY_FONT = Font(size=16)
+# Column width units are relative to the size-11 default font; scale so the
+# 16pt body text actually fits (what Excel's double-click auto-fit would do).
+_WIDTH_SCALE = 16 / 11
 
 
 def _stream_count(form_factor):
@@ -69,6 +76,32 @@ def _lookup_camera(coll, manufacturer, model):
         }
     )
     return doc
+
+
+def _format_sheet(ws, summary_label_column=None):
+    """Apply font sizing/bold header and auto-fit columns to their text."""
+    for row in ws.iter_rows():
+        for cell in row:
+            cell.font = _BODY_FONT
+    for cell in ws[1]:
+        cell.font = _HEADER_FONT
+
+    # Bold the summary labels (text descriptions beside the counts).
+    if summary_label_column is not None:
+        for row in ws.iter_rows(
+            min_col=summary_label_column, max_col=summary_label_column
+        ):
+            cell = row[0]
+            if cell.value is not None:
+                cell.font = _HEADER_FONT
+
+    for column_cells in ws.columns:
+        letter = column_cells[0].column_letter
+        longest = max(
+            (len(str(c.value)) for c in column_cells if c.value is not None),
+            default=0,
+        )
+        ws.column_dimensions[letter].width = longest * _WIDTH_SCALE + 2
 
 
 def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing_arg, no_open, coll, client):
@@ -195,7 +228,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
         if (manufacturer, model) == MISSING_SENTINEL:
             doc = {"resolution": {"megapixels": missing_arg}}
             resolution = _resolution_display(doc.get("resolution"))
-            form_factor = "unknown (assumed)"
+            form_factor = "unknown"
             matched_model = model
             environment = None
         else:
@@ -403,6 +436,12 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
                 print(
                     f"  - {file_label}, row {entry['row']}: {entry['label']}"
                 )
+
+    for sheet in wb.worksheets:
+        if sheet.title == "CC Cameras":
+            _format_sheet(sheet, summary_label_column=11)
+        else:
+            _format_sheet(sheet)
 
     wb.save(xlsx_path)
 

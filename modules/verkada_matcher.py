@@ -47,6 +47,11 @@ def find_verkada_equivalent(
     if "3 lens" in ff:
         ff = ff.replace("3 lens", "4 lens")
 
+    # Verkada does not make box cameras; map them to the closest equivalent
+    # form factor, which is a bullet camera.
+    if ff == "box":
+        ff = "bullet"
+
     base_query = {"latest": True, "skip": {"$ne": True}, "form_factor": ff}
     channel_count = extract_channel_count(ff)
     if channel_count is not None:

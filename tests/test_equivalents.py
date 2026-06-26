@@ -70,6 +70,7 @@ class TestProcessSingleReport:
                 "form_factor": "dome",
                 "environment": "indoor",
                 "latest": True,
+                "datasheet": "https://docs.verkada.com/docs/video-security-cd51-datasheet.pdf",
             }
         )
         coll.insert_one(
@@ -80,6 +81,7 @@ class TestProcessSingleReport:
                 "form_factor": "bullet",
                 "environment": "outdoor",
                 "latest": True,
+                "datasheet": "https://docs.verkada.com/docs/video-security-cb51-datasheet.pdf",
             }
         )
 
@@ -239,3 +241,76 @@ class TestProcessSingleReport:
             letter = get_column_letter(col_idx)
             width = ws.column_dimensions[letter].width
             assert width is not None and width > 0
+
+    def test_email_html_lists_unique_verkada_links(
+        self, mongo_coll, verkada_coll, tmp_path
+    ):
+        self._setup_db(mongo_coll)
+        self._setup_verkada(verkada_coll)
+        # Two different axis models both resolve to the same Verkada dome (CD51),
+        # plus a hanwha bullet (CB51) -> email.html should have 2 unique links.
+        csv_path = _make_csv(
+            [
+                ("Camera Name / IP", "Model Name"),
+                ("Front", "AXIS P3738-PLE"),
+                ("Side", "AXIS P3738-PLE"),
+                ("Back", "Hanwha XNO-8082R"),
+            ],
+            tmp_path,
+        )
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
+            _process_single_report(
+                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+            )
+
+        email_path = tmp_path / "email.html"
+        assert email_path.exists()
+        html = email_path.read_text()
+
+        # Unordered list containing exactly one entry per unique Verkada model.
+        assert html.startswith("<ul>")
+        assert html.rstrip().endswith("</ul>")
+        assert html.count("<li>") == 2
+        assert (
+            '<a href="https://docs.verkada.com/docs/video-security-cd51-datasheet.pdf">CD51</a>'
+            in html
+        )
+        assert (
+            '<a href="https://docs.verkada.com/docs/video-security-cb51-datasheet.pdf">CB51</a>'
+            in html
+        )
+
+    def test_email_html_plain_item_when_no_datasheet(
+        self, mongo_coll, verkada_coll, tmp_path
+    ):
+        self._setup_db(mongo_coll)
+        # Verkada camera with no datasheet field -> rendered as plain <li>.
+        verkada_coll.insert_one(
+            {
+                "manufacturer": "verkada",
+                "model": "CD51",
+                "resolution": {"megapixels": 2.0},
+                "form_factor": "dome",
+                "environment": "indoor",
+                "latest": True,
+            }
+        )
+        csv_path = _make_csv(
+            [
+                ("Camera Name / IP", "Model Name"),
+                ("Front", "AXIS P3738-PLE"),
+            ],
+            tmp_path,
+        )
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
+            _process_single_report(
+                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+            )
+
+        html = (tmp_path / "email.html").read_text()
+        assert "<li>CD51</li>" in html
+        assert "<a " not in html

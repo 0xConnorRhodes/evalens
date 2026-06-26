@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import warnings
+from html import escape
 from collections import defaultdict
 from pathlib import Path
 
@@ -43,6 +44,25 @@ def _format_sheet(ws):
             default=0,
         )
         ws.column_dimensions[letter].width = longest * _WIDTH_SCALE + 2
+
+
+def _write_email_html(verkada_links, output_path):
+    """Write email.html: an unordered list of unique Verkada models, each
+    linking to its datasheet URL from the verkada collection."""
+    lines = ["<ul>"]
+    for model in sorted(verkada_links):
+        datasheet = verkada_links[model]
+        safe_model = escape(model)
+        if datasheet:
+            href = escape(datasheet, quote=True)
+            lines.append(f'  <li><a href="{href}">{safe_model}</a></li>')
+        else:
+            lines.append(f"  <li>{safe_model}</li>")
+    lines.append("</ul>")
+
+    email_path = Path(output_path).parent / "email.html"
+    email_path.write_text("\n".join(lines) + "\n")
+    return email_path
 
 
 def _process_single_report(input_file, output_path, no_open, coll, client):
@@ -111,6 +131,7 @@ def _process_single_report(input_file, output_path, no_open, coll, client):
 
     no_db_entry = []
     no_verkada_equiv = []
+    verkada_links = {}
     row_count = 0
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
@@ -147,6 +168,8 @@ def _process_single_report(input_file, output_path, no_open, coll, client):
         verkada_resolution = (
             _resolution_display(verkada_doc.get("resolution")) if verkada_doc else ""
         )
+        if verkada_doc:
+            verkada_links.setdefault(verkada_model, verkada_doc.get("datasheet") or "")
         if doc and not verkada_doc:
             no_verkada_equiv.append(
                 f"{manufacturer} {matched_model} ({resolution}, {form_factor})"
@@ -194,6 +217,9 @@ def _process_single_report(input_file, output_path, no_open, coll, client):
     _format_sheet(ws)
     wb.save(output_path)
     print(f"\nWrote {output_path} with {row_count} rows.")
+
+    email_path = _write_email_html(verkada_links, output_path)
+    print(f"Wrote {email_path} with {len(verkada_links)} Verkada model(s).")
 
     if not no_open:
         subprocess.run(["open", output_path])

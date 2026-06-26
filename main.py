@@ -5,6 +5,7 @@ import argcomplete
 from modules.bom import cmd_bom
 from modules.compatibility_report import cmd_compatibility_report
 from modules.config import load_config
+from modules.equivalents import cmd_equivalents
 from modules.filter import cmd_filter
 from modules.hcl import cmd_hcl_sync
 from modules.research import cmd_research
@@ -94,6 +95,26 @@ def main():
         help="Do not open the generated spreadsheet after creation",
     )
 
+    equiv_parser = subparsers.add_parser(
+        "equivalents",
+        help="Generate a spreadsheet of third-party camera models and their closest Verkada equivalent",
+    )
+    equiv_parser.add_argument(
+        "input_path",
+        help="Path to a single XLSX file or a folder of XLSX files",
+    )
+    equiv_parser.add_argument(
+        "--output",
+        "-o",
+        default=None,
+        help="Output path (only used for single file mode; default: equivalents_report.xlsx)",
+    )
+    equiv_parser.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Do not open the generated spreadsheet after creation",
+    )
+
     filter_parser = subparsers.add_parser(
         "filter", help="Filter spreadsheet rows by MongoDB spec criteria"
     )
@@ -150,6 +171,8 @@ def main():
         cmd_bom(args)
     elif args.command == "compatibility-report":
         cmd_compatibility_report(args)
+    elif args.command == "equivalents":
+        cmd_equivalents(args)
     elif args.command == "filter":
         cmd_filter(args)
     elif args.command == "review":

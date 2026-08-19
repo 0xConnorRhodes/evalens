@@ -8,14 +8,6 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import yaml
-from pymongo import MongoClient
-
-from modules.config import load_config
-
-_MONGO_CFG = load_config()["mongodb"]
-MONGO_URI = _MONGO_CFG["uri"]
-MONGO_DB = _MONGO_CFG["database"]
-MONGO_COLL = _MONGO_CFG["collection"]
 
 _STRICT_NS = "http://purl.oclc.org/ooxml/spreadsheetml/main"
 _TRANS_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"

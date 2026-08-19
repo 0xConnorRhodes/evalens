@@ -10,12 +10,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from pymongo import MongoClient
-
+from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
 from modules.camera_processing import (
-    MONGO_COLL,
-    MONGO_DB,
-    MONGO_URI,
     load_manufacturer_config,
     match_manufacturer,
 )
@@ -262,8 +258,8 @@ def cmd_hcl_sync(args, coll=None):
     """Download the latest HCL and update camdb.third_party.verkada_hcl."""
     owns_client = coll is None
     if owns_client:
-        client = MongoClient(MONGO_URI)
-        coll = client[MONGO_DB][MONGO_COLL]
+        client = CouchClient()
+        coll = client[COUCH_DB][COUCH_COLL]
 
     try:
         print("Downloading HCL CSV from Verkada...", file=sys.stderr)

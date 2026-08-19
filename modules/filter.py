@@ -5,12 +5,9 @@ import sys
 from pathlib import Path
 
 from openpyxl import Workbook
-from pymongo import MongoClient
 
+from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
 from modules.camera_processing import (
-    MONGO_COLL,
-    MONGO_DB,
-    MONGO_URI,
     load_descriptions_config,
     load_manufacturer_config,
     load_spreadsheet,
@@ -76,8 +73,8 @@ def cmd_filter(args):
     out_dir = Path(args.out) if args.out else Path("filtered")
     out_dir.mkdir(exist_ok=True)
 
-    client = MongoClient(MONGO_URI)
-    coll = client[MONGO_DB][MONGO_COLL]
+    client = CouchClient()
+    coll = client[COUCH_DB][COUCH_COLL]
 
     total_kept = 0
     total_dropped = 0

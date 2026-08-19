@@ -5,13 +5,10 @@ from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
-from pymongo import MongoClient
 
 from modules.bom import _lookup_camera, _resolution_display
+from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
 from modules.camera_processing import (
-    MONGO_COLL,
-    MONGO_DB,
-    MONGO_URI,
     dedup_per_stream_rows,
     extract_cameras,
     load_spreadsheet,
@@ -281,8 +278,8 @@ def cmd_compatibility_report(args, coll=None):
     if input_path.is_file():
         owns_client = coll is None
         if owns_client:
-            client = MongoClient(MONGO_URI)
-            coll = client[MONGO_DB][MONGO_COLL]
+            client = CouchClient()
+            coll = client[COUCH_DB][COUCH_COLL]
         _process_single_report(str(input_path), args.output, args.no_open, coll)
         if owns_client:
             client.close()
@@ -297,8 +294,8 @@ def cmd_compatibility_report(args, coll=None):
 
         owns_client = coll is None
         if owns_client:
-            client = MongoClient(MONGO_URI)
-            coll = client[MONGO_DB][MONGO_COLL]
+            client = CouchClient()
+            coll = client[COUCH_DB][COUCH_COLL]
 
         print(f"Processing {len(xlsx_files)} spreadsheet(s) in {input_path}...\n")
 

@@ -3,8 +3,8 @@ import subprocess
 import tempfile
 
 import yaml
-from pymongo import MongoClient
 
+from modules.couch import COUCH_DB, CouchClient
 from modules.config import load_config
 
 
@@ -59,10 +59,10 @@ def _print_spec_summary(cam):
 def cmd_review(args, coll=None):
     owns_client = coll is None
     if owns_client:
-        cfg = load_config()["mongodb"]
-        client = MongoClient(cfg["uri"])
+        cfg = load_config()["couchdb"]
+        client = CouchClient()
         collection_name = "verkada" if getattr(args, "v", False) else cfg["collection"]
-        coll = client[cfg["database"]][collection_name]
+        coll = client[COUCH_DB][collection_name]
 
     cameras = list(coll.find({"status": "review"}))
     total = len(cameras)

@@ -3,17 +3,16 @@ from unittest.mock import patch
 
 import openpyxl
 import pytest
-from pymongo import MongoClient
 
-from modules.camera_processing import MONGO_COLL, MONGO_URI
+from modules.couch import COUCH_COLL, CouchClient
 from modules.equivalents import _process_single_report
 
 TEST_DB = "camdb_test"
 
 
 @pytest.fixture
-def mongo_client():
-    client = MongoClient(MONGO_URI)
+def couch_client():
+    client = CouchClient()
     client.drop_database(TEST_DB)
     yield client
     client.drop_database(TEST_DB)
@@ -21,13 +20,13 @@ def mongo_client():
 
 
 @pytest.fixture
-def mongo_coll(mongo_client):
-    return mongo_client[TEST_DB][MONGO_COLL]
+def couch_coll(couch_client):
+    return couch_client[TEST_DB][COUCH_COLL]
 
 
 @pytest.fixture
-def verkada_coll(mongo_client):
-    return mongo_client[TEST_DB]["verkada"]
+def verkada_coll(couch_client):
+    return couch_client[TEST_DB]["verkada"]
 
 
 def _make_csv(rows, tmp_path):
@@ -85,8 +84,8 @@ class TestProcessSingleReport:
             }
         )
 
-    def test_columns_and_verkada_equivalent(self, mongo_coll, verkada_coll, tmp_path):
-        self._setup_db(mongo_coll)
+    def test_columns_and_verkada_equivalent(self, couch_coll, verkada_coll, tmp_path):
+        self._setup_db(couch_coll)
         self._setup_verkada(verkada_coll)
         csv_path = _make_csv(
             [
@@ -100,7 +99,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             result = _process_single_report(
-                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+                csv_path, output_path, True, couch_coll, couch_coll.database.client
             )
 
         assert result is True
@@ -127,8 +126,8 @@ class TestProcessSingleReport:
         assert by_model["XNO-8082R"][7] == "CB51"
         assert by_model["XNO-8082R"][8] == 5
 
-    def test_count_column(self, mongo_coll, verkada_coll, tmp_path):
-        self._setup_db(mongo_coll)
+    def test_count_column(self, couch_coll, verkada_coll, tmp_path):
+        self._setup_db(couch_coll)
         self._setup_verkada(verkada_coll)
         csv_path = _make_csv(
             [
@@ -143,7 +142,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+                csv_path, output_path, True, couch_coll, couch_coll.database.client
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -152,9 +151,9 @@ class TestProcessSingleReport:
         assert rows[1][2] == 3  # count
 
     def test_no_verkada_equivalent_leaves_blank(
-        self, mongo_coll, verkada_coll, tmp_path
+        self, couch_coll, verkada_coll, tmp_path
     ):
-        self._setup_db(mongo_coll)
+        self._setup_db(couch_coll)
         # No verkada cameras at all -> no equivalent found.
         csv_path = _make_csv(
             [
@@ -167,7 +166,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+                csv_path, output_path, True, couch_coll, couch_coll.database.client
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -178,7 +177,7 @@ class TestProcessSingleReport:
         assert rows[1][8] == "" or rows[1][8] is None
 
     def test_no_db_entry_still_in_report(
-        self, mongo_coll, verkada_coll, tmp_path, capsys
+        self, couch_coll, verkada_coll, tmp_path, capsys
     ):
         self._setup_verkada(verkada_coll)
         csv_path = _make_csv(
@@ -192,7 +191,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+                csv_path, output_path, True, couch_coll, couch_coll.database.client
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -206,9 +205,9 @@ class TestProcessSingleReport:
         assert "No database entry found for:" in out
 
     def test_header_bold_and_font_size_and_autowidth(
-        self, mongo_coll, verkada_coll, tmp_path
+        self, couch_coll, verkada_coll, tmp_path
     ):
-        self._setup_db(mongo_coll)
+        self._setup_db(couch_coll)
         self._setup_verkada(verkada_coll)
         csv_path = _make_csv(
             [
@@ -221,7 +220,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+                csv_path, output_path, True, couch_coll, couch_coll.database.client
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -243,9 +242,9 @@ class TestProcessSingleReport:
             assert width is not None and width > 0
 
     def test_email_html_lists_unique_verkada_links(
-        self, mongo_coll, verkada_coll, tmp_path
+        self, couch_coll, verkada_coll, tmp_path
     ):
-        self._setup_db(mongo_coll)
+        self._setup_db(couch_coll)
         self._setup_verkada(verkada_coll)
         # Two different axis models both resolve to the same Verkada dome (CD51),
         # plus a hanwha bullet (CB51) -> email.html should have 2 unique links.
@@ -262,7 +261,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+                csv_path, output_path, True, couch_coll, couch_coll.database.client
             )
 
         email_path = tmp_path / "email.html"
@@ -283,9 +282,9 @@ class TestProcessSingleReport:
         )
 
     def test_email_html_plain_item_when_no_datasheet(
-        self, mongo_coll, verkada_coll, tmp_path
+        self, couch_coll, verkada_coll, tmp_path
     ):
-        self._setup_db(mongo_coll)
+        self._setup_db(couch_coll)
         # Verkada camera with no datasheet field -> rendered as plain <li>.
         verkada_coll.insert_one(
             {
@@ -308,7 +307,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, mongo_coll, mongo_coll.database.client
+                csv_path, output_path, True, couch_coll, couch_coll.database.client
             )
 
         html = (tmp_path / "email.html").read_text()

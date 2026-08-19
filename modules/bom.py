@@ -7,13 +7,10 @@ from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from pymongo import MongoClient
 
 from modules.calc_cc import calc_cc_summary
+from modules.couch import COUCH_COLL, COUCH_DB, VERKADA_COLL, CouchClient
 from modules.camera_processing import (
-    MONGO_COLL,
-    MONGO_DB,
-    MONGO_URI,
     dedup_per_stream_rows,
     extract_cameras,
     load_spreadsheet,
@@ -294,7 +291,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
                 verkada_doc = {"model": encoder_override_model}
             else:
                 verkada_doc = find_verkada_equivalent(
-                    client[MONGO_DB]["verkada"],
+                    client[COUCH_DB][VERKADA_COLL],
                     form_factor,
                     doc.get("resolution") if doc else None,
                     environment,
@@ -466,8 +463,8 @@ def cmd_bom(args, coll=None, client=None):
         output = args.output
         owns_client = client is None
         if owns_client:
-            client = MongoClient(MONGO_URI)
-            coll = client[MONGO_DB][MONGO_COLL]
+            client = CouchClient()
+            coll = client[COUCH_DB][COUCH_COLL]
         _process_single_bom(
             str(input_path), output, args.rrman, args.encoder, args.missing, args.no_open, coll, client
         )
@@ -484,8 +481,8 @@ def cmd_bom(args, coll=None, client=None):
 
         owns_client = client is None
         if owns_client:
-            client = MongoClient(MONGO_URI)
-            coll = client[MONGO_DB][MONGO_COLL]
+            client = CouchClient()
+            coll = client[COUCH_DB][COUCH_COLL]
 
         print(f"Processing {len(xlsx_files)} spreadsheet(s) in {input_path}...\n")
 

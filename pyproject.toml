@@ -7,7 +7,7 @@ dependencies = [
     "argcomplete",
     "openpyxl",
     "playwright>=1.60.0",
-    "pymongo",
+    "requests",
     "pyyaml",
 ]
 

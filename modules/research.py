@@ -1,12 +1,8 @@
 import sys
 from pathlib import Path
 
-from pymongo import MongoClient
-
+from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
 from modules.camera_processing import (
-    MONGO_COLL,
-    MONGO_DB,
-    MONGO_URI,
     extract_cameras,
     filter_by_manufacturer,
     load_spreadsheet,
@@ -65,8 +61,8 @@ def cmd_research(args, coll=None):
 
     owns_client = coll is None
     if owns_client:
-        client = MongoClient(MONGO_URI)
-        coll = client[MONGO_DB][MONGO_COLL]
+        client = CouchClient()
+        coll = client[COUCH_DB][COUCH_COLL]
 
     specs = [s.strip() for s in args.spec.split(",") if s.strip()]
     dry_run = getattr(args, "dry_run", False)

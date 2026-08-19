@@ -121,7 +121,7 @@ def main():
     filter_parser.add_argument(
         "--match",
         required=True,
-        help='MongoDB filter document as JSON (e.g. \'{"environment": "outdoor"}\')',
+        help='MongoDB-style filter document as JSON (e.g. \'{"environment": "outdoor"}\')',
     )
     filter_parser.add_argument(
         "--out",

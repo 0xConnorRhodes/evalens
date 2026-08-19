@@ -4,27 +4,27 @@ from unittest.mock import patch
 
 import openpyxl
 import pytest
-from pymongo import MongoClient
 
 from modules.bom import MISSING_SENTINEL, _process_single_bom
-from modules.camera_processing import MONGO_COLL, MONGO_DB, MONGO_URI, extract_cameras
+from modules.couch import COUCH_COLL, CouchClient
+from modules.camera_processing import extract_cameras
 
 TEST_DB = "camdb_test"
 
 
 @pytest.fixture
-def mongo_coll():
-    client = MongoClient(MONGO_URI)
+def couch_coll():
+    client = CouchClient()
     client.drop_database(TEST_DB)
-    coll = client[TEST_DB][MONGO_COLL]
+    coll = client[TEST_DB][COUCH_COLL]
     yield coll
     client.drop_database(TEST_DB)
     client.close()
 
 
 @pytest.fixture
-def mongo_client():
-    client = MongoClient(MONGO_URI)
+def couch_client():
+    client = CouchClient()
     yield client
     client.close()
 
@@ -135,9 +135,9 @@ class TestProcessSingleBomMissing:
         )
 
     def test_missing_arg_adds_sentinel_to_output(
-        self, mongo_coll, mongo_client, tmp_path
+        self, couch_coll, couch_client, tmp_path
     ):
-        self._setup_db(mongo_coll)
+        self._setup_db(couch_coll)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -157,8 +157,8 @@ class TestProcessSingleBomMissing:
                 None,  # encoder
                 2.0,  # missing
                 True,  # no_open
-                mongo_coll,
-                mongo_client,
+                couch_coll,
+                couch_client,
             )
 
         assert result is True
@@ -175,9 +175,9 @@ class TestProcessSingleBomMissing:
         assert missing_row[3] == 2  # resolution = 2 MP
 
     def test_no_missing_arg_skips_missing_cameras(
-        self, mongo_coll, mongo_client, tmp_path, capsys
+        self, couch_coll, couch_client, tmp_path, capsys
     ):
-        self._setup_db(mongo_coll)
+        self._setup_db(couch_coll)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -196,8 +196,8 @@ class TestProcessSingleBomMissing:
                 None,
                 None,  # no missing arg
                 True,
-                mongo_coll,
-                mongo_client,
+                couch_coll,
+                couch_client,
             )
 
         output = capsys.readouterr().out
@@ -211,9 +211,9 @@ class TestProcessSingleBomMissing:
         assert "unknown" not in manufacturers
 
     def test_missing_arg_resolution_applied(
-        self, mongo_coll, mongo_client, tmp_path
+        self, couch_coll, couch_client, tmp_path
     ):
-        self._setup_db(mongo_coll)
+        self._setup_db(couch_coll)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -231,8 +231,8 @@ class TestProcessSingleBomMissing:
                 None,
                 4.0,  # missing = 4 MP
                 True,
-                mongo_coll,
-                mongo_client,
+                couch_coll,
+                couch_client,
             )
 
         wb = openpyxl.load_workbook(output_path)

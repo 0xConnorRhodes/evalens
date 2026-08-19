@@ -1,7 +1,9 @@
-[mongodb]
-uri = "***REMOVED***"
+[couchdb]
+url = "http://127.0.0.1:5984"
+user = "connor"
 database = "camdb"
 collection = "third_party"
+verkada_collection = "verkada"
 
 [output_files.bom]
 full_cc_bom = "full_cc_bom.xlsx"

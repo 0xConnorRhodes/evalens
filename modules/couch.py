@@ -23,13 +23,37 @@ import copy
 import os
 import re
 import uuid
+from pathlib import Path
 
 import requests
 
 from modules.config import load_config
 
 _CFG = load_config().get("couchdb", {})
-COUCH_URL = os.environ.get("COUCH_URL", _CFG.get("url", "http://127.0.0.1:5984")).rstrip("/")
+COUCH_LOCAL_URL = _CFG.get("url", "http://127.0.0.1:5984").rstrip("/")
+COUCH_REMOTE_URL = _CFG.get("remote_url", "").rstrip("/")
+
+
+def _resolve_url():
+    """Pick the CouchDB URL.
+
+    Priority: COUCH_URL env, then the local URL if a CouchDB answers
+    there (mainframe), else the remote URL (e.g. traveller hitting
+    db.example.com through Caddy).
+    """
+    url = os.environ.get("COUCH_URL", "").rstrip("/")
+    if url:
+        return url
+    try:
+        # Any HTTP response (including 401 from require_valid_user) means
+        # a local CouchDB is listening.
+        requests.head(COUCH_LOCAL_URL, timeout=1)
+        return COUCH_LOCAL_URL
+    except requests.RequestException:
+        return COUCH_REMOTE_URL or COUCH_LOCAL_URL
+
+
+COUCH_URL = _resolve_url()
 COUCH_USER = os.environ.get("COUCH_USER", _CFG.get("user", "connor"))
 COUCH_DB = _CFG.get("database", "camdb")
 COUCH_COLL = _CFG.get("collection", "third_party")
@@ -37,15 +61,31 @@ VERKADA_COLL = _CFG.get("verkada_collection", "verkada")
 
 
 def _couch_password():
-    pw = os.environ.get("COUCH_PASSWORD", "")
+    pw = os.environ.get("COUCH_PASSWORD", "").strip()
     if pw:
         return pw
+    
+    pw = str(_CFG.get("password", "")).strip()
+    if pw:
+        return pw
+    # Traveller: forge hosts/traveller setup renders sops secrets to
+    # ~/.local/.secrets/couchdb.env (COUCH_URL/COUCH_USER/COUCH_PASSWORD).
+    env_file = Path.home() / ".local" / ".secrets" / "couchdb.env"
+    try:
+        for line in env_file.read_text().splitlines():
+            key, _, val = line.partition("=")
+            if key.strip() == "COUCH_PASSWORD" and val.strip():
+                return val.strip()
+    except OSError:
+        pass
+    # Mainframe: sops-nix renders the secret to /run/secrets.
     try:
         with open("/run/secrets/couchdb/adminPassword") as f:
             return f.read().strip()
     except (FileNotFoundError, PermissionError):
         raise RuntimeError(
-            "No CouchDB password: set COUCH_PASSWORD or make "
+            "No CouchDB password: set COUCH_PASSWORD, add a password to "
+            "config.toml [couchdb], or make "
             "/run/secrets/couchdb/adminPassword readable"
         )
 

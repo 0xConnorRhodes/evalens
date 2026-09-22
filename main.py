@@ -38,7 +38,14 @@ def main():
         help="Show what would be changed without writing to the database",
     )
     research_parser.add_argument(
-        "spreadsheets", nargs="+", help="Path to spreadsheet file(s) (supports globs)"
+        "spreadsheets",
+        nargs="*",
+        help="Path to spreadsheet file(s) (supports globs)",
+    )
+    research_parser.add_argument(
+        "--clear",
+        action="store_true",
+        help="Clear research status from all tagged cameras (no spreadsheets needed)",
     )
 
     bom_parser = subparsers.add_parser(
@@ -166,6 +173,10 @@ def main():
     args = parser.parse_args()
 
     if args.command == "research":
+        if args.clear and args.spreadsheets:
+            research_parser.error("--clear takes no spreadsheets")
+        if not args.clear and not args.spreadsheets:
+            research_parser.error("the following arguments are required: spreadsheets")
         cmd_research(args)
     elif args.command == "bom":
         cmd_bom(args)

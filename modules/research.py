@@ -13,7 +13,40 @@ from modules.camera_processing import (
 )
 
 
+def clear_research_status(coll, dry_run=False):
+    cameras = list(coll.find({"status": "research"}))
+    if not cameras:
+        print("No cameras tagged for research.")
+        return
+
+    for cam in cameras:
+        print(f"  {cam['manufacturer']} {cam['model']} (to_research: {cam.get('to_research', [])})")
+
+    if dry_run:
+        print(f"\n[DRY RUN] Would clear research status from {len(cameras)} camera(s)")
+        return
+
+    for cam in cameras:
+        coll.update_one(
+            {"_id": cam["_id"]},
+            {"$unset": {"status": "", "to_research": ""}},
+        )
+    print(f"\nCleared research status from {len(cameras)} camera(s)")
+
+
 def cmd_research(args, coll=None):
+    if getattr(args, "clear", False):
+        owns_client = coll is None
+        if owns_client:
+            client = CouchClient()
+            coll = client[COUCH_DB][COUCH_COLL]
+
+        clear_research_status(coll, dry_run=getattr(args, "dry_run", False))
+
+        if owns_client:
+            client.close()
+        return
+
     all_cameras = {}
     all_unmatched = []
     config = None

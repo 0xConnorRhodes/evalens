@@ -51,15 +51,16 @@ def _make_spreadsheet(rows, tmp_path=None):
     return path
 
 
-def _make_args(spreadsheet, spec="resolution", manufacturer=None):
+def _make_args(spreadsheet, spec="resolution", manufacturer=None, clear=False, dry_run=False):
     class Args:
         pass
 
     args = Args()
-    args.spreadsheets = [spreadsheet]
+    args.spreadsheets = [spreadsheet] if spreadsheet else []
     args.spec = spec
-    args.dry_run = False
+    args.dry_run = dry_run
     args.manufacturer = manufacturer
+    args.clear = clear
     return args
 
 
@@ -1066,3 +1067,50 @@ class TestCmdResearchManufacturerFilter:
         output = capsys.readouterr().out
         assert "[DRY RUN]" in output
         assert couch_coll.find_one({"manufacturer": "arecont"}).get("status") is None
+
+
+class TestClearResearch:
+    def test_clears_research_status(self, couch_coll, capsys):
+        couch_coll.insert_one(
+            {"manufacturer": "axis", "model": "P3738-PLE", "status": "research", "to_research": ["resolution"]}
+        )
+        couch_coll.insert_one(
+            {"manufacturer": "hanwha", "model": "XNO-8082R", "status": "research", "to_research": ["resolution"]}
+        )
+        couch_coll.insert_one(
+            {"manufacturer": "bosch", "model": "FLEXIDOME 5100i", "status": "review"}
+        )
+
+        cmd_research(_make_args(None, clear=True), coll=couch_coll)
+
+        output = capsys.readouterr().out
+        assert "Cleared research status from 2 camera(s)" in output
+
+        doc = couch_coll.find_one({"manufacturer": "axis"})
+        assert doc.get("status") is None
+        assert doc.get("to_research") is None
+
+        doc = couch_coll.find_one({"manufacturer": "hanwha"})
+        assert doc.get("status") is None
+
+        # non-research cameras untouched
+        doc = couch_coll.find_one({"manufacturer": "bosch"})
+        assert doc["status"] == "review"
+
+    def test_clear_with_no_tagged_cameras(self, couch_coll, capsys):
+        couch_coll.insert_one({"manufacturer": "axis", "model": "P3738-PLE"})
+
+        cmd_research(_make_args(None, clear=True), coll=couch_coll)
+
+        assert "No cameras tagged for research." in capsys.readouterr().out
+
+    def test_clear_dry_run(self, couch_coll, capsys):
+        couch_coll.insert_one(
+            {"manufacturer": "axis", "model": "P3738-PLE", "status": "research", "to_research": ["resolution"]}
+        )
+
+        cmd_research(_make_args(None, clear=True, dry_run=True), coll=couch_coll)
+
+        output = capsys.readouterr().out
+        assert "[DRY RUN]" in output
+        assert couch_coll.find_one({"manufacturer": "axis"})["status"] == "research"

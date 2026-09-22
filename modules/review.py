@@ -1,4 +1,5 @@
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -8,17 +9,49 @@ from modules.couch import COUCH_DB, CouchClient
 from modules.config import load_config
 
 
+def _editor_command(path: str) -> list[str]:
+    """Build the command that edits `path`.
+
+    When spawned from eshell (or any Emacs subprocess), Emacs sets
+    INSIDE_EMACS/EMACS in the environment. Use emacsclient so the file
+    opens in a buffer of the already-running Emacs; without --no-wait it
+    blocks until the buffer is finished with C-x # (server-edit).
+    """
+    if os.environ.get("INSIDE_EMACS") or os.environ.get("EMACS"):
+        return ["emacsclient", path]
+    return shlex.split(os.environ.get("EDITOR", "vi")) + [path]
+
+
+def _kill_emacsclient_buffer(path: str):
+    """Clean up the buffer emacsclient left behind for a temp file."""
+    buf = os.path.basename(path)
+    subprocess.run(
+        [
+            "emacsclient",
+            "-e",
+            f'(when (get-buffer "{buf}") '
+            f'(with-current-buffer "{buf}" '
+            "(set-buffer-modified-p nil) (kill-buffer)))",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
 def _open_editor_yaml(doc: dict) -> dict | None:
     editable = {k: v for k, v in doc.items() if k != "_id"}
     yaml_text = yaml.dump(editable, default_flow_style=False, allow_unicode=True)
     with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
         f.write(yaml_text)
         path = f.name
+    in_emacs = bool(os.environ.get("INSIDE_EMACS") or os.environ.get("EMACS"))
     try:
-        editor = os.environ.get("EDITOR", "vi")
-        subprocess.run([editor, path])
+        subprocess.run(_editor_command(path))
         with open(path) as f:
-            return yaml.safe_load(f.read())
+            content = yaml.safe_load(f.read())
+        if in_emacs:
+            _kill_emacsclient_buffer(path)
+        return content
     finally:
         os.unlink(path)
 

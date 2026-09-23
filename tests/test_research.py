@@ -575,6 +575,26 @@ class TestCmdResearchDescriptionStripping:
         doc2 = couch_coll.find_one({"manufacturer": "hanwha"})
         assert doc2["model"] == "XNO-8082R"
 
+    def test_strips_mfr_prefix_from_model_column(self, couch_coll, tmp_path):
+        sheet_path = _make_spreadsheet(
+            [
+                ("Location", "Manufacturer", "Model"),
+                ("Front", "Advidia", "Advidia A-54-V2"),
+                ("Back", "Arecont Vision", "Arecont Vision AV12176"),
+            ],
+            tmp_path / "test.xlsx",
+        )
+        args = _make_args(sheet_path)
+
+        with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
+            cmd_research(args, coll=couch_coll)
+
+        doc1 = couch_coll.find_one({"manufacturer": "advidia"})
+        assert doc1["model"] == "A-54-V2"
+
+        doc2 = couch_coll.find_one({"manufacturer": "arecont"})
+        assert doc2["model"] == "AV12176"
+
     def test_no_prompt_when_no_descriptions(self, couch_coll, tmp_path):
         sheet_path = _make_spreadsheet(
             [

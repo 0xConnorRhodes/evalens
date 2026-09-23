@@ -422,7 +422,9 @@ def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None, missin
                     }
                 )
                 continue
-            model = strip_description(raw_model, descriptions)
+            # Model column may repeat the manufacturer name ("Advidia A-54-V2").
+            _, model = match_manufacturer(raw_model, config)
+            model = strip_description(model, descriptions)
 
         if model:
             key = (manufacturer, model)

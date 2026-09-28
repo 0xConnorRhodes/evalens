@@ -131,6 +131,7 @@ class TestProcessSingleBomMissing:
                 "resolution": {"megapixels": 2.0},
                 "form_factor": "dome",
                 "environment": "indoor",
+                "channel": {"count": 1, "status": "inferred"},
             }
         )
 
@@ -149,7 +150,7 @@ class TestProcessSingleBomMissing:
         )
         output_path = str(tmp_path / "out.xlsx")
 
-        with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
             result = _process_single_bom(
                 csv_path,
                 output_path,
@@ -188,7 +189,7 @@ class TestProcessSingleBomMissing:
         )
         output_path = str(tmp_path / "out.xlsx")
 
-        with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
             _process_single_bom(
                 csv_path,
                 output_path,
@@ -223,7 +224,7 @@ class TestProcessSingleBomMissing:
         )
         output_path = str(tmp_path / "out.xlsx")
 
-        with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
             _process_single_bom(
                 csv_path,
                 output_path,
@@ -240,3 +241,324 @@ class TestProcessSingleBomMissing:
         rows = list(ws.iter_rows(values_only=True))
         missing_row = next(r for r in rows if r[0] == "unknown")
         assert missing_row[3] == 4  # resolution = 4 MP
+
+
+class TestChannelCount:
+    def _setup_db(self, coll):
+        coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+                "resolution": {"megapixels": 8.0},
+                # form factor deliberately does not mention lens count — the
+                # stream count must come from channel.count, not this string
+                "form_factor": "multi-sensor dome",
+                "environment": "outdoor",
+                "channel": {"count": 4, "status": "inferred"},
+                "datasheet": "https://example.com/p3738.pdf",
+            }
+        )
+        coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "M3086-V",
+                "resolution": {"megapixels": 2.0},
+                "form_factor": "dome",
+                "environment": "indoor",
+                "channel": {"count": 1, "status": "inferred"},
+            }
+        )
+
+    def _make_input(self, tmp_path):
+        return _make_csv(
+            [
+                ("Camera Name / IP", "Model Name"),
+                ("Front 10.0.0.1", "AXIS P3738-PLE"),
+                ("Back 10.0.0.2", "AXIS P3738-PLE"),
+                ("Lobby 10.0.0.3", "AXIS M3086-V"),
+            ],
+            tmp_path,
+        )
+
+    def test_stream_count_from_channel_attr(self, couch_coll, couch_client, tmp_path):
+        self._setup_db(couch_coll)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_coll, couch_client, count_method="rows",
+            )
+
+        assert result is True
+        wb = openpyxl.load_workbook(output_path)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        assert rows[0][6] == "Stream Count"
+        assert rows[0][9] == "Datasheet"
+
+        by_model = {r[1]: r for r in rows[1:] if r[0]}
+        p3738 = by_model["P3738-PLE"]
+        assert p3738[2] == 2  # two rows counted
+        assert p3738[6] == 4  # channel.count, not form-factor parsing
+        assert p3738[8] == 8  # total streams = 2 * 4
+        assert p3738[9] == "https://example.com/p3738.pdf"
+
+        m3086 = by_model["M3086-V"]
+        assert m3086[6] == 1
+        assert m3086[8] == 1
+        assert not m3086[9]  # no datasheet stored
+
+    def test_datasheet_cell_is_hyperlink(self, couch_coll, couch_client, tmp_path):
+        self._setup_db(couch_coll)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
+            _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_coll, couch_client, count_method="rows",
+            )
+
+        wb = openpyxl.load_workbook(output_path)
+        ws = wb.active
+        by_model = {r[1]: r for r in ws.iter_rows(values_only=True) if r[0]}
+        row_idx = next(
+            i for i, r in enumerate(ws.iter_rows(values_only=True), start=1)
+            if r[1] == "P3738-PLE"
+        )
+        cell = ws.cell(row=row_idx, column=10)
+        assert cell.hyperlink is not None
+        assert cell.hyperlink.target == "https://example.com/p3738.pdf"
+
+    def test_missing_channel_count_errors(
+        self, couch_coll, couch_client, tmp_path, capsys
+    ):
+        coll = couch_coll
+        coll.insert_one(
+            {
+                "manufacturer": "axis",
+                "model": "P3738-PLE",
+                "resolution": {"megapixels": 2.0},
+                "form_factor": "dome",
+                # no channel attribute
+            }
+        )
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_coll, couch_client, count_method="rows",
+            )
+
+        assert result is False
+        out = capsys.readouterr().out
+        assert "channel count unavailable" in out
+        assert "missing channel.count" in out
+        assert not os.path.exists(output_path)
+
+    def test_no_db_entry_errors(self, couch_coll, couch_client, tmp_path, capsys):
+        self._setup_db(couch_coll)
+        csv_path = _make_csv(
+            [
+                ("Camera Name / IP", "Model Name"),
+                ("Front 10.0.0.1", "AXIS Q9999-ZZ"),
+            ],
+            tmp_path,
+        )
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_coll, couch_client, count_method="rows",
+            )
+
+        assert result is False
+        out = capsys.readouterr().out
+        assert "not found in database" in out
+        assert not os.path.exists(output_path)
+
+
+class TestCountColumn:
+    def _setup_db(self, coll):
+        for model, ff in [("WV-S2231L", "dome"), ("WV-S2531LN", "bullet")]:
+            coll.insert_one(
+                {
+                    "manufacturer": "panasonic",
+                    "model": model,
+                    "resolution": {"megapixels": 2.0},
+                    "form_factor": ff,
+                    "environment": "indoor",
+                    "channel": {"count": 1, "status": "inferred"},
+                    "datasheet": f"https://example.com/{model}.pdf",
+                }
+            )
+
+    def _make_input(self, tmp_path):
+        # Same model appears on multiple rows with different counts; the
+        # counts must be summed, not overwritten or counted as rows.
+        return _make_csv(
+            [
+                ("Campus", "Manufacturer", "Model", "Count"),
+                ("Admin", "Panasonic", "WV-S2231L", "10"),
+                ("Admin", "Panasonic", "WV-S2231L", "5"),
+                ("HS-1", "Panasonic", "WV-S2531LN", "7"),
+            ],
+            tmp_path,
+        )
+
+    def test_column_counts_summed(self, couch_coll, couch_client, tmp_path):
+        self._setup_db(couch_coll)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n", "rows"]):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_coll, couch_client,
+                count_method="column", count_column=4,
+            )
+
+        assert result is True
+        wb = openpyxl.load_workbook(output_path)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        by_model = {r[1]: r for r in rows[1:] if r[0]}
+        assert by_model["WV-S2231L"][2] == 15  # 10 + 5
+        assert by_model["WV-S2531LN"][2] == 7
+
+    def test_column_prompt_selects_count_column(
+        self, couch_coll, couch_client, tmp_path
+    ):
+        self._setup_db(couch_coll)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        # prompt_columns: n/2/3/""/""/n, then method prompt (2 = column),
+        # then count column prompt: 4
+        with patch(
+            "builtins.input", side_effect=["n", "2", "3", "", "", "n", "2", "4"]
+        ):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_coll, couch_client,
+            )
+
+        assert result is True
+        wb = openpyxl.load_workbook(output_path)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        by_model = {r[1]: r for r in rows[1:] if r[0]}
+        assert by_model["WV-S2231L"][2] == 15
+
+    def test_method_prompt_reasks_on_bad_answer(
+        self, couch_coll, couch_client, tmp_path
+    ):
+        self._setup_db(couch_coll)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch(
+            "builtins.input",
+            side_effect=["n", "2", "3", "", "", "n", "banana", "1"],
+        ):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_coll, couch_client,
+            )
+
+        assert result is True
+        wb = openpyxl.load_workbook(output_path)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        by_model = {r[1]: r for r in rows[1:] if r[0]}
+        # rows mode: 2 rows for WV-S2231L, not 15
+        assert by_model["WV-S2231L"][2] == 2
+
+    def test_invalid_count_value_exits(self, couch_coll, couch_client, tmp_path):
+        self._setup_db(couch_coll)
+        csv_path = _make_csv(
+            [
+                ("Campus", "Manufacturer", "Model", "Count"),
+                ("Admin", "Panasonic", "WV-S2231L", "lots"),
+            ],
+            tmp_path,
+        )
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
+            with pytest.raises(SystemExit):
+                _process_single_bom(
+                    csv_path, output_path, None, None, None, True,
+                    couch_coll, couch_client,
+                    count_method="column", count_column=4,
+                )
+
+    def test_empty_count_value_exits(self, couch_coll, couch_client, tmp_path):
+        self._setup_db(couch_coll)
+        csv_path = _make_csv(
+            [
+                ("Campus", "Manufacturer", "Model", "Count"),
+                ("Admin", "Panasonic", "WV-S2231L", ""),
+            ],
+            tmp_path,
+        )
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
+            with pytest.raises(SystemExit):
+                _process_single_bom(
+                    csv_path, output_path, None, None, None, True,
+                    couch_coll, couch_client,
+                    count_method="column", count_column=4,
+                )
+
+    def test_out_of_range_count_column_exits(
+        self, couch_coll, couch_client, tmp_path
+    ):
+        self._setup_db(couch_coll)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
+            with pytest.raises(SystemExit):
+                _process_single_bom(
+                    csv_path, output_path, None, None, None, True,
+                    couch_coll, couch_client,
+                    count_method="column", count_column=9,
+                )
+
+    def test_missing_rows_sum_count_column(
+        self, couch_coll, couch_client, tmp_path
+    ):
+        self._setup_db(couch_coll)
+        csv_path = _make_csv(
+            [
+                ("Campus", "Manufacturer", "Model", "Count"),
+                ("Admin", "Panasonic", "WV-S2231L", "10"),
+                ("Admin", "", "", "3"),
+                ("Admin", "", "", "2"),
+            ],
+            tmp_path,
+        )
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, 2.0, True,
+                couch_coll, couch_client,
+                count_method="column", count_column=4,
+            )
+
+        assert result is True
+        wb = openpyxl.load_workbook(output_path)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        missing_row = next(r for r in rows if r[0] == "unknown")
+        assert missing_row[2] == 5  # 3 + 2
+        assert missing_row[6] == 1  # sentinel channel count
+        assert missing_row[8] == 5  # total streams

@@ -320,7 +320,31 @@ def _row_label(row, skip_cols):
     return "(unknown)"
 
 
-def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None, missing=None):
+def _parse_count_value(val):
+    """Parse a count-cell value into a non-negative int, or None if invalid."""
+    if val is None:
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        num = float(s)
+    except ValueError:
+        return None
+    if num < 0 or num != int(num):
+        return None
+    return int(num)
+
+
+def extract_cameras(
+    rows, mfr_col, model_col, count=False, filepath=None, missing=None, count_col=None
+):
+    """Extract unique cameras from rows.
+
+    count=True aggregates per (manufacturer, model): +1 per row normally, or
+    the summed value of rows' count_col cells when count_col is given.
+    Invalid count cells abort with an error listing the offending rows.
+    """
     config = load_manufacturer_config()
     generic_names = load_generic_names_config()
     generic_lower = {gn.lower() for gn in generic_names}
@@ -372,6 +396,19 @@ def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None, missin
 
     cameras = {}
     unmatched = []
+    bad_count_rows = []
+
+    def _row_count(idx, row):
+        """Per-row unit count: 1, or the count_col value when counting by column."""
+        if count_col is None:
+            return 1
+        raw = row[count_col] if count_col < len(row) else None
+        parsed = _parse_count_value(raw)
+        if parsed is None:
+            shown = str(raw).strip() if raw is not None and str(raw).strip() else "(empty)"
+            bad_count_rows.append((idx + 2, shown))
+            return 0
+        return parsed
 
     for idx, row in enumerate(filtered_rows):
         if model_col is None:
@@ -383,6 +420,7 @@ def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None, missin
                             "file": filepath,
                             "row": idx + 2,
                             "label": _row_label(row, {mfr_col}),
+                            "count": _row_count(idx, row),
                         }
                     )
                 continue
@@ -408,6 +446,7 @@ def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None, missin
                             "file": filepath,
                             "row": idx + 2,
                             "label": _row_label(row, {mfr_col, model_col}),
+                            "count": _row_count(idx, row),
                         }
                     )
                 continue
@@ -429,9 +468,18 @@ def extract_cameras(rows, mfr_col, model_col, count=False, filepath=None, missin
         if model:
             key = (manufacturer, model)
             if count:
-                cameras[key] = cameras.get(key, 0) + 1
+                cameras[key] = cameras.get(key, 0) + _row_count(idx, row)
             else:
                 cameras[key] = True
+
+    if bad_count_rows:
+        print(
+            f"\nError: invalid count value in column {count_col + 1} "
+            f"for {len(bad_count_rows)} row(s):"
+        )
+        for row_num, val in bad_count_rows:
+            print(f"  - {filepath or '(unknown file)'}, row {row_num}: {val}")
+        sys.exit(1)
 
     return cameras, unmatched, config
 
@@ -728,6 +776,81 @@ def _save_column_config(combined, mfr_col, model_col, ip_col=None, mac_col=None,
     _save_full_config(config)
 
     return mfr_col, model_col, ip_col, mac_col, input_mode
+
+
+def _ask_count_column_number(headers):
+    while True:
+        raw = input("Select column number for count: ").strip()
+        try:
+            n = int(raw)
+        except ValueError:
+            print("Please enter a number.")
+            continue
+        if not 1 <= n <= len(headers):
+            print(f"Column number must be between 1 and {len(headers)}.")
+            continue
+        return n - 1
+
+
+def prompt_count_column(headers, data_rows):
+    """Show sample rows and ask which column holds per-row item counts."""
+    print()
+    display_table(headers, data_rows)
+    print()
+    return _ask_count_column_number(headers)
+
+
+def resolve_count_method(method=None, count_column=None, headers=None, data_rows=None):
+    """Resolve how item counts are determined.
+
+    Returns ("rows", None) or ("column", 0-indexed col). `method` comes from
+    the CLI ('rows'/'column'); when None the user is shown a preview of the
+    sheet and picks 1 (count rows) or 2 (sum a count column), mirroring the
+    research prompt flow. `count_column` is a 1-indexed CLI override used
+    when method == 'column'; otherwise the user picks the column
+    interactively.
+    """
+    prompted = False
+    if method is None:
+        print()
+        display_table(headers, data_rows)
+        print()
+        prompted = True
+        while True:
+            answer = (
+                input(
+                    "How should item counts be determined?\n"
+                    "  1) one item per data row\n"
+                    "  2) sum a count column\n"
+                    "Select 1 or 2: "
+                )
+                .strip()
+                .lower()
+            )
+            if answer in ("1", "rows"):
+                return "rows", None
+            if answer in ("2", "column"):
+                method = "column"
+                break
+            print("Please select 1 or 2.")
+
+    if method == "rows":
+        return "rows", None
+
+    if count_column is not None:
+        if not 1 <= count_column <= len(headers):
+            print(
+                f"Error: --count-column {count_column} is out of range "
+                f"(1-{len(headers)})"
+            )
+            sys.exit(1)
+        return "column", count_column - 1
+
+    if not prompted:
+        print()
+        display_table(headers, data_rows)
+        print()
+    return "column", _ask_count_column_number(headers)
 
 
 def prompt_separate_columns(headers, data_rows):

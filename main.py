@@ -77,6 +77,25 @@ def main():
         help="Megapixels to assume for cameras where model info is missing",
     )
     bom_parser.add_argument(
+        "--count-method",
+        choices=["rows", "column"],
+        default=None,
+        help=(
+            "How to determine item counts: 'rows' counts one item per data row; "
+            "'column' sums a count column (default: prompt)"
+        ),
+    )
+    bom_parser.add_argument(
+        "--count-column",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "1-indexed column number holding per-row item counts "
+            "(used with --count-method column; default: prompt)"
+        ),
+    )
+    bom_parser.add_argument(
         "--no-open",
         action="store_true",
         help="Do not open the generated spreadsheet after creation",

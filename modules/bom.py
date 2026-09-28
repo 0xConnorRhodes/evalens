@@ -17,6 +17,7 @@ from modules.camera_processing import (
     print_camera_summary,
     prompt_columns,
     prompt_unmatched,
+    resolve_count_method,
 )
 from modules.config import load_config, set_config_value
 from modules.verkada_matcher import find_verkada_equivalent
@@ -30,15 +31,29 @@ _BODY_FONT = Font(size=16)
 _WIDTH_SCALE = 16 / 11
 
 
-def _stream_count(form_factor):
-    ff = form_factor.lower()
-    if "4 lens" in ff:
-        return 4
-    if "3 lens" in ff:
-        return 3
-    if "2 lens" in ff:
-        return 2
-    return 1
+def _channel_count(doc):
+    """Channel count from the database doc's channel.count attribute."""
+    if not isinstance(doc, dict):
+        return None
+    channel = doc.get("channel")
+    if isinstance(channel, dict):
+        count = channel.get("count")
+        if isinstance(count, int) and not isinstance(count, bool):
+            return count
+    return None
+
+
+def _datasheet_display(doc):
+    """Datasheet URL from the doc; first URL when a list is stored."""
+    if not isinstance(doc, dict):
+        return ""
+    datasheet = doc.get("datasheet")
+    if isinstance(datasheet, str) and datasheet.strip():
+        return datasheet.strip()
+    if isinstance(datasheet, list) and datasheet:
+        first = str(datasheet[0]).strip()
+        return first
+    return ""
 
 
 def _resolution_display(resolution):
@@ -101,7 +116,18 @@ def _format_sheet(ws, summary_label_column=None):
         ws.column_dimensions[letter].width = longest * _WIDTH_SCALE + 2
 
 
-def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing_arg, no_open, coll, client):
+def _process_single_bom(
+    input_file,
+    output_path,
+    rrman_arg,
+    encoder_arg,
+    missing_arg,
+    no_open,
+    coll,
+    client,
+    count_method=None,
+    count_column=None,
+):
     rows = load_spreadsheet(input_file)
 
     if not rows:
@@ -117,6 +143,10 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
 
     mfr_col, model_col, _ip_col, _mac_col, input_mode = prompt_columns(
         headers, data_rows
+    )
+
+    count_method, count_col = resolve_count_method(
+        count_method, count_column, headers, data_rows
     )
 
     if input_mode == "per-stream":
@@ -140,6 +170,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
         count=True,
         filepath=Path(input_file).name,
         missing=missing_cameras,
+        count_col=count_col if count_method == "column" else None,
     )
 
     print_camera_summary(cameras)
@@ -147,7 +178,12 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
 
     has_missing = bool(missing_cameras)
     if has_missing and missing_arg is not None:
-        cameras[MISSING_SENTINEL] = len(missing_cameras)
+        if count_method == "column":
+            cameras[MISSING_SENTINEL] = sum(
+                entry["count"] for entry in missing_cameras
+            )
+        else:
+            cameras[MISSING_SENTINEL] = len(missing_cameras)
 
     rrman_all = False
     rrman_manufacturers = set()
@@ -167,6 +203,42 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
 
     config = load_config()
     bom_output = config.get("output_files", {}).get("bom", {})
+    excluded_ff = set(
+        ff.lower()
+        for ff in config.get("output_files", {})
+        .get("bom", {})
+        .get("excluded_form_factors", [])
+    )
+
+    # Look up every item once up front and require channel.count. Stream
+    # counts come from that attribute, not from parsing form-factor names.
+    doc_cache = {}
+    for key in cameras:
+        if key == MISSING_SENTINEL:
+            continue
+        doc_cache[key] = _lookup_camera(coll, key[0], key[1])
+
+    channel_errors = []
+    for (manufacturer, model), doc in doc_cache.items():
+        if _channel_count(doc) is None:
+            if doc is None:
+                reason = "not found in database"
+            else:
+                reason = "missing channel.count"
+            channel_errors.append(f"{manufacturer} {model}: {reason}")
+    if channel_errors:
+        print(
+            "\nError: channel count unavailable for the following item(s) "
+            "(needed for stream counts):"
+        )
+        for entry in channel_errors:
+            print(f"  - {entry}")
+        print(
+            "\nRun 'camdb research <spreadsheet>' to add missing cameras and "
+            "populate their channel data, then re-run."
+        )
+        return False
+
     if output_path:
         xlsx_path = output_path
     elif rrman_all:
@@ -189,6 +261,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
         "Stream Count",
         "Stream Units",
         "Total Streams",
+        "Datasheet",
     ]
     vk_headers = cc_headers[:6] + ["Verkada Equivalent"]
 
@@ -208,18 +281,10 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
     verkada_counts = defaultdict(int)
     unmapped = []
     match_log = []
-    no_db_entry = {}
     spec_not_found = {}
     omitted = []
     has_encoders = False
     encoder_override_model = None
-
-    excluded_ff = set(
-        ff.lower()
-        for ff in config.get("output_files", {})
-        .get("bom", {})
-        .get("excluded_form_factors", [])
-    )
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
         if (manufacturer, model) == MISSING_SENTINEL:
@@ -229,7 +294,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
             matched_model = model
             environment = None
         else:
-            doc = _lookup_camera(coll, manufacturer, model)
+            doc = doc_cache[(manufacturer, model)]
             if doc:
                 resolution = _resolution_display(doc.get("resolution"))
                 form_factor = doc.get("form_factor") or ""
@@ -247,12 +312,6 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
                         if s not in existing:
                             existing.append(s)
                     spec_not_found[key] = existing
-            else:
-                resolution = "NOT FOUND"
-                form_factor = "NOT FOUND"
-                matched_model = model
-                environment = None
-                no_db_entry[(manufacturer, model)] = True
 
         is_encoder = "encoder" in form_factor.lower()
         if is_encoder:
@@ -273,7 +332,12 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
                     if encoder_override_model:
                         set_config_value("output_files.bom", "default_encoder_model", encoder_override_model)
 
-        stream_count = _stream_count(form_factor)
+        if (manufacturer, model) == MISSING_SENTINEL:
+            # A row with no model info is a single physical camera by
+            # definition; there is no database doc to carry channel.count.
+            stream_count = 1
+        else:
+            stream_count = doc["channel"]["count"]
         stream_units = _stream_units(doc.get("resolution") if doc else None)
         if input_mode == "per-stream":
             total_streams = count
@@ -305,7 +369,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
                         (
                             key,
                             verkada_doc["model"],
-                            doc.get("datasheet", "") if doc else "",
+                            _datasheet_display(doc),
                         )
                     )
             else:
@@ -330,6 +394,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
             omitted.append(f"{manufacturer} {matched_model}")
             continue
 
+        datasheet = _datasheet_display(doc)
         ws_cc.append(
             [
                 manufacturer,
@@ -341,26 +406,29 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
                 stream_count,
                 stream_units,
                 total_streams,
+                datasheet,
             ]
         )
+        if datasheet:
+            ws_cc.cell(row=ws_cc.max_row, column=10).hyperlink = datasheet
         cc_rows.append({"total_streams": total_streams, "stream_units": stream_units})
         cc_count += 1
 
     if cc_rows:
         cc_summary = calc_cc_summary(cc_rows)
         r = 1
-        ws_cc.cell(row=r, column=11, value="CC Bom")
+        ws_cc.cell(row=r, column=12, value="CC Bom")
         r += 1
-        ws_cc.cell(row=r, column=11, value="Camera Licenses")
-        ws_cc.cell(row=r, column=12, value=cc_summary["camera_licenses"])
+        ws_cc.cell(row=r, column=12, value="Camera Licenses")
+        ws_cc.cell(row=r, column=13, value=cc_summary["camera_licenses"])
         r += 1
         for sku, count in cc_summary["cc_counts"].items():
             if count > 0:
-                ws_cc.cell(row=r, column=11, value=sku)
-                ws_cc.cell(row=r, column=12, value=count)
+                ws_cc.cell(row=r, column=12, value=sku)
+                ws_cc.cell(row=r, column=13, value=count)
                 r += 1
-        ws_cc.cell(row=r, column=11, value="Leftover Stream Units")
-        ws_cc.cell(row=r, column=12, value=cc_summary["leftover_stream_units"])
+        ws_cc.cell(row=r, column=12, value="Leftover Stream Units")
+        ws_cc.cell(row=r, column=13, value=cc_summary["leftover_stream_units"])
 
     if rrman_manufacturers or rrman_all:
         if rrman_all:
@@ -392,11 +460,6 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
         for (mfr, model), missing in sorted(spec_not_found.items()):
             specs = ", ".join(missing)
             print(f"  - {mfr} {model}: missing {specs}")
-
-    if no_db_entry:
-        print("\nNo database entry found for:")
-        for mfr, model in sorted(no_db_entry):
-            print(f"  - {mfr} {model}")
 
     if omitted:
         print("\nOmitted from BOM (excluded form factor):")
@@ -436,7 +499,7 @@ def _process_single_bom(input_file, output_path, rrman_arg, encoder_arg, missing
 
     for sheet in wb.worksheets:
         if sheet.title == "CC Cameras":
-            _format_sheet(sheet, summary_label_column=11)
+            _format_sheet(sheet, summary_label_column=12)
         else:
             _format_sheet(sheet)
 
@@ -466,7 +529,16 @@ def cmd_bom(args, coll=None, client=None):
             client = CouchClient()
             coll = client[COUCH_DB][COUCH_COLL]
         _process_single_bom(
-            str(input_path), output, args.rrman, args.encoder, args.missing, args.no_open, coll, client
+            str(input_path),
+            output,
+            args.rrman,
+            args.encoder,
+            args.missing,
+            args.no_open,
+            coll,
+            client,
+            count_method=args.count_method,
+            count_column=args.count_column,
         )
         if owns_client:
             client.close()
@@ -490,7 +562,16 @@ def cmd_bom(args, coll=None, client=None):
             output = str(bom_dir / xlsx_file.name)
             print(f"--- {xlsx_file.name} ---")
             _process_single_bom(
-                str(xlsx_file), output, args.rrman, args.encoder, args.missing, True, coll, client
+                str(xlsx_file),
+                output,
+                args.rrman,
+                args.encoder,
+                args.missing,
+                True,
+                coll,
+                client,
+                count_method=args.count_method,
+                count_column=args.count_column,
             )
             print()
 

@@ -1,4 +1,4 @@
-_CAMDB_COMMANDS = {'research', 'bom', 'compatibility-report', 'equivalents', 'filter', 'review', 'hcl-sync'}
+_CAMDB_COMMANDS = {'research', 'bom', 'compatibility-report', 'ccq-report', 'equivalents', 'filter', 'review', 'hcl-sync'}
 
 def _camdb_completer(*args):
     if len(args) == 2:

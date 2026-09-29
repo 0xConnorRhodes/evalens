@@ -4,6 +4,7 @@ import argcomplete
 
 from modules.bom import cmd_bom
 from modules.compatibility_report import cmd_compatibility_report
+from modules.ccq_report import cmd_ccq_report
 from modules.config import load_config
 from modules.equivalents import cmd_equivalents
 from modules.filter import cmd_filter
@@ -121,6 +122,39 @@ def main():
         help="Do not open the generated spreadsheet after creation",
     )
 
+    ccq_parser = subparsers.add_parser(
+        "ccq-report",
+        help="Generate a Command Connector Qualification (CCQ) form inventory sheet",
+    )
+    ccq_parser.add_argument("input_path", help="Path to an XLSX/CSV inventory file")
+    ccq_parser.add_argument(
+        "--output",
+        "-o",
+        default=None,
+        help="Output path (default: ccq_report.xlsx)",
+    )
+    ccq_parser.add_argument(
+        "--count-method",
+        choices=["rows", "column"],
+        default=None,
+        help=(
+            "How to determine item counts: 'rows' counts one item per data row; "
+            "'column' sums a count column (default: prompt)"
+        ),
+    )
+    ccq_parser.add_argument(
+        "--count-column",
+        type=int,
+        default=None,
+        metavar="N",
+        help="1-indexed column number holding per-row item counts",
+    )
+    ccq_parser.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Do not open the generated spreadsheet after creation",
+    )
+
     equiv_parser = subparsers.add_parser(
         "equivalents",
         help="Generate a spreadsheet of third-party camera models and their closest Verkada equivalent",
@@ -201,6 +235,8 @@ def main():
         cmd_bom(args)
     elif args.command == "compatibility-report":
         cmd_compatibility_report(args)
+    elif args.command == "ccq-report":
+        cmd_ccq_report(args)
     elif args.command == "equivalents":
         cmd_equivalents(args)
     elif args.command == "filter":

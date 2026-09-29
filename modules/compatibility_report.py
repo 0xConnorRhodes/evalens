@@ -14,6 +14,7 @@ from modules.camera_processing import (
     load_spreadsheet,
     print_camera_summary,
     prompt_columns,
+    resolve_count_method,
 )
 from modules.config import load_config
 
@@ -122,22 +123,33 @@ def _compatibility(doc):
     return "not compatible"
 
 
-def _process_single_report(input_file, output_path, no_open, coll):
+def collect_cameras(input_file, count_method="rows", count_column=None):
+    """Load a BOM spreadsheet and aggregate cameras by (manufacturer, model).
+
+    Prompts interactively for column mapping (and for the count method when
+    ``count_method`` is None). Returns a dict with ``cameras``, ``missing``,
+    ``unmatched`` (raw entries from extract_cameras), ``mfr_col``,
+    ``model_col`` and ``count_col``, or ``None`` when the file has no data.
+    """
     rows = load_spreadsheet(input_file)
 
     if not rows:
         print(f"Error: {input_file} is empty")
-        return False
+        return None
 
     headers = [str(h or "").strip() for h in rows[0]]
     data_rows = rows[1:]
 
     if not data_rows:
         print(f"Error: {input_file} has headers but no data rows")
-        return False
+        return None
 
     mfr_col, model_col, _ip_col, _mac_col, input_mode = prompt_columns(
         headers, data_rows
+    )
+
+    count_method, count_col = resolve_count_method(
+        count_method, count_column, headers, data_rows
     )
 
     if input_mode == "per-stream":
@@ -159,14 +171,32 @@ def _process_single_report(input_file, output_path, no_open, coll):
         count=True,
         filepath=Path(input_file).name,
         missing=missing_cameras,
+        count_col=count_col,
     )
 
     print_camera_summary(cameras)
 
+    return {
+        "cameras": cameras,
+        "missing": missing_cameras,
+        "unmatched": unmatched,
+        "mfr_col": mfr_col,
+        "model_col": model_col,
+        "count_col": count_col,
+    }
+
+
+def _process_single_report(input_file, output_path, no_open, coll):
+    collected = collect_cameras(input_file)
+    if collected is None:
+        return False
+    cameras = collected["cameras"]
+    missing_cameras = collected["missing"]
+
     # Items whose manufacturer could not be recognized are aggregated by their
     # raw value so each unique string is reported once with a count.
     unmatched_counts = defaultdict(int)
-    for entry in unmatched:
+    for entry in collected["unmatched"]:
         unmatched_counts[entry["value"]] += 1
 
     out_headers = [

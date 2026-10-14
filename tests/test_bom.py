@@ -1,32 +1,23 @@
 import os
 import tempfile
+import tomllib
+from pathlib import Path
 from unittest.mock import patch
 
 import openpyxl
 import pytest
 
 from modules.bom import MISSING_SENTINEL, _process_single_bom
-from modules.couch import COUCH_COLL, CouchClient
 from modules.camera_processing import extract_cameras
 
-TEST_DB = "camdb_test"
+
+@pytest.fixture(autouse=True)
+def _tmp_cwd(tmp_path, monkeypatch):
+    # prompt_columns/resolve_count_method save camdb.toml to cwd; keep it
+    # out of the repo and start every test with a clean cache.
+    monkeypatch.chdir(tmp_path)
 
 
-@pytest.fixture
-def couch_coll():
-    client = CouchClient()
-    client.drop_database(TEST_DB)
-    coll = client[TEST_DB][COUCH_COLL]
-    yield coll
-    client.drop_database(TEST_DB)
-    client.close()
-
-
-@pytest.fixture
-def couch_client():
-    client = CouchClient()
-    yield client
-    client.close()
 
 
 def _make_csv(rows, tmp_path):
@@ -123,8 +114,8 @@ class TestExtractCamerasMissing:
 
 
 class TestProcessSingleBomMissing:
-    def _setup_db(self, coll):
-        coll.insert_one(
+    def _setup_db(self, db):
+        db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -136,9 +127,9 @@ class TestProcessSingleBomMissing:
         )
 
     def test_missing_arg_adds_sentinel_to_output(
-        self, couch_coll, couch_client, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -158,8 +149,8 @@ class TestProcessSingleBomMissing:
                 None,  # encoder
                 2.0,  # missing
                 True,  # no_open
-                couch_coll,
-                couch_client,
+                couch_db,
+                verkada_db,
             )
 
         assert result is True
@@ -176,9 +167,9 @@ class TestProcessSingleBomMissing:
         assert missing_row[3] == 2  # resolution = 2 MP
 
     def test_no_missing_arg_skips_missing_cameras(
-        self, couch_coll, couch_client, tmp_path, capsys
+        self, couch_db, verkada_db, tmp_path, capsys
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -197,8 +188,8 @@ class TestProcessSingleBomMissing:
                 None,
                 None,  # no missing arg
                 True,
-                couch_coll,
-                couch_client,
+                couch_db,
+                verkada_db,
             )
 
         output = capsys.readouterr().out
@@ -212,9 +203,9 @@ class TestProcessSingleBomMissing:
         assert "unknown" not in manufacturers
 
     def test_missing_arg_resolution_applied(
-        self, couch_coll, couch_client, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -232,8 +223,8 @@ class TestProcessSingleBomMissing:
                 None,
                 4.0,  # missing = 4 MP
                 True,
-                couch_coll,
-                couch_client,
+                couch_db,
+                verkada_db,
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -244,8 +235,8 @@ class TestProcessSingleBomMissing:
 
 
 class TestChannelCount:
-    def _setup_db(self, coll):
-        coll.insert_one(
+    def _setup_db(self, db):
+        db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -258,7 +249,7 @@ class TestChannelCount:
                 "datasheet": "https://example.com/p3738.pdf",
             }
         )
-        coll.insert_one(
+        db.save(
             {
                 "manufacturer": "axis",
                 "model": "M3086-V",
@@ -280,15 +271,15 @@ class TestChannelCount:
             tmp_path,
         )
 
-    def test_stream_count_from_channel_attr(self, couch_coll, couch_client, tmp_path):
-        self._setup_db(couch_coll)
+    def test_stream_count_from_channel_attr(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
         csv_path = self._make_input(tmp_path)
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
             result = _process_single_bom(
                 csv_path, output_path, None, None, None, True,
-                couch_coll, couch_client, count_method="rows",
+                couch_db, verkada_db, count_method="rows",
             )
 
         assert result is True
@@ -310,15 +301,15 @@ class TestChannelCount:
         assert m3086[8] == 1
         assert not m3086[9]  # no datasheet stored
 
-    def test_datasheet_cell_is_hyperlink(self, couch_coll, couch_client, tmp_path):
-        self._setup_db(couch_coll)
+    def test_datasheet_cell_is_hyperlink(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
         csv_path = self._make_input(tmp_path)
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
             _process_single_bom(
                 csv_path, output_path, None, None, None, True,
-                couch_coll, couch_client, count_method="rows",
+                couch_db, verkada_db, count_method="rows",
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -333,10 +324,9 @@ class TestChannelCount:
         assert cell.hyperlink.target == "https://example.com/p3738.pdf"
 
     def test_missing_channel_count_errors(
-        self, couch_coll, couch_client, tmp_path, capsys
+        self, couch_db, verkada_db, tmp_path, capsys
     ):
-        coll = couch_coll
-        coll.insert_one(
+        couch_db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -351,7 +341,7 @@ class TestChannelCount:
         with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
             result = _process_single_bom(
                 csv_path, output_path, None, None, None, True,
-                couch_coll, couch_client, count_method="rows",
+                couch_db, verkada_db, count_method="rows",
             )
 
         assert result is False
@@ -360,8 +350,8 @@ class TestChannelCount:
         assert "missing channel.count" in out
         assert not os.path.exists(output_path)
 
-    def test_no_db_entry_errors(self, couch_coll, couch_client, tmp_path, capsys):
-        self._setup_db(couch_coll)
+    def test_no_db_entry_errors(self, couch_db, verkada_db, tmp_path, capsys):
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -374,7 +364,7 @@ class TestChannelCount:
         with patch("builtins.input", side_effect=["y", "2", "", "", "n", "rows"]):
             result = _process_single_bom(
                 csv_path, output_path, None, None, None, True,
-                couch_coll, couch_client, count_method="rows",
+                couch_db, verkada_db, count_method="rows",
             )
 
         assert result is False
@@ -384,9 +374,9 @@ class TestChannelCount:
 
 
 class TestCountColumn:
-    def _setup_db(self, coll):
+    def _setup_db(self, db):
         for model, ff in [("WV-S2231L", "dome"), ("WV-S2531LN", "bullet")]:
-            coll.insert_one(
+            db.save(
                 {
                     "manufacturer": "panasonic",
                     "model": model,
@@ -411,15 +401,15 @@ class TestCountColumn:
             tmp_path,
         )
 
-    def test_column_counts_summed(self, couch_coll, couch_client, tmp_path):
-        self._setup_db(couch_coll)
+    def test_column_counts_summed(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
         csv_path = self._make_input(tmp_path)
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n", "rows"]):
             result = _process_single_bom(
                 csv_path, output_path, None, None, None, True,
-                couch_coll, couch_client,
+                couch_db, verkada_db,
                 count_method="column", count_column=4,
             )
 
@@ -432,9 +422,9 @@ class TestCountColumn:
         assert by_model["WV-S2531LN"][2] == 7
 
     def test_column_prompt_selects_count_column(
-        self, couch_coll, couch_client, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = self._make_input(tmp_path)
         output_path = str(tmp_path / "out.xlsx")
 
@@ -445,7 +435,7 @@ class TestCountColumn:
         ):
             result = _process_single_bom(
                 csv_path, output_path, None, None, None, True,
-                couch_coll, couch_client,
+                couch_db, verkada_db,
             )
 
         assert result is True
@@ -455,10 +445,75 @@ class TestCountColumn:
         by_model = {r[1]: r for r in rows[1:] if r[0]}
         assert by_model["WV-S2231L"][2] == 15
 
-    def test_method_prompt_reasks_on_bad_answer(
-        self, couch_coll, couch_client, tmp_path
+    def test_count_method_answer_is_cached(
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        # First run: full prompt, answer 2 then column 4
+        with patch(
+            "builtins.input", side_effect=["n", "2", "3", "", "", "n", "2", "4"]
+        ):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_db, verkada_db,
+            )
+        assert result is True
+
+        saved = tomllib.loads((tmp_path / "camdb.toml").read_text())
+        assert saved["count_method"] == {"method": "column", "count_column": 4}
+
+        # Second run: no inputs left, must use the cached answer
+        with patch("builtins.input", side_effect=[]):
+            output_path2 = str(tmp_path / "out2.xlsx")
+            result = _process_single_bom(
+                csv_path, output_path2, None, None, None, True,
+                couch_db, verkada_db,
+            )
+        assert result is True
+        wb = openpyxl.load_workbook(output_path2)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        by_model = {r[1]: r for r in rows[1:] if r[0]}
+        assert by_model["WV-S2231L"][2] == 15
+
+    def test_rows_answer_is_cached(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
+        csv_path = self._make_input(tmp_path)
+        output_path = str(tmp_path / "out.xlsx")
+
+        with patch(
+            "builtins.input", side_effect=["n", "2", "3", "", "", "n", "1"]
+        ):
+            result = _process_single_bom(
+                csv_path, output_path, None, None, None, True,
+                couch_db, verkada_db,
+            )
+        assert result is True
+
+        saved = tomllib.loads((tmp_path / "camdb.toml").read_text())
+        assert saved["count_method"] == {"method": "rows"}
+
+        with patch("builtins.input", side_effect=[]):
+            output_path2 = str(tmp_path / "out2.xlsx")
+            result = _process_single_bom(
+                csv_path, output_path2, None, None, None, True,
+                couch_db, verkada_db,
+            )
+        assert result is True
+        wb = openpyxl.load_workbook(output_path2)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        by_model = {r[1]: r for r in rows[1:] if r[0]}
+        # rows mode: 2 rows for WV-S2231L, not 15
+        assert by_model["WV-S2231L"][2] == 2
+
+    def test_method_prompt_reasks_on_bad_answer(
+        self, couch_db, verkada_db, tmp_path
+    ):
+        self._setup_db(couch_db)
         csv_path = self._make_input(tmp_path)
         output_path = str(tmp_path / "out.xlsx")
 
@@ -468,7 +523,7 @@ class TestCountColumn:
         ):
             result = _process_single_bom(
                 csv_path, output_path, None, None, None, True,
-                couch_coll, couch_client,
+                couch_db, verkada_db,
             )
 
         assert result is True
@@ -479,8 +534,8 @@ class TestCountColumn:
         # rows mode: 2 rows for WV-S2231L, not 15
         assert by_model["WV-S2231L"][2] == 2
 
-    def test_invalid_count_value_exits(self, couch_coll, couch_client, tmp_path):
-        self._setup_db(couch_coll)
+    def test_invalid_count_value_exits(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Campus", "Manufacturer", "Model", "Count"),
@@ -494,12 +549,12 @@ class TestCountColumn:
             with pytest.raises(SystemExit):
                 _process_single_bom(
                     csv_path, output_path, None, None, None, True,
-                    couch_coll, couch_client,
+                    couch_db, verkada_db,
                     count_method="column", count_column=4,
                 )
 
-    def test_empty_count_value_exits(self, couch_coll, couch_client, tmp_path):
-        self._setup_db(couch_coll)
+    def test_empty_count_value_exits(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Campus", "Manufacturer", "Model", "Count"),
@@ -513,14 +568,14 @@ class TestCountColumn:
             with pytest.raises(SystemExit):
                 _process_single_bom(
                     csv_path, output_path, None, None, None, True,
-                    couch_coll, couch_client,
+                    couch_db, verkada_db,
                     count_method="column", count_column=4,
                 )
 
     def test_out_of_range_count_column_exits(
-        self, couch_coll, couch_client, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = self._make_input(tmp_path)
         output_path = str(tmp_path / "out.xlsx")
 
@@ -528,14 +583,14 @@ class TestCountColumn:
             with pytest.raises(SystemExit):
                 _process_single_bom(
                     csv_path, output_path, None, None, None, True,
-                    couch_coll, couch_client,
+                    couch_db, verkada_db,
                     count_method="column", count_column=9,
                 )
 
     def test_missing_rows_sum_count_column(
-        self, couch_coll, couch_client, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Campus", "Manufacturer", "Model", "Count"),
@@ -550,7 +605,7 @@ class TestCountColumn:
         with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
             result = _process_single_bom(
                 csv_path, output_path, None, None, 2.0, True,
-                couch_coll, couch_client,
+                couch_db, verkada_db,
                 count_method="column", count_column=4,
             )
 

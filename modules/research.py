@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
+from modules import couch
 from modules.camera_processing import (
     extract_cameras,
     filter_by_manufacturer,
@@ -13,8 +13,8 @@ from modules.camera_processing import (
 )
 
 
-def clear_research_status(coll, dry_run=False):
-    cameras = list(coll.find({"status": "research"}))
+def clear_research_status(db, dry_run=False):
+    cameras = db.find(status="research")
     if not cameras:
         print("No cameras tagged for research.")
         return
@@ -27,24 +27,18 @@ def clear_research_status(coll, dry_run=False):
         return
 
     for cam in cameras:
-        coll.update_one(
-            {"_id": cam["_id"]},
-            {"$unset": {"status": "", "to_research": ""}},
-        )
+        cam.pop("status", None)
+        cam.pop("to_research", None)
+        db.save(cam)
     print(f"\nCleared research status from {len(cameras)} camera(s)")
 
 
-def cmd_research(args, coll=None):
+def cmd_research(args, db=None):
     if getattr(args, "clear", False):
-        owns_client = coll is None
-        if owns_client:
-            client = CouchClient()
-            coll = client[COUCH_DB][COUCH_COLL]
+        if db is None:
+            db = couch.third_party()
 
-        clear_research_status(coll, dry_run=getattr(args, "dry_run", False))
-
-        if owns_client:
-            client.close()
+        clear_research_status(db, dry_run=getattr(args, "dry_run", False))
         return
 
     all_cameras = {}
@@ -92,15 +86,10 @@ def cmd_research(args, coll=None):
     manufacturer_filter = getattr(args, "manufacturer", None)
     all_cameras = filter_by_manufacturer(all_cameras, manufacturer_filter, config)
 
-    owns_client = coll is None
-    if owns_client:
-        client = CouchClient()
-        coll = client[COUCH_DB][COUCH_COLL]
+    if db is None:
+        db = couch.third_party()
 
     specs = [s.strip() for s in args.spec.split(",") if s.strip()]
     dry_run = getattr(args, "dry_run", False)
 
-    write_cameras_to_db(all_cameras, specs, coll, dry_run)
-
-    if owns_client:
-        client.close()
+    write_cameras_to_db(all_cameras, specs, db, dry_run)

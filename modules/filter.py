@@ -1,12 +1,13 @@
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
 
+import requests
 from openpyxl import Workbook
 
-from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
+from modules import couch
+from modules.bom import _lookup_camera
 from modules.camera_processing import (
     load_descriptions_config,
     load_manufacturer_config,
@@ -15,17 +16,6 @@ from modules.camera_processing import (
     prompt_columns,
     strip_description,
 )
-
-
-def _passes_filter(coll, manufacturer, model, user_filter):
-    for pattern in [f"^{re.escape(model)}", re.escape(model)]:
-        base = {
-            "manufacturer": manufacturer,
-            "model": {"$regex": pattern, "$options": "i"},
-        }
-        if coll.find_one({"$and": [base, user_filter]}):
-            return True
-    return False
 
 
 def _extract_row_models(data_rows, mfr_col, model_col):
@@ -65,6 +55,20 @@ def cmd_filter(args):
         print(f"Error: invalid JSON in --match: {e}")
         sys.exit(1)
 
+    db = couch.third_party()
+    try:
+        matching = db.mango(user_filter)
+    except requests.HTTPError as e:
+        if e.response is not None:
+            try:
+                reason = e.response.json().get("reason", str(e))
+            except ValueError:
+                reason = str(e)
+        else:
+            reason = str(e)
+        print(f"Error: invalid --match selector: {reason}")
+        sys.exit(1)
+
     input_files = [Path(f) for f in args.spreadsheets if Path(f).suffix.lower() == ".xlsx"]
     if not input_files:
         print("Error: no .xlsx files found")
@@ -72,9 +76,6 @@ def cmd_filter(args):
 
     out_dir = Path(args.out) if args.out else Path("filtered")
     out_dir.mkdir(exist_ok=True)
-
-    client = CouchClient()
-    coll = client[COUCH_DB][COUCH_COLL]
 
     total_kept = 0
     total_dropped = 0
@@ -106,7 +107,7 @@ def cmd_filter(args):
                 continue
             key = (manufacturer, model)
             if key not in cache:
-                cache[key] = _passes_filter(coll, manufacturer, model, user_filter)
+                cache[key] = _lookup_camera(matching, manufacturer, model) is not None
             if cache[key]:
                 kept_rows.append(row)
                 total_kept += 1
@@ -122,8 +123,6 @@ def cmd_filter(args):
         wb.save(str(out_path))
 
         print(f"Kept {len(kept_rows)} / {len(data_rows)} rows → {out_path.name}")
-
-    client.close()
 
     print(f"\nDone: {total_kept} rows kept, {total_dropped} dropped across {len(input_files)} file(s).")
     print(f"Output: {out_dir}/")

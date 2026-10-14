@@ -7,7 +7,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
 from modules.bom import _lookup_camera, _resolution_display
-from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
+from modules import couch
 from modules.camera_processing import (
     dedup_per_stream_rows,
     extract_cameras,
@@ -186,7 +186,7 @@ def collect_cameras(input_file, count_method="rows", count_column=None):
     }
 
 
-def _process_single_report(input_file, output_path, no_open, coll):
+def _process_single_report(input_file, output_path, no_open, db):
     collected = collect_cameras(input_file)
     if collected is None:
         return False
@@ -221,7 +221,7 @@ def _process_single_report(input_file, output_path, no_open, coll):
     no_db_entry = []
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
-        doc = _lookup_camera(coll, manufacturer, model)
+        doc = _lookup_camera(db.all(), manufacturer, model)
         if doc:
             resolution = _resolution_display(doc.get("resolution"))
             form_factor = doc.get("form_factor") or ""
@@ -302,17 +302,13 @@ def _process_single_report(input_file, output_path, no_open, coll):
     return True
 
 
-def cmd_compatibility_report(args, coll=None):
+def cmd_compatibility_report(args, db=None):
     input_path = Path(args.input_path)
+    if db is None:
+        db = couch.third_party()
 
     if input_path.is_file():
-        owns_client = coll is None
-        if owns_client:
-            client = CouchClient()
-            coll = client[COUCH_DB][COUCH_COLL]
-        _process_single_report(str(input_path), args.output, args.no_open, coll)
-        if owns_client:
-            client.close()
+        _process_single_report(str(input_path), args.output, args.no_open, db)
     elif input_path.is_dir():
         xlsx_files = sorted(input_path.glob("*.xlsx"))
         if not xlsx_files:
@@ -322,21 +318,13 @@ def cmd_compatibility_report(args, coll=None):
         out_dir = input_path / "CompatibilityReports"
         out_dir.mkdir(exist_ok=True)
 
-        owns_client = coll is None
-        if owns_client:
-            client = CouchClient()
-            coll = client[COUCH_DB][COUCH_COLL]
-
         print(f"Processing {len(xlsx_files)} spreadsheet(s) in {input_path}...\n")
 
         for xlsx_file in xlsx_files:
             output = str(out_dir / xlsx_file.name)
             print(f"--- {xlsx_file.name} ---")
-            _process_single_report(str(xlsx_file), output, True, coll)
+            _process_single_report(str(xlsx_file), output, True, db)
             print()
-
-        if owns_client:
-            client.close()
 
         if not args.no_open:
             subprocess.run(["open", str(out_dir)])

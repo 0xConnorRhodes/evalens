@@ -15,22 +15,9 @@ from modules.ccq_report import (
     ccq_compatibility,
     cmd_ccq_report,
 )
-from modules.couch import COUCH_COLL, CouchClient
-
-TEST_DB = "camdb_test"
 
 # Separate manufacturer (col 1) / model (col 2) columns, no IP/MAC, per-camera.
 SEPARATE_INPUTS = ["n", "1", "2", "", "", "n"]
-
-
-@pytest.fixture
-def couch_coll():
-    client = CouchClient()
-    client.drop_database(TEST_DB)
-    coll = client[TEST_DB][COUCH_COLL]
-    yield coll
-    client.drop_database(TEST_DB)
-    client.close()
 
 
 @pytest.fixture(autouse=True)
@@ -46,8 +33,8 @@ def _make_csv(rows, tmp_path):
     return path
 
 
-def _setup_db(coll):
-    coll.insert_one(
+def _setup_db(db):
+    db.save(
         {
             "manufacturer": "axis",
             "model": "P3738-PLE",
@@ -56,7 +43,7 @@ def _setup_db(coll):
             "datasheet": "https://example.com/p3738.pdf",
         }
     )
-    coll.insert_one(
+    db.save(
         {
             "manufacturer": "hanwha",
             "model": "XNO-8082R",
@@ -65,14 +52,14 @@ def _setup_db(coll):
             "datasheet": ["https://example.com/xno.pdf", "https://example.com/other.pdf"],
         }
     )
-    coll.insert_one(
+    db.save(
         {
             "manufacturer": "advidia",
             "model": "A-54-V2",
             "onvif": {"status": "unspecified"},
         }
     )
-    coll.insert_one(
+    db.save(
         {
             "manufacturer": "axis",
             "model": "M1234",
@@ -120,19 +107,19 @@ class TestCcqCompatibility:
 
 
 class TestCcqReport:
-    def _run(self, coll, tmp_path, count_method="column", count_column=3):
+    def _run(self, db, tmp_path, count_method="column", count_column=3):
         csv_path = _make_csv(INVENTORY, tmp_path)
         out = str(tmp_path / "ccq.xlsx")
         with patch("builtins.input", side_effect=SEPARATE_INPUTS):
             assert _process_single_ccq(
-                csv_path, out, True, coll,
+                csv_path, out, True, db,
                 count_method=count_method, count_column=count_column,
             )
         return openpyxl.load_workbook(out).active
 
-    def test_layout_matches_form(self, couch_coll, tmp_path):
-        _setup_db(couch_coll)
-        ws = self._run(couch_coll, tmp_path)
+    def test_layout_matches_form(self, couch_db, tmp_path):
+        _setup_db(couch_db)
+        ws = self._run(couch_db, tmp_path)
         header = [c.value for c in ws[1]]
         assert header == [
             "Manufacturer", "Model", None, "Compatibility",
@@ -144,9 +131,9 @@ class TestCcqReport:
             assert f"E{r}:F{r}" in merged
         assert ws["A1"].font.bold
 
-    def test_rows_counts_compat_and_datasheet(self, couch_coll, tmp_path):
-        _setup_db(couch_coll)
-        ws = self._run(couch_coll, tmp_path)
+    def test_rows_counts_compat_and_datasheet(self, couch_db, tmp_path):
+        _setup_db(couch_db)
+        ws = self._run(couch_db, tmp_path)
         rows = {r[1]: r for r in ws.iter_rows(min_row=2, values_only=True)}
 
         p = rows["P3738-PLE"]
@@ -173,15 +160,15 @@ class TestCcqReport:
         total = sum(r[6] for r in ws.iter_rows(min_row=2, values_only=True))
         assert total == sum(int(r[2]) for r in INVENTORY[1:])
 
-    def test_sorted_by_count_desc_for_db_rows(self, couch_coll, tmp_path):
-        _setup_db(couch_coll)
-        ws = self._run(couch_coll, tmp_path)
+    def test_sorted_by_count_desc_for_db_rows(self, couch_db, tmp_path):
+        _setup_db(couch_db)
+        ws = self._run(couch_db, tmp_path)
         models = [r[1] for r in ws.iter_rows(min_row=2, values_only=True)]
         assert models[0] == "P3738-PLE"
 
-    def test_datasheet_hyperlink_and_dropdown(self, couch_coll, tmp_path):
-        _setup_db(couch_coll)
-        ws = self._run(couch_coll, tmp_path)
+    def test_datasheet_hyperlink_and_dropdown(self, couch_db, tmp_path):
+        _setup_db(couch_db)
+        ws = self._run(couch_db, tmp_path)
         linked = [r for r in ws.iter_rows(min_row=2) if r[7].value]
         assert linked and all(r[7].hyperlink.target == r[7].value for r in linked)
         dvs = ws.data_validations.dataValidation
@@ -190,15 +177,15 @@ class TestCcqReport:
         for option in CCQ_OPTIONS:
             assert option in dvs[0].formula1
 
-    def test_count_by_rows(self, couch_coll, tmp_path):
-        _setup_db(couch_coll)
-        ws = self._run(couch_coll, tmp_path, count_method="rows", count_column=None)
+    def test_count_by_rows(self, couch_db, tmp_path):
+        _setup_db(couch_db)
+        ws = self._run(couch_db, tmp_path, count_method="rows", count_column=None)
         rows = {r[1]: r for r in ws.iter_rows(min_row=2, values_only=True)}
         assert rows["P3738-PLE"][6] == 2
         assert rows["BLANK"][6] == 1
 
-    def test_cmd_entrypoint(self, couch_coll, tmp_path):
-        _setup_db(couch_coll)
+    def test_cmd_entrypoint(self, couch_db, tmp_path):
+        _setup_db(couch_db)
         csv_path = _make_csv(INVENTORY, tmp_path)
         out = str(tmp_path / "cmd.xlsx")
         args = Namespace(
@@ -206,7 +193,7 @@ class TestCcqReport:
             count_method="column", count_column=3,
         )
         with patch("builtins.input", side_effect=SEPARATE_INPUTS):
-            cmd_ccq_report(args, coll=couch_coll)
+            cmd_ccq_report(args, db=couch_db)
         ws = openpyxl.load_workbook(out).active
         assert ws.max_row == 1 + 7  # header + 5 db models + 1 unmatched + BLANK
 
@@ -216,4 +203,4 @@ class TestCcqReport:
             count_method=None, count_column=None,
         )
         with pytest.raises(SystemExit):
-            cmd_ccq_report(args, coll=object())
+            cmd_ccq_report(args, db=object())

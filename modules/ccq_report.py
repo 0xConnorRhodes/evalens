@@ -18,7 +18,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from modules.bom import _datasheet_display, _lookup_camera
 from modules.compatibility_report import collect_cameras
-from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
+from modules import couch
 
 HCL = "Part of the HCL"
 RTSP_HCL = "Validated RTSP Camera in HCL"
@@ -102,13 +102,13 @@ def _write_row(ws, r, values):
         ws.merge_cells(start_row=r, start_column=start, end_row=r, end_column=end)
 
 
-def build_ccq_rows(collected, coll):
+def build_ccq_rows(collected, db):
     """Return a list of row dicts {col: value} plus (mfr, model) with no doc."""
     rows = []
     no_db_entry = []
     cameras = collected["cameras"]
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
-        doc = _lookup_camera(coll, manufacturer, model)
+        doc = _lookup_camera(db.all(), manufacturer, model)
         if not doc:
             no_db_entry.append((manufacturer, model))
         rows.append(
@@ -194,13 +194,13 @@ def write_ccq_workbook(rows, output_path):
     wb.save(output_path)
 
 
-def _process_single_ccq(input_file, output_path, no_open, coll,
+def _process_single_ccq(input_file, output_path, no_open, db,
                         count_method=None, count_column=None):
     collected = collect_cameras(input_file, count_method, count_column)
     if collected is None:
         return False
 
-    rows, no_db_entry = build_ccq_rows(collected, coll)
+    rows, no_db_entry = build_ccq_rows(collected, db)
 
     if no_db_entry:
         print("\nNo database entry found for:")
@@ -228,25 +228,19 @@ def _process_single_ccq(input_file, output_path, no_open, coll,
     return True
 
 
-def cmd_ccq_report(args, coll=None):
+def cmd_ccq_report(args, db=None):
     input_path = Path(args.input_path)
     if not input_path.is_file():
         print(f"Error: {input_path} is not a file")
         sys.exit(1)
 
-    owns_client = coll is None
-    if owns_client:
-        client = CouchClient()
-        coll = client[COUCH_DB][COUCH_COLL]
-    try:
-        _process_single_ccq(
-            str(input_path),
-            args.output,
-            args.no_open,
-            coll,
-            count_method=args.count_method,
-            count_column=args.count_column,
-        )
-    finally:
-        if owns_client:
-            client.close()
+    if db is None:
+        db = couch.third_party()
+    _process_single_ccq(
+        str(input_path),
+        args.output,
+        args.no_open,
+        db,
+        count_method=args.count_method,
+        count_column=args.count_column,
+    )

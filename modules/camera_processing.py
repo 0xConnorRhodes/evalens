@@ -550,18 +550,19 @@ def filter_by_manufacturer(cameras, manufacturer_filter, config):
     return filtered_cameras
 
 
-def write_cameras_to_db(cameras, specs, coll, dry_run=False):
+def write_cameras_to_db(cameras, specs, db, dry_run=False):
     spec_label = ", ".join(specs)
     new_cameras = []
     existing_missing_spec = []
     existing_has_spec = []
 
     for mfr, model in sorted(cameras):
-        existing = coll.find_one({"manufacturer": mfr, "model": model})
+        matches = db.find(manufacturer=mfr, model=model)
+        existing = matches[0] if matches else None
         if existing is None:
             new_cameras.append((mfr, model))
         elif any(s not in existing or existing.get(s) is None for s in specs):
-            existing_missing_spec.append((mfr, model))
+            existing_missing_spec.append((mfr, model, existing))
         else:
             existing_has_spec.append((mfr, model))
 
@@ -576,14 +577,13 @@ def write_cameras_to_db(cameras, specs, coll, dry_run=False):
         print(
             f"\n{len(existing_missing_spec)} cameras exist but lack '{spec_label}' (will be flagged):"
         )
-        for mfr, model in existing_missing_spec:
+        for mfr, model, _existing in existing_missing_spec:
             print(f"  {mfr} {model}")
         if not dry_run:
-            for mfr, model in existing_missing_spec:
-                coll.update_one(
-                    {"manufacturer": mfr, "model": model},
-                    {"$set": {"status": "research", "to_research": specs}},
-                )
+            for _mfr, _model, existing in existing_missing_spec:
+                existing["status"] = "research"
+                existing["to_research"] = specs
+                db.save(existing)
         to_research.extend(existing_missing_spec)
 
     if new_cameras:
@@ -592,7 +592,7 @@ def write_cameras_to_db(cameras, specs, coll, dry_run=False):
             print(f"  {mfr} {model}")
         if not dry_run:
             for mfr, model in new_cameras:
-                coll.insert_one(
+                db.save(
                     {
                         "manufacturer": mfr,
                         "model": model,
@@ -645,6 +645,13 @@ def _save_full_config(config):
         else:
             f.write('mac_column = "none"\n')
         f.write(f'input_mode = "{cm.get("input_mode", "per-camera")}"\n')
+
+        cnt = config.get("count_method", {})
+        if cnt.get("method") in ("rows", "column"):
+            f.write('\n[count_method]\n')
+            f.write(f'method = "{cnt["method"]}"\n')
+            if cnt["method"] == "column" and isinstance(cnt.get("count_column"), int):
+                f.write(f'count_column = {cnt["count_column"]}\n')
 
         dedup = config.get("dedup", {})
         for model_key in sorted(dedup.keys()):
@@ -804,18 +811,41 @@ def prompt_count_column(headers, data_rows):
     return _ask_count_column_number(headers)
 
 
+def _save_count_method_config(method, count_col):
+    config = _load_full_config()
+    cm = {"method": method}
+    if method == "column" and count_col is not None:
+        cm["count_column"] = count_col + 1
+    config["count_method"] = cm
+    _save_full_config(config)
+
+
 def resolve_count_method(method=None, count_column=None, headers=None, data_rows=None):
     """Resolve how item counts are determined.
 
     Returns ("rows", None) or ("column", 0-indexed col). `method` comes from
-    the CLI ('rows'/'column'); when None the user is shown a preview of the
-    sheet and picks 1 (count rows) or 2 (sum a count column), mirroring the
-    research prompt flow. `count_column` is a 1-indexed CLI override used
-    when method == 'column'; otherwise the user picks the column
-    interactively.
+    the CLI ('rows'/'column'); when None the saved camdb.toml [count_method]
+    is used, falling back to an interactive prompt whose answer is saved.
+    `count_column` is a 1-indexed CLI override used when method == 'column';
+    otherwise the user picks the column interactively.
     """
     prompted = False
     if method is None:
+        saved = _load_full_config().get("count_method")
+        if saved and saved.get("method") == "rows":
+            print("Using saved count method: one item per data row")
+            return "rows", None
+        if (
+            saved
+            and saved.get("method") == "column"
+            and isinstance(saved.get("count_column"), int)
+            and 1 <= saved["count_column"] <= len(headers)
+        ):
+            print(
+                f"Using saved count method: sum count column {saved['count_column']}"
+            )
+            return "column", saved["count_column"] - 1
+
         print()
         display_table(headers, data_rows)
         print()
@@ -832,6 +862,7 @@ def resolve_count_method(method=None, count_column=None, headers=None, data_rows
                 .lower()
             )
             if answer in ("1", "rows"):
+                _save_count_method_config("rows", None)
                 return "rows", None
             if answer in ("2", "column"):
                 method = "column"
@@ -854,7 +885,9 @@ def resolve_count_method(method=None, count_column=None, headers=None, data_rows
         print()
         display_table(headers, data_rows)
         print()
-    return "column", _ask_count_column_number(headers)
+    col = _ask_count_column_number(headers)
+    _save_count_method_config("column", col)
+    return "column", col
 
 
 def prompt_separate_columns(headers, data_rows):

@@ -4,29 +4,7 @@ from unittest.mock import patch
 import openpyxl
 import pytest
 
-from modules.couch import COUCH_COLL, CouchClient
 from modules.equivalents import _process_single_report
-
-TEST_DB = "camdb_test"
-
-
-@pytest.fixture
-def couch_client():
-    client = CouchClient()
-    client.drop_database(TEST_DB)
-    yield client
-    client.drop_database(TEST_DB)
-    client.close()
-
-
-@pytest.fixture
-def couch_coll(couch_client):
-    return couch_client[TEST_DB][COUCH_COLL]
-
-
-@pytest.fixture
-def verkada_coll(couch_client):
-    return couch_client[TEST_DB]["verkada"]
 
 
 def _make_csv(rows, tmp_path):
@@ -39,8 +17,8 @@ def _make_csv(rows, tmp_path):
 
 
 class TestProcessSingleReport:
-    def _setup_db(self, coll):
-        coll.insert_one(
+    def _setup_db(self, db):
+        db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -50,7 +28,7 @@ class TestProcessSingleReport:
                 "lens_type": "fixed",
             }
         )
-        coll.insert_one(
+        db.save(
             {
                 "manufacturer": "hanwha",
                 "model": "XNO-8082R",
@@ -60,8 +38,8 @@ class TestProcessSingleReport:
             }
         )
 
-    def _setup_verkada(self, coll):
-        coll.insert_one(
+    def _setup_verkada(self, db):
+        db.save(
             {
                 "manufacturer": "verkada",
                 "model": "CD51",
@@ -72,7 +50,7 @@ class TestProcessSingleReport:
                 "datasheet": "https://docs.verkada.com/docs/video-security-cd51-datasheet.pdf",
             }
         )
-        coll.insert_one(
+        db.save(
             {
                 "manufacturer": "verkada",
                 "model": "CB51",
@@ -84,9 +62,9 @@ class TestProcessSingleReport:
             }
         )
 
-    def test_columns_and_verkada_equivalent(self, couch_coll, verkada_coll, tmp_path):
-        self._setup_db(couch_coll)
-        self._setup_verkada(verkada_coll)
+    def test_columns_and_verkada_equivalent(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
+        self._setup_verkada(verkada_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -99,7 +77,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             result = _process_single_report(
-                csv_path, output_path, True, couch_coll, couch_coll.database.client
+                csv_path, output_path, True, couch_db, verkada_db
             )
 
         assert result is True
@@ -126,9 +104,9 @@ class TestProcessSingleReport:
         assert by_model["XNO-8082R"][7] == "CB51"
         assert by_model["XNO-8082R"][8] == 5
 
-    def test_count_column(self, couch_coll, verkada_coll, tmp_path):
-        self._setup_db(couch_coll)
-        self._setup_verkada(verkada_coll)
+    def test_count_column(self, couch_db, verkada_db, tmp_path):
+        self._setup_db(couch_db)
+        self._setup_verkada(verkada_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -142,7 +120,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, couch_coll, couch_coll.database.client
+                csv_path, output_path, True, couch_db, verkada_db
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -151,9 +129,9 @@ class TestProcessSingleReport:
         assert rows[1][2] == 3  # count
 
     def test_no_verkada_equivalent_leaves_blank(
-        self, couch_coll, verkada_coll, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         # No verkada cameras at all -> no equivalent found.
         csv_path = _make_csv(
             [
@@ -166,7 +144,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, couch_coll, couch_coll.database.client
+                csv_path, output_path, True, couch_db, verkada_db
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -177,9 +155,9 @@ class TestProcessSingleReport:
         assert rows[1][8] == "" or rows[1][8] is None
 
     def test_no_db_entry_still_in_report(
-        self, couch_coll, verkada_coll, tmp_path, capsys
+        self, couch_db, verkada_db, tmp_path, capsys
     ):
-        self._setup_verkada(verkada_coll)
+        self._setup_verkada(verkada_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -191,7 +169,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, couch_coll, couch_coll.database.client
+                csv_path, output_path, True, couch_db, verkada_db
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -205,10 +183,10 @@ class TestProcessSingleReport:
         assert "No database entry found for:" in out
 
     def test_header_bold_and_font_size_and_autowidth(
-        self, couch_coll, verkada_coll, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
-        self._setup_verkada(verkada_coll)
+        self._setup_db(couch_db)
+        self._setup_verkada(verkada_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -220,7 +198,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, couch_coll, couch_coll.database.client
+                csv_path, output_path, True, couch_db, verkada_db
             )
 
         wb = openpyxl.load_workbook(output_path)
@@ -242,10 +220,10 @@ class TestProcessSingleReport:
             assert width is not None and width > 0
 
     def test_email_html_lists_unique_verkada_links(
-        self, couch_coll, verkada_coll, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
-        self._setup_verkada(verkada_coll)
+        self._setup_db(couch_db)
+        self._setup_verkada(verkada_db)
         # Two different axis models both resolve to the same Verkada dome (CD51),
         # plus a hanwha bullet (CB51) -> email.html should have 2 unique links.
         csv_path = _make_csv(
@@ -261,7 +239,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, couch_coll, couch_coll.database.client
+                csv_path, output_path, True, couch_db, verkada_db
             )
 
         email_path = tmp_path / "email.html"
@@ -282,11 +260,11 @@ class TestProcessSingleReport:
         )
 
     def test_email_html_plain_item_when_no_datasheet(
-        self, couch_coll, verkada_coll, tmp_path
+        self, couch_db, verkada_db, tmp_path
     ):
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         # Verkada camera with no datasheet field -> rendered as plain <li>.
-        verkada_coll.insert_one(
+        verkada_db.save(
             {
                 "manufacturer": "verkada",
                 "model": "CD51",
@@ -307,7 +285,7 @@ class TestProcessSingleReport:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             _process_single_report(
-                csv_path, output_path, True, couch_coll, couch_coll.database.client
+                csv_path, output_path, True, couch_db, verkada_db
             )
 
         html = (tmp_path / "email.html").read_text()

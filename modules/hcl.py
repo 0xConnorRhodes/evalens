@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
+from modules import couch
 from modules.camera_processing import (
     load_manufacturer_config,
     match_manufacturer,
@@ -211,9 +211,9 @@ def _hcl_diff(old, new):
 
 
 def _print_camera_details(doc):
-    """Print every field of a camera doc (except ``_id``) for review."""
+    """Print every field of a camera doc (except ``_id``/``_rev``) for review."""
     for key in sorted(doc.keys()):
-        if key == "_id":
+        if key.startswith("_"):
             continue
         print(f"    {key}: {doc[key]}")
 
@@ -254,115 +254,108 @@ def _prompt_delist(doc, old, models_by_mfr, dry_run):
         print("  Enter 1, 2, 3, or 4.")
 
 
-def cmd_hcl_sync(args, coll=None):
+def cmd_hcl_sync(args, db=None):
     """Download the latest HCL and update camdb.third_party.verkada_hcl."""
-    owns_client = coll is None
-    if owns_client:
-        client = CouchClient()
-        coll = client[COUCH_DB][COUCH_COLL]
+    if db is None:
+        db = couch.third_party()
 
-    try:
-        print("Downloading HCL CSV from Verkada...", file=sys.stderr)
-        csv_text = download_hcl_csv()
-        hcl_rows = parse_hcl_csv(csv_text)
-        print(f"Parsed {len(hcl_rows)} HCL entries.", file=sys.stderr)
+    print("Downloading HCL CSV from Verkada...", file=sys.stderr)
+    csv_text = download_hcl_csv()
+    hcl_rows = parse_hcl_csv(csv_text)
+    print(f"Parsed {len(hcl_rows)} HCL entries.", file=sys.stderr)
 
-        mfr_config = load_manufacturer_config()
-        lookup, skipped_mfrs = build_hcl_lookup(hcl_rows, mfr_config)
-        models_by_mfr = build_hcl_models_by_mfr(hcl_rows, mfr_config)
+    mfr_config = load_manufacturer_config()
+    lookup, skipped_mfrs = build_hcl_lookup(hcl_rows, mfr_config)
+    models_by_mfr = build_hcl_models_by_mfr(hcl_rows, mfr_config)
+    print(
+        f"Indexed {len(lookup)} unique (manufacturer, model) entries; "
+        f"{len(skipped_mfrs)} HCL manufacturers have no DB counterpart.",
+        file=sys.stderr,
+    )
+    if skipped_mfrs:
         print(
-            f"Indexed {len(lookup)} unique (manufacturer, model) entries; "
-            f"{len(skipped_mfrs)} HCL manufacturers have no DB counterpart.",
+            f"  Skipped HCL manufacturers: {', '.join(sorted(skipped_mfrs))}",
             file=sys.stderr,
         )
-        if skipped_mfrs:
-            print(
-                f"  Skipped HCL manufacturers: {', '.join(sorted(skipped_mfrs))}",
-                file=sys.stderr,
-            )
 
-        query = {}
-        mfr_filter = getattr(args, "manufacturer", None)
-        if mfr_filter:
-            keys = [k.strip() for k in mfr_filter.split(",") if k.strip()]
-            query["manufacturer"] = {"$in": keys}
+    mfr_filter = getattr(args, "manufacturer", None)
+    docs = db.all()
+    if mfr_filter:
+        keys = [k.strip() for k in mfr_filter.split(",") if k.strip()]
+        docs = [d for d in docs if d.get("manufacturer") in keys]
 
-        dry_run = getattr(args, "dry_run", False)
+    dry_run = getattr(args, "dry_run", False)
 
-        # First pass: classify every doc.
-        will_write = []  # (doc, new_hcl, diff) - on HCL, write directly
-        delist_candidates = []  # (doc, old_hcl) - currently True, not in HCL
-        unchanged = 0
+    # First pass: classify every doc.
+    will_write = []  # (doc, new_hcl, diff) - on HCL, write directly
+    delist_candidates = []  # (doc, old_hcl) - currently True, not in HCL
+    unchanged = 0
 
-        for doc in coll.find(query):
-            new = _compute_new_hcl(doc, lookup, mfr_config)
-            if new is None:
-                continue
-            old = doc.get("verkada_hcl") or {}
-            was_listed = bool(old.get("listed"))
+    for doc in docs:
+        new = _compute_new_hcl(doc, lookup, mfr_config)
+        if new is None:
+            continue
+        old = doc.get("verkada_hcl") or {}
+        was_listed = bool(old.get("listed"))
 
-            if new.get("listed") is True:
-                if old != new:
-                    will_write.append((doc, new, _hcl_diff(old, new)))
-                else:
-                    unchanged += 1
-            elif was_listed:
-                # Currently True but not in HCL - prompt before delisting.
-                delist_candidates.append((doc, old))
+        if new.get("listed") is True:
+            if old != new:
+                will_write.append((doc, new, _hcl_diff(old, new)))
             else:
-                # Was False/missing, still not on HCL - no semantic change.
                 unchanged += 1
+        elif was_listed:
+            # Currently True but not in HCL - prompt before delisting.
+            delist_candidates.append((doc, old))
+        else:
+            # Was False/missing, still not on HCL - no semantic change.
+            unchanged += 1
 
-        # Write on-HCL updates directly (firmware always trusts HCL).
+    # Write on-HCL updates directly (firmware always trusts HCL).
+    print(file=sys.stderr)
+    print(f"Applying {len(will_write)} on-HCL updates...", file=sys.stderr)
+    for doc, new, diff in will_write:
+        label = f"{doc.get('manufacturer')}/{doc.get('model')}"
+        print(f"  - {label}  ({diff})", file=sys.stderr)
+        if not dry_run:
+            doc["verkada_hcl"] = new
+            db.save(doc)
+
+    # Prompt for delist candidates one at a time.
+    delisted = 0
+    deleted = 0
+    kept = 0
+    if delist_candidates:
         print(file=sys.stderr)
-        print(f"Applying {len(will_write)} on-HCL updates...", file=sys.stderr)
-        for doc, new, diff in will_write:
-            label = f"{doc.get('manufacturer')}/{doc.get('model')}"
-            print(f"  - {label}  ({diff})", file=sys.stderr)
-            if not dry_run:
-                coll.update_one({"_id": doc["_id"]}, {"$set": {"verkada_hcl": new}})
+        print(
+            f"{len(delist_candidates)} camera(s) are currently listed=True "
+            f"but absent from the latest HCL.",
+            file=sys.stderr,
+        )
+        try:
+            for doc, old in delist_candidates:
+                action = _prompt_delist(doc, old, models_by_mfr, dry_run)
+                if action == "delist":
+                    if not dry_run:
+                        doc["verkada_hcl"] = {"listed": False}
+                        db.save(doc)
+                    delisted += 1
+                elif action == "delete":
+                    if not dry_run:
+                        db.delete(doc)
+                    deleted += 1
+                elif action == "quit":
+                    kept += len(delist_candidates) - delisted - deleted - kept
+                    break
+                else:
+                    kept += 1
+        except KeyboardInterrupt:
+            print("\nPrompting interrupted.", file=sys.stderr)
 
-        # Prompt for delist candidates one at a time.
-        delisted = 0
-        deleted = 0
-        kept = 0
-        if delist_candidates:
-            print(file=sys.stderr)
-            print(
-                f"{len(delist_candidates)} camera(s) are currently listed=True "
-                f"but absent from the latest HCL.",
-                file=sys.stderr,
-            )
-            try:
-                for doc, old in delist_candidates:
-                    action = _prompt_delist(doc, old, models_by_mfr, dry_run)
-                    if action == "delist":
-                        if not dry_run:
-                            coll.update_one(
-                                {"_id": doc["_id"]},
-                                {"$set": {"verkada_hcl": {"listed": False}}},
-                            )
-                        delisted += 1
-                    elif action == "delete":
-                        if not dry_run:
-                            coll.delete_one({"_id": doc["_id"]})
-                        deleted += 1
-                    elif action == "quit":
-                        kept += len(delist_candidates) - delisted - deleted - kept
-                        break
-                    else:
-                        kept += 1
-            except KeyboardInterrupt:
-                print("\nPrompting interrupted.", file=sys.stderr)
-
-        print(file=sys.stderr)
-        print("=" * 70, file=sys.stderr)
-        mode = "[DRY RUN] " if dry_run else ""
-        print(f"{mode}On-HCL updates applied: {len(will_write)}", file=sys.stderr)
-        print(f"{mode}Delisted:              {delisted}", file=sys.stderr)
-        print(f"{mode}Deleted:               {deleted}", file=sys.stderr)
-        print(f"{mode}Kept listed:           {kept}", file=sys.stderr)
-        print(f"{mode}Unchanged:             {unchanged}", file=sys.stderr)
-    finally:
-        if owns_client:
-            client.close()
+    print(file=sys.stderr)
+    print("=" * 70, file=sys.stderr)
+    mode = "[DRY RUN] " if dry_run else ""
+    print(f"{mode}On-HCL updates applied: {len(will_write)}", file=sys.stderr)
+    print(f"{mode}Delisted:              {delisted}", file=sys.stderr)
+    print(f"{mode}Deleted:               {deleted}", file=sys.stderr)
+    print(f"{mode}Kept listed:           {kept}", file=sys.stderr)
+    print(f"{mode}Unchanged:             {unchanged}", file=sys.stderr)

@@ -37,7 +37,7 @@ def extract_channel_count(ff):
 
 
 def find_verkada_equivalent(
-    verkada_coll, form_factor, resolution, environment=None, lens_type=None
+    verkada_db, form_factor, resolution, environment=None, lens_type=None
 ):
     if not form_factor:
         return None
@@ -52,15 +52,19 @@ def find_verkada_equivalent(
     if ff == "box":
         ff = "bullet"
 
-    base_query = {"latest": True, "skip": {"$ne": True}, "form_factor": ff}
+    fields = {"latest": True, "form_factor": ff}
     channel_count = extract_channel_count(ff)
     if channel_count is not None:
-        base_query["lens_count"] = channel_count
+        fields["lens_count"] = channel_count
 
-    ff_candidates = list(verkada_coll.find(base_query))
-    if not ff_candidates and "lens_count" in base_query:
-        del base_query["lens_count"]
-        ff_candidates = list(verkada_coll.find(base_query))
+    ff_candidates = [
+        c for c in verkada_db.find(**fields) if c.get("skip") is not True
+    ]
+    if not ff_candidates and "lens_count" in fields:
+        del fields["lens_count"]
+        ff_candidates = [
+            c for c in verkada_db.find(**fields) if c.get("skip") is not True
+        ]
 
     if not ff_candidates:
         warnings.warn(f"No Verkada equivalent for form factor: '{form_factor}'")

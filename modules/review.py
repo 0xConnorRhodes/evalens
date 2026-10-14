@@ -5,8 +5,7 @@ import tempfile
 
 import yaml
 
-from modules.couch import COUCH_DB, CouchClient
-from modules.config import load_config
+from modules import couch
 
 
 def _editor_command(path: str) -> list[str]:
@@ -39,7 +38,7 @@ def _kill_emacsclient_buffer(path: str):
 
 
 def _open_editor_yaml(doc: dict) -> dict | None:
-    editable = {k: v for k, v in doc.items() if k != "_id"}
+    editable = {k: v for k, v in doc.items() if not k.startswith("_")}
     yaml_text = yaml.dump(editable, default_flow_style=False, allow_unicode=True)
     with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
         f.write(yaml_text)
@@ -89,21 +88,15 @@ def _print_spec_summary(cam):
         print("\n  (no changed fields recorded)")
 
 
-def cmd_review(args, coll=None):
-    owns_client = coll is None
-    if owns_client:
-        cfg = load_config()["couchdb"]
-        client = CouchClient()
-        collection_name = "verkada" if getattr(args, "v", False) else cfg["collection"]
-        coll = client[COUCH_DB][collection_name]
+def cmd_review(args, db=None):
+    if db is None:
+        db = couch.verkada() if getattr(args, "v", False) else couch.third_party()
 
-    cameras = list(coll.find({"status": "review"}))
+    cameras = db.find(status="review")
     total = len(cameras)
 
     if total == 0:
         print("No cameras pending review.")
-        if owns_client:
-            client.close()
         return
 
     audited = skipped = 0
@@ -135,14 +128,20 @@ def cmd_review(args, coll=None):
                 quit_session = True
                 break
             elif resp == "y":
-                changed_specs = cam.get("changed", [])
-                update: dict = {
-                    "$set": {"status": "audited", "to_research": []},
-                    "$unset": {"changed": ""},
-                }
+                changed_specs = cam.pop("changed", [])
+                cam["status"] = "audited"
+                cam["to_research"] = []
                 if changed_specs:
-                    update["$addToSet"] = {"audited": {"$each": changed_specs}}
-                coll.update_one({"_id": cam["_id"]}, update)
+                    audited_specs = cam.setdefault("audited", [])
+                    if not isinstance(audited_specs, list):
+                        raise ValueError(
+                            f"audited: field 'audited' on doc {cam.get('_id')} is "
+                            f"{type(audited_specs).__name__}, expected list"
+                        )
+                    for spec in changed_specs:
+                        if spec not in audited_specs:
+                            audited_specs.append(spec)
+                db.save(cam)
                 print("✓ Audited.")
                 audited += 1
                 break
@@ -156,15 +155,17 @@ def cmd_review(args, coll=None):
                     print("No changes (empty file). Skipping edit.")
                     continue
                 updates = {
-                    k: v for k, v in updated.items() if k != "_id" and cam.get(k) != v
+                    k: v
+                    for k, v in updated.items()
+                    if not k.startswith("_") and cam.get(k) != v
                 }
                 if updates:
                     changed_fields = list(
                         set(cam.get("changed", []) + list(updates.keys()))
                     )
                     updates["changed"] = changed_fields
-                    coll.update_one({"_id": cam["_id"]}, {"$set": updates})
                     cam.update(updates)
+                    db.save(cam)
                     _print_camera_info(cam, i, total)
                     _print_spec_summary(cam)
                 else:
@@ -179,6 +180,3 @@ def cmd_review(args, coll=None):
     print(f"  Audited:   {audited}")
     print(f"  Skipped:   {skipped}")
     print(f"  Remaining: {remaining}")
-
-    if owns_client:
-        client.close()

@@ -5,7 +5,8 @@ from unittest.mock import patch
 import openpyxl
 import pytest
 
-from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
+from conftest import _find_one
+from modules import couch
 from modules.camera_processing import (
     detect_description_phrases,
     display_table,
@@ -17,23 +18,9 @@ from modules.camera_processing import (
 )
 from modules.research import cmd_research
 
-TEST_DB = "camdb_test"
-TEST_COLLECTION = "cameras_test"
-
-
 @pytest.fixture
 def config():
     return load_manufacturer_config()
-
-
-@pytest.fixture
-def couch_coll():
-    client = CouchClient()
-    client.drop_database(TEST_DB)
-    coll = client[TEST_DB][TEST_COLLECTION]
-    yield coll
-    client.drop_database(TEST_DB)
-    client.close()
 
 
 def _make_spreadsheet(rows, tmp_path=None):
@@ -172,7 +159,7 @@ class TestDisplayTable:
 
 
 class TestCmdResearchCombinedColumn:
-    def test_adds_new_cameras(self, couch_coll, tmp_path):
+    def test_adds_new_cameras(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -184,17 +171,17 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        doc1 = couch_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        doc1 = _find_one(couch_db, manufacturer="axis", model="P3738-PLE")
         assert doc1 is not None
         assert doc1["status"] == "research"
 
-        doc2 = couch_coll.find_one({"manufacturer": "hanwha", "model": "XNO-8082R"})
+        doc2 = _find_one(couch_db, manufacturer="hanwha", model="XNO-8082R")
         assert doc2 is not None
         assert doc2["status"] == "research"
 
-    def test_deduplicates_same_camera(self, couch_coll, tmp_path):
+    def test_deduplicates_same_camera(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -207,14 +194,12 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        count = couch_coll.count_documents(
-            {"manufacturer": "axis", "model": "P3738-PLE"}
-        )
+        count = len(couch_db.find(manufacturer="axis", model="P3738-PLE"))
         assert count == 1
 
-    def test_skips_empty_rows(self, couch_coll, tmp_path):
+    def test_skips_empty_rows(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -227,12 +212,12 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({}) == 1
+        assert len(couch_db.all()) == 1
 
-    def test_reports_existing_with_spec(self, couch_coll, tmp_path, capsys):
-        couch_coll.insert_one(
+    def test_reports_existing_with_spec(self, couch_db, tmp_path, capsys):
+        couch_db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -250,14 +235,14 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path, spec="resolution")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "1 cameras already have 'resolution'" in output
-        assert couch_coll.count_documents({"status": "research"}) == 0
+        assert len(couch_db.find(status="research")) == 0
 
-    def test_reports_existing_missing_spec(self, couch_coll, tmp_path, capsys):
-        couch_coll.insert_one(
+    def test_reports_existing_missing_spec(self, couch_db, tmp_path, capsys):
+        couch_db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -274,16 +259,16 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path, spec="resolution")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "1 cameras exist but lack 'resolution'" in output
         assert "1 cameras marked with status='research'" in output
-        doc = couch_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        doc = _find_one(couch_db, manufacturer="axis", model="P3738-PLE")
         assert doc["status"] == "research"
 
-    def test_reports_existing_with_null_spec(self, couch_coll, tmp_path, capsys):
-        couch_coll.insert_one(
+    def test_reports_existing_with_null_spec(self, couch_db, tmp_path, capsys):
+        couch_db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -301,15 +286,15 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path, spec="resolution")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "1 cameras exist but lack 'resolution'" in output
         assert "1 cameras marked with status='research'" in output
-        doc = couch_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        doc = _find_one(couch_db, manufacturer="axis", model="P3738-PLE")
         assert doc["status"] == "research"
 
-    def test_exits_on_unmatched_manufacturer(self, couch_coll, tmp_path):
+    def test_exits_on_unmatched_manufacturer(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -321,19 +306,19 @@ class TestCmdResearchCombinedColumn:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             with pytest.raises(SystemExit):
-                cmd_research(args, coll=couch_coll)
+                cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({}) == 0
+        assert len(couch_db.all()) == 0
 
-    def test_mixed_scenario(self, couch_coll, tmp_path, capsys):
-        couch_coll.insert_one(
+    def test_mixed_scenario(self, couch_db, tmp_path, capsys):
+        couch_db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
                 "resolution": {"megapixels": 2.0},
             }
         )
-        couch_coll.insert_one(
+        couch_db.save(
             {
                 "manufacturer": "hanwha",
                 "model": "XNO-8082R",
@@ -352,7 +337,7 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path, spec="resolution")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "1 cameras already have 'resolution'" in output
@@ -360,19 +345,15 @@ class TestCmdResearchCombinedColumn:
         assert "1 cameras not in database" in output
         assert "2 cameras marked with status='research'" in output
 
-        doc = couch_coll.find_one({"manufacturer": "bosch", "model": "FLEXIDOME 5100i"})
+        doc = _find_one(couch_db, manufacturer="bosch", model="FLEXIDOME 5100i")
         assert doc is not None
         assert doc["status"] == "research"
 
-        doc_hanwha = couch_coll.find_one(
-            {"manufacturer": "hanwha", "model": "XNO-8082R"}
-        )
+        doc_hanwha = _find_one(couch_db, manufacturer="hanwha", model="XNO-8082R")
         assert doc_hanwha["status"] == "research"
 
-    def test_does_not_modify_production(self, couch_coll, tmp_path):
-        client = CouchClient()
-        prod_coll = client[COUCH_DB][COUCH_COLL]
-        prod_count_before = prod_coll.estimated_document_count()
+    def test_does_not_modify_production(self, couch_db, tmp_path):
+        prod_count_before = len(couch.third_party().all())
 
         sheet_path = _make_spreadsheet(
             [
@@ -384,15 +365,14 @@ class TestCmdResearchCombinedColumn:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        prod_count_after = prod_coll.estimated_document_count()
-        client.close()
+        prod_count_after = len(couch.third_party().all())
         assert prod_count_before == prod_count_after
 
 
 class TestCmdResearchSeparateColumns:
-    def test_separate_columns(self, couch_coll, tmp_path):
+    def test_separate_columns(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Manufacturer", "Model"),
@@ -404,12 +384,12 @@ class TestCmdResearchSeparateColumns:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({"manufacturer": "axis"}) == 1
-        assert couch_coll.count_documents({"manufacturer": "hanwha"}) == 1
+        assert len(couch_db.find(manufacturer="axis")) == 1
+        assert len(couch_db.find(manufacturer="hanwha")) == 1
 
-    def test_separate_columns_unmatched_mfr(self, couch_coll, tmp_path):
+    def test_separate_columns_unmatched_mfr(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Manufacturer", "Model"),
@@ -421,20 +401,20 @@ class TestCmdResearchSeparateColumns:
 
         with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
             with pytest.raises(SystemExit):
-                cmd_research(args, coll=couch_coll)
+                cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({}) == 0
+        assert len(couch_db.all()) == 0
 
 
 class TestCmdResearchEdgeCases:
-    def test_empty_spreadsheet(self, couch_coll, tmp_path):
+    def test_empty_spreadsheet(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet([], tmp_path / "test.xlsx")
         args = _make_args(sheet_path)
 
         with pytest.raises(SystemExit):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-    def test_headers_only_no_data(self, couch_coll, tmp_path):
+    def test_headers_only_no_data(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [("Location", "Camera Make/Model")],
             tmp_path / "test.xlsx",
@@ -442,9 +422,9 @@ class TestCmdResearchEdgeCases:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({}) == 0
+        assert len(couch_db.all()) == 0
 
 
 class TestLoadDescriptionsConfig:
@@ -535,7 +515,7 @@ class TestStripDescription:
 
 
 class TestCmdResearchDescriptionStripping:
-    def test_strips_from_combined_column(self, couch_coll, tmp_path):
+    def test_strips_from_combined_column(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -547,15 +527,15 @@ class TestCmdResearchDescriptionStripping:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        doc1 = couch_coll.find_one({"manufacturer": "axis"})
+        doc1 = _find_one(couch_db, manufacturer="axis")
         assert doc1["model"] == "M3216-LVE"
 
-        doc2 = couch_coll.find_one({"manufacturer": "hanwha"})
+        doc2 = _find_one(couch_db, manufacturer="hanwha")
         assert doc2["model"] == "XNO-8082R"
 
-    def test_strips_from_separate_columns(self, couch_coll, tmp_path):
+    def test_strips_from_separate_columns(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Manufacturer", "Model"),
@@ -567,15 +547,15 @@ class TestCmdResearchDescriptionStripping:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        doc1 = couch_coll.find_one({"manufacturer": "axis"})
+        doc1 = _find_one(couch_db, manufacturer="axis")
         assert doc1["model"] == "P3738-PLE"
 
-        doc2 = couch_coll.find_one({"manufacturer": "hanwha"})
+        doc2 = _find_one(couch_db, manufacturer="hanwha")
         assert doc2["model"] == "XNO-8082R"
 
-    def test_strips_mfr_prefix_from_model_column(self, couch_coll, tmp_path):
+    def test_strips_mfr_prefix_from_model_column(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Manufacturer", "Model"),
@@ -587,15 +567,15 @@ class TestCmdResearchDescriptionStripping:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        doc1 = couch_coll.find_one({"manufacturer": "advidia"})
+        doc1 = _find_one(couch_db, manufacturer="advidia")
         assert doc1["model"] == "A-54-V2"
 
-        doc2 = couch_coll.find_one({"manufacturer": "arecont"})
+        doc2 = _find_one(couch_db, manufacturer="arecont")
         assert doc2["model"] == "AV12176"
 
-    def test_no_prompt_when_no_descriptions(self, couch_coll, tmp_path):
+    def test_no_prompt_when_no_descriptions(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -606,12 +586,12 @@ class TestCmdResearchDescriptionStripping:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        doc = couch_coll.find_one({"manufacturer": "axis"})
+        doc = _find_one(couch_db, manufacturer="axis")
         assert doc["model"] == "P3738-PLE"
 
-    def test_deduplicates_after_stripping(self, couch_coll, tmp_path):
+    def test_deduplicates_after_stripping(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -623,10 +603,10 @@ class TestCmdResearchDescriptionStripping:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({"manufacturer": "axis"}) == 1
-        doc = couch_coll.find_one({"manufacturer": "axis"})
+        assert len(couch_db.find(manufacturer="axis")) == 1
+        doc = _find_one(couch_db, manufacturer="axis")
         assert doc["model"] == "P3738-PLE"
 
 
@@ -643,7 +623,7 @@ class TestLoadGenericNamesConfig:
 
 
 class TestCmdResearchGenericNames:
-    def test_skips_generic_names_combined_column(self, couch_coll, tmp_path, capsys):
+    def test_skips_generic_names_combined_column(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -655,15 +635,15 @@ class TestCmdResearchGenericNames:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Warning: 1 generic name(s) found" in output
         assert "Samsung Wisenet Cameras" in output
-        assert couch_coll.count_documents({}) == 1
-        assert couch_coll.find_one({"manufacturer": "axis"}) is not None
+        assert len(couch_db.all()) == 1
+        assert _find_one(couch_db, manufacturer="axis") is not None
 
-    def test_skips_generic_names_separate_columns(self, couch_coll, tmp_path, capsys):
+    def test_skips_generic_names_separate_columns(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Manufacturer", "Model"),
@@ -675,14 +655,14 @@ class TestCmdResearchGenericNames:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["n", "2", "3", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Warning: 1 generic name(s) found" in output
         assert "Universal Driver" in output
-        assert couch_coll.count_documents({}) == 1
+        assert len(couch_db.all()) == 1
 
-    def test_generic_names_not_added_to_db(self, couch_coll, tmp_path):
+    def test_generic_names_not_added_to_db(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -693,11 +673,11 @@ class TestCmdResearchGenericNames:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({}) == 0
+        assert len(couch_db.all()) == 0
 
-    def test_multiple_generic_names(self, couch_coll, tmp_path, capsys):
+    def test_multiple_generic_names(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -711,13 +691,13 @@ class TestCmdResearchGenericNames:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Warning: 3 generic name(s) found" in output
-        assert couch_coll.count_documents({}) == 1
+        assert len(couch_db.all()) == 1
 
-    def test_generic_name_case_insensitive(self, couch_coll, tmp_path, capsys):
+    def test_generic_name_case_insensitive(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -729,21 +709,21 @@ class TestCmdResearchGenericNames:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Warning: 1 generic name(s) found" in output
-        assert couch_coll.count_documents({}) == 1
+        assert len(couch_db.all()) == 1
 
 
 class TestCmdResearchMultiSpec:
     """Tests for --spec with multiple comma-separated fields."""
 
-    def test_all_specs_present_not_flagged(self, couch_coll, tmp_path, capsys):
+    def test_all_specs_present_not_flagged(self, couch_db, tmp_path, capsys):
         # Camera already has both resolution and form_factor — should NOT be flagged.
         # This is the exact bug case: FD9387-HV was wrongly marked research because
         # "resolution,form_factor" was treated as a single field name.
-        couch_coll.insert_one(
+        couch_db.save(
             {
                 "manufacturer": "vivotek",
                 "model": "FD9387-HV",
@@ -762,15 +742,15 @@ class TestCmdResearchMultiSpec:
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "already have 'resolution, form_factor'" in output
-        assert couch_coll.count_documents({"status": "research"}) == 0
+        assert len(couch_db.find(status="research")) == 0
 
-    def test_missing_one_spec_flagged(self, couch_coll, tmp_path, capsys):
+    def test_missing_one_spec_flagged(self, couch_db, tmp_path, capsys):
         # Camera has resolution but not form_factor — should be flagged.
-        couch_coll.insert_one(
+        couch_db.save(
             {
                 "manufacturer": "vivotek",
                 "model": "FD9387-HV",
@@ -788,16 +768,16 @@ class TestCmdResearchMultiSpec:
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "exist but lack 'resolution, form_factor'" in output
-        doc = couch_coll.find_one({"manufacturer": "vivotek", "model": "FD9387-HV"})
+        doc = _find_one(couch_db, manufacturer="vivotek", model="FD9387-HV")
         assert doc["status"] == "research"
 
-    def test_missing_all_specs_flagged(self, couch_coll, tmp_path, capsys):
+    def test_missing_all_specs_flagged(self, couch_db, tmp_path, capsys):
         # Camera exists but has neither spec — should be flagged.
-        couch_coll.insert_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        couch_db.save({"manufacturer": "axis", "model": "P3738-PLE"})
 
         sheet_path = _make_spreadsheet(
             [
@@ -809,16 +789,16 @@ class TestCmdResearchMultiSpec:
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "exist but lack 'resolution, form_factor'" in output
-        doc = couch_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        doc = _find_one(couch_db, manufacturer="axis", model="P3738-PLE")
         assert doc["status"] == "research"
 
-    def test_null_spec_value_flagged(self, couch_coll, tmp_path, capsys):
+    def test_null_spec_value_flagged(self, couch_db, tmp_path, capsys):
         # Camera has form_factor explicitly set to None — should still be flagged.
-        couch_coll.insert_one(
+        couch_db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -837,16 +817,16 @@ class TestCmdResearchMultiSpec:
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "exist but lack 'resolution, form_factor'" in output
-        doc = couch_coll.find_one({"manufacturer": "axis", "model": "P3738-PLE"})
+        doc = _find_one(couch_db, manufacturer="axis", model="P3738-PLE")
         assert doc["status"] == "research"
 
-    def test_mixed_multi_spec_scenario(self, couch_coll, tmp_path, capsys):
+    def test_mixed_multi_spec_scenario(self, couch_db, tmp_path, capsys):
         # One camera has all specs, one is missing a spec, one is new.
-        couch_coll.insert_one(
+        couch_db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -854,7 +834,7 @@ class TestCmdResearchMultiSpec:
                 "form_factor": "dome",
             }
         )
-        couch_coll.insert_one(
+        couch_db.save(
             {
                 "manufacturer": "hanwha",
                 "model": "XNO-8082R",
@@ -874,21 +854,21 @@ class TestCmdResearchMultiSpec:
         args = _make_args(sheet_path, spec="resolution,form_factor")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "1 cameras already have 'resolution, form_factor'" in output
         assert "1 cameras exist but lack 'resolution, form_factor'" in output
         assert "1 cameras not in database" in output
 
-        assert couch_coll.find_one({"manufacturer": "axis"}).get("status") != "research"
-        assert couch_coll.find_one({"manufacturer": "hanwha"})["status"] == "research"
-        assert couch_coll.find_one({"manufacturer": "bosch"})["status"] == "research"
+        assert _find_one(couch_db, manufacturer="axis").get("status") != "research"
+        assert _find_one(couch_db, manufacturer="hanwha")["status"] == "research"
+        assert _find_one(couch_db, manufacturer="bosch")["status"] == "research"
 
 
 class TestCmdResearchManufacturerFilter:
-    def test_single_manufacturer_filter(self, couch_coll, tmp_path, capsys):
-        couch_coll.insert_one({"manufacturer": "hanwha", "model": "XNO-8082R"})
+    def test_single_manufacturer_filter(self, couch_db, tmp_path, capsys):
+        couch_db.save({"manufacturer": "hanwha", "model": "XNO-8082R"})
 
         sheet_path = _make_spreadsheet(
             [
@@ -901,14 +881,14 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path, spec="form_factor", manufacturer="hanwha")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Filtered out 1 camera(s)" in output
-        assert couch_coll.find_one({"manufacturer": "hanwha"})["status"] == "research"
-        assert couch_coll.find_one({"manufacturer": "axis"}) is None
+        assert _find_one(couch_db, manufacturer="hanwha")["status"] == "research"
+        assert _find_one(couch_db, manufacturer="axis") is None
 
-    def test_manufacturer_filter_case_insensitive(self, couch_coll, tmp_path, capsys):
+    def test_manufacturer_filter_case_insensitive(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -919,13 +899,13 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path, manufacturer="Arecont")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        doc = couch_coll.find_one({"manufacturer": "arecont"})
+        doc = _find_one(couch_db, manufacturer="arecont")
         assert doc is not None
         assert doc["status"] == "research"
 
-    def test_manufacturer_filter_no_cameras_match(self, couch_coll, tmp_path, capsys):
+    def test_manufacturer_filter_no_cameras_match(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -936,13 +916,13 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path, manufacturer="arecont")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Filtered out 1 camera(s)" in output
-        assert couch_coll.count_documents({}) == 0
+        assert len(couch_db.all()) == 0
 
-    def test_manufacturer_filter_unknown_exits(self, couch_coll, tmp_path, capsys):
+    def test_manufacturer_filter_unknown_exits(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -954,15 +934,15 @@ class TestCmdResearchManufacturerFilter:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             with pytest.raises(SystemExit):
-                cmd_research(args, coll=couch_coll)
+                cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Error: unknown manufacturer(s): aercont" in output
         assert "Valid manufacturers:" in output
-        assert couch_coll.count_documents({}) == 0
+        assert len(couch_db.all()) == 0
 
     def test_manufacturer_filter_partial_unknown_exits(
-        self, couch_coll, tmp_path, capsys
+        self, couch_db, tmp_path, capsys
     ):
         sheet_path = _make_spreadsheet(
             [
@@ -975,13 +955,13 @@ class TestCmdResearchManufacturerFilter:
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
             with pytest.raises(SystemExit):
-                cmd_research(args, coll=couch_coll)
+                cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Error: unknown manufacturer(s): foobarcorp" in output
-        assert couch_coll.count_documents({}) == 0
+        assert len(couch_db.all()) == 0
 
-    def test_multiple_manufacturers_comma_separated(self, couch_coll, tmp_path, capsys):
+    def test_multiple_manufacturers_comma_separated(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -994,21 +974,21 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path, manufacturer="axis,bosch")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Filtered out 1 camera(s)" in output
-        assert couch_coll.find_one({"manufacturer": "axis"}) is not None
-        assert couch_coll.find_one({"manufacturer": "bosch"}) is not None
-        assert couch_coll.find_one({"manufacturer": "hanwha"}) is None
+        assert _find_one(couch_db, manufacturer="axis") is not None
+        assert _find_one(couch_db, manufacturer="bosch") is not None
+        assert _find_one(couch_db, manufacturer="hanwha") is None
 
     def test_manufacturer_filter_with_existing_cameras(
-        self, couch_coll, tmp_path, capsys
+        self, couch_db, tmp_path, capsys
     ):
-        couch_coll.insert_one(
+        couch_db.save(
             {"manufacturer": "arecont", "model": "AV20175DN", "form_factor": "dome"}
         )
-        couch_coll.insert_one({"manufacturer": "arecont", "model": "AV30165"})
+        couch_db.save({"manufacturer": "arecont", "model": "AV30165"})
 
         sheet_path = _make_spreadsheet(
             [
@@ -1022,16 +1002,16 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path, spec="form_factor", manufacturer="arecont")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "1 cameras already have 'form_factor'" in output
         assert "1 cameras not in database" not in output.replace("Filtered", "")
-        doc = couch_coll.find_one({"manufacturer": "arecont", "model": "AV30165"})
+        doc = _find_one(couch_db, manufacturer="arecont", model="AV30165")
         assert doc["status"] == "research"
-        assert couch_coll.find_one({"manufacturer": "axis"}) is None
+        assert _find_one(couch_db, manufacturer="axis") is None
 
-    def test_no_manufacturer_filter_processes_all(self, couch_coll, tmp_path):
+    def test_no_manufacturer_filter_processes_all(self, couch_db, tmp_path):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -1043,11 +1023,11 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path)
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
-        assert couch_coll.count_documents({}) == 2
+        assert len(couch_db.all()) == 2
 
-    def test_manufacturer_filter_skipped_message(self, couch_coll, tmp_path, capsys):
+    def test_manufacturer_filter_skipped_message(self, couch_db, tmp_path, capsys):
         sheet_path = _make_spreadsheet(
             [
                 ("Location", "Camera Make/Model"),
@@ -1060,15 +1040,15 @@ class TestCmdResearchManufacturerFilter:
         args = _make_args(sheet_path, manufacturer="axis")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "Filtered out 2 camera(s)" in output
         assert "hanwha XNO-8082R" in output
         assert "bosch FLEXIDOME 5100i" in output
 
-    def test_manufacturer_filter_with_dry_run(self, couch_coll, tmp_path, capsys):
-        couch_coll.insert_one({"manufacturer": "arecont", "model": "AV20175DN"})
+    def test_manufacturer_filter_with_dry_run(self, couch_db, tmp_path, capsys):
+        couch_db.save({"manufacturer": "arecont", "model": "AV20175DN"})
 
         sheet_path = _make_spreadsheet(
             [
@@ -1082,55 +1062,55 @@ class TestCmdResearchManufacturerFilter:
         args.dry_run = True
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            cmd_research(args, coll=couch_coll)
+            cmd_research(args, db=couch_db)
 
         output = capsys.readouterr().out
         assert "[DRY RUN]" in output
-        assert couch_coll.find_one({"manufacturer": "arecont"}).get("status") is None
+        assert _find_one(couch_db, manufacturer="arecont").get("status") is None
 
 
 class TestClearResearch:
-    def test_clears_research_status(self, couch_coll, capsys):
-        couch_coll.insert_one(
+    def test_clears_research_status(self, couch_db, capsys):
+        couch_db.save(
             {"manufacturer": "axis", "model": "P3738-PLE", "status": "research", "to_research": ["resolution"]}
         )
-        couch_coll.insert_one(
+        couch_db.save(
             {"manufacturer": "hanwha", "model": "XNO-8082R", "status": "research", "to_research": ["resolution"]}
         )
-        couch_coll.insert_one(
+        couch_db.save(
             {"manufacturer": "bosch", "model": "FLEXIDOME 5100i", "status": "review"}
         )
 
-        cmd_research(_make_args(None, clear=True), coll=couch_coll)
+        cmd_research(_make_args(None, clear=True), db=couch_db)
 
         output = capsys.readouterr().out
         assert "Cleared research status from 2 camera(s)" in output
 
-        doc = couch_coll.find_one({"manufacturer": "axis"})
+        doc = _find_one(couch_db, manufacturer="axis")
         assert doc.get("status") is None
         assert doc.get("to_research") is None
 
-        doc = couch_coll.find_one({"manufacturer": "hanwha"})
+        doc = _find_one(couch_db, manufacturer="hanwha")
         assert doc.get("status") is None
 
         # non-research cameras untouched
-        doc = couch_coll.find_one({"manufacturer": "bosch"})
+        doc = _find_one(couch_db, manufacturer="bosch")
         assert doc["status"] == "review"
 
-    def test_clear_with_no_tagged_cameras(self, couch_coll, capsys):
-        couch_coll.insert_one({"manufacturer": "axis", "model": "P3738-PLE"})
+    def test_clear_with_no_tagged_cameras(self, couch_db, capsys):
+        couch_db.save({"manufacturer": "axis", "model": "P3738-PLE"})
 
-        cmd_research(_make_args(None, clear=True), coll=couch_coll)
+        cmd_research(_make_args(None, clear=True), db=couch_db)
 
         assert "No cameras tagged for research." in capsys.readouterr().out
 
-    def test_clear_dry_run(self, couch_coll, capsys):
-        couch_coll.insert_one(
+    def test_clear_dry_run(self, couch_db, capsys):
+        couch_db.save(
             {"manufacturer": "axis", "model": "P3738-PLE", "status": "research", "to_research": ["resolution"]}
         )
 
-        cmd_research(_make_args(None, clear=True, dry_run=True), coll=couch_coll)
+        cmd_research(_make_args(None, clear=True, dry_run=True), db=couch_db)
 
         output = capsys.readouterr().out
         assert "[DRY RUN]" in output
-        assert couch_coll.find_one({"manufacturer": "axis"})["status"] == "research"
+        assert _find_one(couch_db, manufacturer="axis")["status"] == "research"

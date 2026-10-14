@@ -204,30 +204,31 @@ def _parse_args(**kwargs):
 
 
 def test_cmd_hcl_sync_dry_run_writes_nothing(parsed_rows, mfr_config):
-    coll = MagicMock()
-    coll.find.return_value = []
+    db = MagicMock()
+    db.all.return_value = []
 
     csv_text = "Manufacturer,Model Name,Minimum Firmware Supported,Notes\nAxis,P3707-PE,1.0,\n"
     with patch("modules.hcl.download_hcl_csv", return_value=csv_text):
         from modules.hcl import cmd_hcl_sync
 
-        cmd_hcl_sync(_parse_args(dry_run=True), coll=coll)
+        cmd_hcl_sync(_parse_args(dry_run=True), db=db)
 
-    coll.update_one.assert_not_called()
+    db.save.assert_not_called()
+    db.delete.assert_not_called()
 
 
 def test_cmd_hcl_sync_applies_on_hcl_match():
-    coll = MagicMock()
+    db = MagicMock()
     doc = {"_id": "abc", "manufacturer": "axis", "model": "P3707-PE", "verkada_hcl": {"listed": False}}
-    coll.find.return_value = [doc]
+    db.all.return_value = [doc]
 
     csv_text = "Manufacturer,Model Name,Minimum Firmware Supported,Notes\nAxis,P3707-PE,5.51.3.1,\n"
     with patch("modules.hcl.download_hcl_csv", return_value=csv_text):
         from modules.hcl import cmd_hcl_sync
 
-        cmd_hcl_sync(_parse_args(dry_run=False), coll=coll)
+        cmd_hcl_sync(_parse_args(dry_run=False), db=db)
 
-    coll.update_one.assert_called_once()
-    args, _ = coll.update_one.call_args
-    assert args[0] == {"_id": "abc"}
-    assert args[1] == {"$set": {"verkada_hcl": {"listed": True, "minimum_firmware_version": "5.51.3.1"}}}
+    db.save.assert_called_once()
+    saved = db.save.call_args.args[0]
+    assert saved["_id"] == "abc"
+    assert saved["verkada_hcl"] == {"listed": True, "minimum_firmware_version": "5.51.3.1"}

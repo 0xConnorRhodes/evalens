@@ -3,20 +3,7 @@ import csv
 import openpyxl
 import pytest
 
-from modules.couch import COUCH_COLL, CouchClient
 from modules.compatibility_report import _compatibility, _process_single_report
-
-TEST_DB = "camdb_test"
-
-
-@pytest.fixture
-def couch_coll():
-    client = CouchClient()
-    client.drop_database(TEST_DB)
-    coll = client[TEST_DB][COUCH_COLL]
-    yield coll
-    client.drop_database(TEST_DB)
-    client.close()
 
 
 def _make_csv(rows, tmp_path):
@@ -64,8 +51,8 @@ class TestCompatibility:
 
 
 class TestProcessSingleReport:
-    def _setup_db(self, coll):
-        coll.insert_one(
+    def _setup_db(self, db):
+        db.save(
             {
                 "manufacturer": "axis",
                 "model": "P3738-PLE",
@@ -75,7 +62,7 @@ class TestProcessSingleReport:
                 "verkada_hcl": {"listed": True},
             }
         )
-        coll.insert_one(
+        db.save(
             {
                 "manufacturer": "hanwha",
                 "model": "XNO-8082R",
@@ -87,10 +74,10 @@ class TestProcessSingleReport:
             }
         )
 
-    def test_report_columns_and_compatibility(self, couch_coll, tmp_path):
+    def test_report_columns_and_compatibility(self, couch_db, tmp_path):
         from unittest.mock import patch
 
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -102,7 +89,7 @@ class TestProcessSingleReport:
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            result = _process_single_report(csv_path, output_path, True, couch_coll)
+            result = _process_single_report(csv_path, output_path, True, couch_db)
 
         assert result is True
 
@@ -122,7 +109,7 @@ class TestProcessSingleReport:
         assert by_model["P3738-PLE"][6] == "listed on Verkada hcl"
         assert by_model["XNO-8082R"][6] == "onvif profile s supported"
 
-    def test_no_db_entry_is_not_compatible(self, couch_coll, tmp_path):
+    def test_no_db_entry_is_not_compatible(self, couch_db, tmp_path):
         from unittest.mock import patch
 
         csv_path = _make_csv(
@@ -135,19 +122,19 @@ class TestProcessSingleReport:
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            _process_single_report(csv_path, output_path, True, couch_coll)
+            _process_single_report(csv_path, output_path, True, couch_db)
 
         wb = openpyxl.load_workbook(output_path)
         ws = wb.active
         rows = list(ws.iter_rows(values_only=True))
         assert rows[1][6] == "not compatible"
 
-    def test_blank_and_unmatched_rows_auto_included(self, couch_coll, tmp_path):
+    def test_blank_and_unmatched_rows_auto_included(self, couch_db, tmp_path):
         from unittest.mock import patch
 
         # Two blank model rows + one unrecognized manufacturer value (appears
         # twice) + one matched camera.
-        self._setup_db(couch_coll)  # adds axis P3738-PLE
+        self._setup_db(couch_db)  # adds axis P3738-PLE
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -162,7 +149,7 @@ class TestProcessSingleReport:
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            _process_single_report(csv_path, output_path, True, couch_coll)
+            _process_single_report(csv_path, output_path, True, couch_db)
 
         wb = openpyxl.load_workbook(output_path)
         ws = wb.active
@@ -183,7 +170,7 @@ class TestProcessSingleReport:
         assert weird_rows[0][6] == "not compatible"
 
     def test_summary_lists_blank_and_unmatched_counts(
-        self, couch_coll, tmp_path, capsys
+        self, couch_db, tmp_path, capsys
     ):
         from unittest.mock import patch
 
@@ -200,19 +187,19 @@ class TestProcessSingleReport:
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            _process_single_report(csv_path, output_path, True, couch_coll)
+            _process_single_report(csv_path, output_path, True, couch_db)
 
         out = capsys.readouterr().out
         assert "Blank items: 1" in out
         assert '"WeirdCam 9000": 2' in out
         assert '"Mystery Cam": 1' in out
 
-    def test_compatibility_column_color_fill(self, couch_coll, tmp_path):
+    def test_compatibility_column_color_fill(self, couch_db, tmp_path):
         from unittest.mock import patch
 
         from modules.compatibility_report import _compatibility_fills
 
-        self._setup_db(couch_coll)  # axis P3738-PLE (listed), hanwha XNO-8082R (profile S)
+        self._setup_db(couch_db)  # axis P3738-PLE (listed), hanwha XNO-8082R (profile S)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -226,7 +213,7 @@ class TestProcessSingleReport:
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            _process_single_report(csv_path, output_path, True, couch_coll)
+            _process_single_report(csv_path, output_path, True, couch_db)
 
         green = _compatibility_fills()["listed on Verkada hcl"].fgColor.rgb
         red = _compatibility_fills()["not compatible"].fgColor.rgb
@@ -241,10 +228,10 @@ class TestProcessSingleReport:
             elif model in ("BLANK", "WeirdCam 9000"):
                 assert fill_rgb == red, model
 
-    def test_header_bold_and_font_size_and_autowidth(self, couch_coll, tmp_path):
+    def test_header_bold_and_font_size_and_autowidth(self, couch_db, tmp_path):
         from unittest.mock import patch
 
-        self._setup_db(couch_coll)
+        self._setup_db(couch_db)
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -255,7 +242,7 @@ class TestProcessSingleReport:
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            _process_single_report(csv_path, output_path, True, couch_coll)
+            _process_single_report(csv_path, output_path, True, couch_db)
 
         wb = openpyxl.load_workbook(output_path)
         ws = wb.active
@@ -283,11 +270,10 @@ class TestProcessSingleReport:
             )
             assert width >= longest
 
-    def test_summary_section_counts(self, couch_coll, tmp_path):
+    def test_summary_section_counts(self, couch_db, tmp_path):
         from unittest.mock import patch
 
-        couch_coll.insert_many(
-            [
+        for doc in [
                 {
                     "manufacturer": "axis",
                     "model": "P3738-PLE",
@@ -314,8 +300,8 @@ class TestProcessSingleReport:
                     "onvif": {"status": "unspecified"},
                     "verkada_hcl": {"listed": False},
                 },
-            ]
-        )
+            ]:
+            couch_db.save(dict(doc))
         csv_path = _make_csv(
             [
                 ("Camera Name / IP", "Model Name"),
@@ -334,7 +320,7 @@ class TestProcessSingleReport:
         output_path = str(tmp_path / "out.xlsx")
 
         with patch("builtins.input", side_effect=["y", "2", "", "", "n"]):
-            _process_single_report(csv_path, output_path, True, couch_coll)
+            _process_single_report(csv_path, output_path, True, couch_db)
 
         wb = openpyxl.load_workbook(output_path)
         ws = wb.active

@@ -176,12 +176,12 @@ def main():
     )
 
     filter_parser = subparsers.add_parser(
-        "filter", help="Filter spreadsheet rows by MongoDB spec criteria"
+        "filter", help="Filter spreadsheet rows by spec criteria (CouchDB Mango selector)"
     )
     filter_parser.add_argument(
         "--match",
         required=True,
-        help='MongoDB-style filter document as JSON (e.g. \'{"environment": "outdoor"}\')',
+        help='Mango selector as JSON (e.g. \'{"environment": "outdoor"}\', \'{"resolution.megapixels": {"$gte": 4}}\'); use "(?i)" for case-insensitive $regex',
     )
     filter_parser.add_argument(
         "--out",

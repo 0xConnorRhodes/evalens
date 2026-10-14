@@ -1,5 +1,4 @@
 import os
-import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -9,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 from modules.calc_cc import calc_cc_summary
-from modules.couch import COUCH_COLL, COUCH_DB, VERKADA_COLL, CouchClient
+from modules import couch
 from modules.camera_processing import (
     dedup_per_stream_rows,
     extract_cameras,
@@ -72,22 +71,20 @@ def _stream_units(resolution):
     return 1
 
 
-def _lookup_camera(coll, manufacturer, model):
-    doc = coll.find_one(
-        {
-            "manufacturer": manufacturer,
-            "model": {"$regex": f"^{re.escape(model)}", "$options": "i"},
-        }
-    )
-    if doc:
-        return doc
-    doc = coll.find_one(
-        {
-            "manufacturer": manufacturer,
-            "model": {"$regex": re.escape(model), "$options": "i"},
-        }
-    )
-    return doc
+def _lookup_camera(docs, manufacturer, model):
+    """Case-insensitive prefix match on model, falling back to substring."""
+    m = model.lower()
+    candidates = [
+        d for d in docs
+        if d.get("manufacturer") == manufacturer and isinstance(d.get("model"), str)
+    ]
+    for d in candidates:
+        if d["model"].lower().startswith(m):
+            return d
+    for d in candidates:
+        if m in d["model"].lower():
+            return d
+    return None
 
 
 def _format_sheet(ws, summary_label_column=None):
@@ -123,8 +120,8 @@ def _process_single_bom(
     encoder_arg,
     missing_arg,
     no_open,
-    coll,
-    client,
+    db,
+    verkada_db,
     count_method=None,
     count_column=None,
 ):
@@ -216,7 +213,7 @@ def _process_single_bom(
     for key in cameras:
         if key == MISSING_SENTINEL:
             continue
-        doc_cache[key] = _lookup_camera(coll, key[0], key[1])
+        doc_cache[key] = _lookup_camera(db.all(), key[0], key[1])
 
     channel_errors = []
     for (manufacturer, model), doc in doc_cache.items():
@@ -355,7 +352,7 @@ def _process_single_bom(
                 verkada_doc = {"model": encoder_override_model}
             else:
                 verkada_doc = find_verkada_equivalent(
-                    client[COUCH_DB][VERKADA_COLL],
+                    verkada_db,
                     form_factor,
                     doc.get("resolution") if doc else None,
                     environment,
@@ -519,15 +516,15 @@ def _process_single_bom(
     return True
 
 
-def cmd_bom(args, coll=None, client=None):
+def cmd_bom(args, db=None, verkada_db=None):
     input_path = Path(args.input_path)
+    if db is None:
+        db = couch.third_party()
+    if verkada_db is None:
+        verkada_db = couch.verkada()
 
     if input_path.is_file():
         output = args.output
-        owns_client = client is None
-        if owns_client:
-            client = CouchClient()
-            coll = client[COUCH_DB][COUCH_COLL]
         _process_single_bom(
             str(input_path),
             output,
@@ -535,13 +532,11 @@ def cmd_bom(args, coll=None, client=None):
             args.encoder,
             args.missing,
             args.no_open,
-            coll,
-            client,
+            db,
+            verkada_db,
             count_method=args.count_method,
             count_column=args.count_column,
         )
-        if owns_client:
-            client.close()
     elif input_path.is_dir():
         xlsx_files = sorted(input_path.glob("*.xlsx"))
         if not xlsx_files:
@@ -550,11 +545,6 @@ def cmd_bom(args, coll=None, client=None):
 
         bom_dir = input_path / "BOM"
         bom_dir.mkdir(exist_ok=True)
-
-        owns_client = client is None
-        if owns_client:
-            client = CouchClient()
-            coll = client[COUCH_DB][COUCH_COLL]
 
         print(f"Processing {len(xlsx_files)} spreadsheet(s) in {input_path}...\n")
 
@@ -568,15 +558,12 @@ def cmd_bom(args, coll=None, client=None):
                 args.encoder,
                 args.missing,
                 True,
-                coll,
-                client,
+                db,
+                verkada_db,
                 count_method=args.count_method,
                 count_column=args.count_column,
             )
             print()
-
-        if owns_client:
-            client.close()
 
         if not args.no_open:
             subprocess.run(["open", str(bom_dir)])

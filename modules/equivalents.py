@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 from modules.bom import _lookup_camera, _resolution_display
-from modules.couch import COUCH_COLL, COUCH_DB, CouchClient
+from modules import couch
 from modules.camera_processing import (
     dedup_per_stream_rows,
     extract_cameras,
@@ -62,9 +62,7 @@ def _write_email_html(verkada_links, output_path):
     return email_path
 
 
-def _process_single_report(input_file, output_path, no_open, coll, client):
-    verkada_coll = coll.database["verkada"]
-
+def _process_single_report(input_file, output_path, no_open, db, verkada_db):
     rows = load_spreadsheet(input_file)
 
     if not rows:
@@ -132,7 +130,7 @@ def _process_single_report(input_file, output_path, no_open, coll, client):
     row_count = 0
 
     for (manufacturer, model), count in sorted(cameras.items(), key=lambda x: -x[1]):
-        doc = _lookup_camera(coll, manufacturer, model)
+        doc = _lookup_camera(db.all(), manufacturer, model)
         if doc:
             resolution = _resolution_display(doc.get("resolution"))
             form_factor = doc.get("form_factor") or ""
@@ -154,7 +152,7 @@ def _process_single_report(input_file, output_path, no_open, coll, client):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 verkada_doc = find_verkada_equivalent(
-                    verkada_coll,
+                    verkada_db,
                     form_factor,
                     doc.get("resolution"),
                     doc.get("environment"),
@@ -224,17 +222,15 @@ def _process_single_report(input_file, output_path, no_open, coll, client):
     return True
 
 
-def cmd_equivalents(args, coll=None, client=None):
+def cmd_equivalents(args, db=None, verkada_db=None):
     input_path = Path(args.input_path)
+    if db is None:
+        db = couch.third_party()
+    if verkada_db is None:
+        verkada_db = couch.verkada()
 
     if input_path.is_file():
-        owns_client = client is None
-        if owns_client:
-            client = CouchClient()
-            coll = client[COUCH_DB][COUCH_COLL]
-        _process_single_report(str(input_path), args.output, args.no_open, coll, client)
-        if owns_client:
-            client.close()
+        _process_single_report(str(input_path), args.output, args.no_open, db, verkada_db)
     elif input_path.is_dir():
         xlsx_files = sorted(input_path.glob("*.xlsx"))
         if not xlsx_files:
@@ -244,21 +240,13 @@ def cmd_equivalents(args, coll=None, client=None):
         out_dir = input_path / "EquivalentsReports"
         out_dir.mkdir(exist_ok=True)
 
-        owns_client = client is None
-        if owns_client:
-            client = CouchClient()
-            coll = client[COUCH_DB][COUCH_COLL]
-
         print(f"Processing {len(xlsx_files)} spreadsheet(s) in {input_path}...\n")
 
         for xlsx_file in xlsx_files:
             output = str(out_dir / xlsx_file.name)
             print(f"--- {xlsx_file.name} ---")
-            _process_single_report(str(xlsx_file), output, True, coll, client)
+            _process_single_report(str(xlsx_file), output, True, db, verkada_db)
             print()
-
-        if owns_client:
-            client.close()
 
         if not args.no_open:
             subprocess.run(["open", str(out_dir)])

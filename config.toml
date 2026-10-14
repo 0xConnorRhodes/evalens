@@ -3,9 +3,8 @@ url = "http://127.0.0.1:5984"
 remote_url = "https://db.example.com"
 user = "connor"
 password = "***REMOVED***"
-database = "camdb"
-collection = "third_party"
-verkada_collection = "verkada"
+third_party_db = "camdb-third_party"
+verkada_db = "camdb-verkada"
 
 [output_files.bom]
 full_cc_bom = "full_cc_bom.xlsx"

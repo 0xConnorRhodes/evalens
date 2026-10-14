@@ -176,6 +176,10 @@ def dedup_per_stream_rows(data_rows, name_col, mfr_col, model_col):
     config = _load_full_config()
     dedup_config = config.get("dedup", {})
 
+    # Combined mode has no separate model column; the combined text is the model.
+    if model_col is None:
+        model_col = mfr_col
+
     groups = defaultdict(list)
     for row in data_rows:
         mfr = str(row[mfr_col] or "").strip()

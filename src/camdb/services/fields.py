@@ -381,6 +381,29 @@ _ALL: tuple[Field, ...] = (
         column="msrp_usd",
     ),
     Field(
+        "latest",
+        FieldType.BOOL,
+        "Latest model",
+        boolean,
+        EQUALITY_OPS,
+        agent_writable=True,
+        research_hint=(
+            "Verkada cameras only: yes when the model is in Verkada's current lineup, "
+            "no when a newer generation replaced it."
+        ),
+        column="latest",
+    ),
+    Field(
+        "no_equivalent",
+        FieldType.BOOL,
+        "Never an equivalent",
+        boolean,
+        EQUALITY_OPS,
+        agent_writable=False,
+        research_hint=None,
+        column="no_equivalent",
+    ),
+    Field(
         "notes",
         FieldType.TEXT,
         "Notes",

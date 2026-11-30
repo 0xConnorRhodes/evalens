@@ -19,6 +19,7 @@ dependencies = [
     "flask>=3.1",
     "openpyxl>=3.1.5",
     "platformdirs>=4.14.9",
+    "truststore>=0.10",
     "typer>=0.15",
 ]
 
@@ -40,6 +41,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/camdb"]
+
+[tool.hatch.build.targets.sdist]
+# Dev-only tooling (the CouchDB-to-bundle parity converter) never ships.
+exclude = ["tools", "spike"]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -116,6 +121,15 @@ type = "forbidden"
 source_modules = ["camdb.services", "camdb.cli", "camdb.web", "camdb.agent", "camdb.platform"]
 forbidden_modules = ["sqlite3"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The compatibility classification is one leaf module"
+# The ladder and its CCQ view live only in camdb.services.classify,
+# which depends on nothing else in camdb; tests/test_classify.py asserts no other
+# module spells the ladder's values.
+type = "forbidden"
+source_modules = ["camdb.services.classify"]
+forbidden_modules = ["camdb.db", "camdb.cli", "camdb.web", "camdb.agent", "camdb.services.reports", "camdb.services.cameras"]
 
 [[tool.importlinter.contracts]]
 name = "Services stay free of front-end and SDK imports"

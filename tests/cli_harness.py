@@ -50,6 +50,12 @@ SMOKE_ARGS: dict[tuple[str, ...], list[list[str]]] = {
     ("config", "set"): [["report.open", "false"]],
     ("db", "backup"): [],
     ("db", "check"): [["--json"]],
+    ("hcl", "sync"): [["--json"]],
+    ("hcl", "status"): [["--json"]],
+    ("report", "bom"): [[SAMPLE_SHEET, "--missing-mp", "2", "--replace", "hanwha"]],
+    ("report", "compatibility"): [[SAMPLE_SHEET]],
+    ("report", "ccq"): [[SAMPLE_SHEET, "-o", "form.xlsx"]],
+    ("report", "equivalents"): [[SAMPLE_SHEET, "--no-msrp"]],
 }
 
 #: Exit codes allowed with stdin closed: success, or a usage error.

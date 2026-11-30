@@ -112,6 +112,23 @@ class ImportResult:
 
 
 @dataclass(frozen=True, slots=True)
+class RowTrace:
+    """What one spreadsheet row became (reports count cameras through these).
+
+    ``outcome`` is ``camera`` (``key`` is the natural key), ``blank`` (no
+    manufacturer or model), ``near`` (manufacturer looks like a typo),
+    ``unmatched`` (no model could be separated), or ``generic``.
+    """
+
+    sheet: int
+    row: int
+    outcome: str
+    key: tuple[int, str] | None = None
+    manufacturer_text: str = ""
+    model_text: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Sheet:
     path: Path
     headers: list[str]
@@ -293,8 +310,13 @@ def plan_rows(
     rules: Rules,
     result: ImportResult,
     pending: _Pending,
+    trace: list[RowTrace] | None = None,
+    sheet_index: int = 0,
 ) -> dict[tuple[int, str], tuple[manufacturers.Manufacturer, str]]:
-    """Resolve each row to (manufacturer, model); returns unique cameras by natural key."""
+    """Resolve each row to (manufacturer, model); returns unique cameras by natural key.
+
+    With ``trace``, one :class:`RowTrace` per non-empty row is appended.
+    """
     out: dict[tuple[int, str], tuple[manufacturers.Manufacturer, str]] = {}
     name = sheet.path.name
     for rownum, cells in sheet.rows:
@@ -304,9 +326,21 @@ def plan_rows(
 
         model_text = cell(model_col)
         mfr_text = cell(mfr_col)
+
+        def mark(
+            outcome: str,
+            key: tuple[int, str] | None = None,
+            r: int = rownum,
+            m: str = mfr_text,
+            x: str = model_text,
+        ) -> None:
+            if trace is not None:
+                trace.append(RowTrace(sheet_index, r, outcome, key, m, x))
+
         if not model_text or (mfr_col is not None and not mfr_text):
             if any(cells):
                 result.blank_rows += 1
+                mark("blank")
             continue
         result.rows += 1
         note = RowNote(name, rownum, model_text)
@@ -317,6 +351,7 @@ def plan_rows(
                 first, _, rest = model_text.partition(" ")
                 if not rest.strip():
                     result.unmatched.append(note)
+                    mark("unmatched")
                     continue
                 mfr = _manufacturer_for(conn, first, pending, result, note)
                 model = rest
@@ -332,18 +367,24 @@ def plan_rows(
             else:
                 model = model_text
         if mfr is None:
+            mark("near")
             continue
         if not model.strip():
             result.unmatched.append(note)
+            mark("unmatched")
             continue
         model = strip_suffixes(model, rules)
         if not model:
             result.generic_skipped.append(note)
+            mark("generic")
             continue
         if " ".join(model.split()).casefold() in rules.generic_names:
             result.generic_skipped.append(RowNote(name, rownum, model))
+            mark("generic")
             continue
-        out.setdefault((mfr.id, db.model_key(model)), (mfr, model))
+        key = (mfr.id, db.model_key(model))
+        out.setdefault(key, (mfr, model))
+        mark("camera", key)
     return out
 
 
@@ -370,9 +411,15 @@ def prepare(req: ImportRequest) -> Prepared:
 
 
 def run(
-    conn: db.Connection, req: ImportRequest | Prepared, rules: Rules | None = None
+    conn: db.Connection,
+    req: ImportRequest | Prepared,
+    rules: Rules | None = None,
+    trace: list[RowTrace] | None = None,
 ) -> ImportResult:
-    """Import spreadsheets in one transaction (rolled back under ``dry_run``)."""
+    """Import spreadsheets in one transaction (rolled back under ``dry_run``).
+
+    With ``trace``, records what every row became (see :class:`RowTrace`).
+    """
     prepared = req if isinstance(req, Prepared) else prepare(req)
     rules = rules or load_rules()
     spec = prepared.spec
@@ -381,8 +428,9 @@ def run(
         with db.transaction(conn):
             pending = _Pending()
             wanted: dict[tuple[int, str], tuple[manufacturers.Manufacturer, str]] = {}
-            for sheet, mcol, xcol in prepared.sheets:
-                for k, v in plan_rows(conn, sheet, mcol, xcol, rules, result, pending).items():
+            for i, (sheet, mcol, xcol) in enumerate(prepared.sheets):
+                planned = plan_rows(conn, sheet, mcol, xcol, rules, result, pending, trace, i)
+                for k, v in planned.items():
                     wanted.setdefault(k, v)
             ordered = sorted(
                 wanted.values(), key=lambda v: (v[0].name.casefold(), db.model_key(v[1]))

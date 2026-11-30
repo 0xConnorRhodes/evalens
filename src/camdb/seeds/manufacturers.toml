@@ -49,3 +49,100 @@ kind = "third_party"
 [[manufacturer]]
 name = "Bosch"
 kind = "third_party"
+
+# Manufacturers on Verkada's HCL whose HCL spelling carries a corporate
+# suffix or a product-line name, so `hcl sync` and spreadsheets share one name.
+
+[[manufacturer]]
+name = "3xLOGIC"
+kind = "third_party"
+aliases = ["3xLOGIC Inc."]
+
+[[manufacturer]]
+name = "Lorex"
+kind = "third_party"
+aliases = ["Lorex Technology Inc.", "Lorex Technology"]
+
+[[manufacturer]]
+name = "Vicon"
+kind = "third_party"
+aliases = ["Vicon Industries Inc.", "Vicon Industries"]
+
+[[manufacturer]]
+name = "Spot AI"
+kind = "third_party"
+aliases = ["Spot AI, Inc."]
+
+[[manufacturer]]
+name = "Synology"
+kind = "third_party"
+aliases = ["Synology Incorporated"]
+
+[[manufacturer]]
+name = "FLIR"
+kind = "third_party"
+aliases = ["FLIR Systems", "Teledyne FLIR"]
+
+[[manufacturer]]
+name = "Ubiquiti"
+kind = "third_party"
+aliases = ["Ubiquiti Unifi", "UniFi"]
+
+[[manufacturer]]
+name = "Mitsubishi Electric"
+kind = "third_party"
+
+[[manufacturer]]
+name = "Tyco"
+kind = "third_party"
+aliases = ["Tyco Security Products", "Illustra"]
+
+[[manufacturer]]
+name = "Inaxsys"
+kind = "third_party"
+aliases = ["Inaxsys Security Systems"]
+
+[[manufacturer]]
+name = "Sonitrol"
+kind = "third_party"
+aliases = ["Sonitrol Security Solution"]
+
+[[manufacturer]]
+name = "Costar"
+kind = "third_party"
+aliases = ["COSTAR Video Systems"]
+
+[[manufacturer]]
+name = "ENS"
+kind = "third_party"
+aliases = ["ENS Security Cameras"]
+
+[[manufacturer]]
+name = "Reolink"
+kind = "third_party"
+
+[[manufacturer]]
+name = "Meraki"
+kind = "third_party"
+aliases = ["Cisco Meraki"]
+
+[[manufacturer]]
+name = "Digital Watchdog"
+kind = "third_party"
+
+[[manufacturer]]
+name = "Uniview"
+kind = "third_party"
+aliases = ["UNV"]
+
+[[manufacturer]]
+name = "GeoVision"
+kind = "third_party"
+
+[[manufacturer]]
+name = "Interlogix"
+kind = "third_party"
+
+[[manufacturer]]
+name = "Advidia"
+kind = "third_party"

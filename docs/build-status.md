@@ -48,11 +48,20 @@ The spec is the contract; this file is only the progress record.
   quota problem: the Z.ai window read 18-29% used; a probe
   session on a fresh branch completed normally). Working recipe:
   launch on a FRESH branch and have the session merge the old
-  branch in. The continuation is running on GLM 5.4 (thread
+  branch in. The continuation ran on GLM 5.4 (thread
   mcp:b6ee2d8a-9ed4-4f89-bec0-3ab70a1df329, branch
-  t3/m3-parity-finish): it merged t3/m3-reports cleanly and is
-  doing the parity run, docs/parity.md, and the landing (merge
-  to main, tag `m3`).
+  t3/m3-parity-finish): it merged t3/m3-reports cleanly,
+  committed the parity tools (b978040), and was most of the way
+  through a substantial rewrite of the parity runner when it
+  died at 15:00 CST. Cause, verified against the Z.ai quota API:
+  the 5-hour window hit 100% used; it resets 19:05 CST
+  2026-11-30. Its uncommitted work (run_parity.py and
+  couch_to_bundle.py revisions, a pyproject change) is intact in
+  its worktree. Still owed: the parity run itself,
+  docs/parity.md, the landing merge, and the `m3` tag. Next
+  continuation uses the same recipe: fresh branch, merge
+  t3/m3-parity-finish, copy the uncommitted files from the old
+  worktree first.
 - M4 datasheet cache and research agent: not started. Applies the
   M0 spike answers in docs/spike-auth.md and the verified recipes
   in docs/spec/research.md.

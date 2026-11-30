@@ -61,21 +61,27 @@ def _close_stdin() -> None:  # runs in the child between fork and exec
     os.close(0)
 
 
-def run_cli(argv: Sequence[str], env: Mapping[str, str], timeout: float = 30.0) -> CliResult:
-    cmd = [sys.executable, "-m", "camdb", *argv]
-    kwargs: dict[str, object] = {}
+def _closed_stdin_kwargs() -> dict[str, object]:
     if os.name == "posix":
-        kwargs["preexec_fn"] = _close_stdin
-        kwargs["stdin"] = None
-    else:  # pragma: no cover - Windows best effort
-        kwargs["stdin"] = subprocess.DEVNULL
+        return {"preexec_fn": _close_stdin, "stdin": None}
+    return {"stdin": subprocess.DEVNULL}  # pragma: no cover - Windows best effort
+
+
+def run_python(args: Sequence[str], env: Mapping[str, str], timeout: float = 30.0) -> CliResult:
+    """Run ``python *args`` as a child with stdin closed."""
     proc = subprocess.run(
-        cmd,
+        [sys.executable, *args],
         env=dict(env),
         capture_output=True,
         text=True,
         timeout=timeout,
         check=False,
-        **kwargs,  # type: ignore[arg-type]
+        **_closed_stdin_kwargs(),  # type: ignore[arg-type]
     )
-    return CliResult(tuple(argv), proc.returncode, proc.stdout, proc.stderr)
+    return CliResult(tuple(args), proc.returncode, proc.stdout, proc.stderr)
+
+
+def run_cli(argv: Sequence[str], env: Mapping[str, str], timeout: float = 30.0) -> CliResult:
+    """Run ``camdb *argv`` as a child with stdin closed."""
+    result = run_python(["-m", "camdb", *argv], env, timeout)
+    return CliResult(tuple(argv), result.returncode, result.stdout, result.stderr)

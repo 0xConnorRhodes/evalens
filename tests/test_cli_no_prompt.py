@@ -9,6 +9,7 @@ from tests.cli_harness import (
     iter_command_paths,
     iter_invocations,
     run_cli,
+    run_python,
 )
 
 
@@ -27,20 +28,8 @@ def test_command_with_stdin_closed(argv: tuple[str, ...], isolated_home: dict[st
 
 def test_harness_catches_a_prompt(isolated_home: dict[str, str]) -> None:
     """The harness itself must fail a command that reads stdin."""
-    import subprocess
-    import sys
-
-    from tests.cli_harness import _close_stdin
-
-    proc = subprocess.run(
-        [sys.executable, "-c", "input('name? ')"],
-        env=isolated_home,
-        capture_output=True,
-        text=True,
-        preexec_fn=_close_stdin,
-        check=False,
-    )
-    assert proc.returncode not in ALLOWED_EXIT_CODES
+    result = run_python(["-c", "input('name? ')"], isolated_home)
+    assert result.returncode not in ALLOWED_EXIT_CODES
 
 
 def test_version_json_shape(isolated_home: dict[str, str]) -> None:

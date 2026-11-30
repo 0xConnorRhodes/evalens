@@ -86,7 +86,9 @@ def extract_pages(body: bytes) -> list[str]:
     except DatasheetError:
         raise
     except Exception as exc:
-        raise DatasheetError(f"PDF page text does not extract: {type(exc).__name__}: {exc}") from exc
+        raise DatasheetError(
+            f"PDF page text does not extract: {type(exc).__name__}: {exc}"
+        ) from exc
     finally:
         pdf.close()
 
@@ -187,7 +189,9 @@ def fetch_and_cache(
     return FetchOutcome(record, True, scanned)
 
 
-def record_manual(conn: db.Connection, body: bytes, datasheets_dir: Path, manufacturer: str) -> Datasheet:
+def record_manual(
+    conn: db.Connection, body: bytes, datasheets_dir: Path, manufacturer: str
+) -> Datasheet:
     """Record a PDF a human supplied (no URL): the review upload path's storage half."""
     pages = extract_pages(body)
     sha256 = hashlib.sha256(body).hexdigest()
@@ -272,7 +276,9 @@ def prune(conn: db.Connection, datasheets_dir: Path, *, dry_run: bool = False) -
                 conn.execute("DELETE FROM datasheet WHERE id = ?", (r["id"],))
             kept = {
                 str(r[0])
-                for r in conn.execute("SELECT local_path FROM datasheet WHERE local_path IS NOT NULL")
+                for r in conn.execute(
+                    "SELECT local_path FROM datasheet WHERE local_path IS NOT NULL"
+                )
             }
             for rel in doomed_paths:
                 if rel in kept:

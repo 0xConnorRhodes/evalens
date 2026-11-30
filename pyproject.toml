@@ -95,6 +95,10 @@ strict = true
 module = ["openpyxl", "openpyxl.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- import-linter
 [tool.importlinter]
 root_package = "camdb"

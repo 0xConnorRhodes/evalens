@@ -9,3 +9,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - M0: repository skeleton (package layers, tooling, CI) and the Claude
   Agent SDK spike.
+- M1: the store. SQLite schema v9 as numbered migrations applied on
+  open (backup first, refusal of newer databases), the field registry,
+  and packaged manufacturer seeds.

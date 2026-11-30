@@ -79,23 +79,32 @@ The spec is the contract; this file is only the progress record.
   py3.13 test job, which was cancelled by the workflow
   cancel-in-progress concurrency when the next push to main
   landed minutes later; the newest main run is green.
-- M4 datasheet cache and research agent: enqueued through the
-  dev session queue 2026-11-30 (entry sess-c1dc22145434, branch
-  t3/m4-datasheets-agent, Muse Coding; the first launch failed
-  instantly at provider start, a malformed first reply from the
-  model bridge, not quota, and the queue retry closed that
-  record and re-enqueued the milestone as sess-f130771813c9). The brief forbids live
-  Claude-runner runs (they spend the owner Claude credits) and
-  assigns the session a five-camera Pi-runner proof instead; the
-  Claude-login acceptance run stays with the orchestrator, gated
-  on the owner go-ahead. Applies the
-  M0 spike answers in docs/spike-auth.md and the verified recipes
-  in docs/spec/research.md. Scope includes the Pi runner
-  (directed by the owner 2026-11-30): a debug-only AgentRunner
-  implementation that drives any model from the host's Pi catalog
-  through the same tools, so pipeline and eval testing do not
-  spend Claude credits; Claude stays the default and the only
-  supported route for real research. Spec:
+- M4 datasheet cache and research agent: landed on main and
+  tagged m4, 2026-11-30 (branch t3/m4-datasheets-agent, kept).
+  Built through the dev session queue (entries sess-c1dc22145434
+  and sess-f130771813c9; the first launch failed instantly at
+  provider start, a malformed first reply from the model bridge,
+  not quota). Delivered: the Fetcher with honest-first and
+  impersonation fallback, SSRF guard, per-domain rate limit, and
+  Wayback fallback; the datasheet cache with pypdfium2 page-text
+  extraction, scanned-PDF detection, and `camdb datasheet prune`;
+  the agent package (tools, orchestrator, fake runner, Claude SDK
+  runner applying the M0 spike answers, and the Pi runner). Full
+  suite at landing: 985 passed. The brief forbade live
+  Claude-runner runs (they spend the owner Claude credits), so
+  acceptance here is the five-camera Pi-runner proof: five
+  synthetic Acme cameras researched through `camdb research run
+  --runner pi --pi-model muse/muse-coding`, both runs recorded
+  with model muse/muse-coding and auth_route pi, every
+  resolution_mp change carrying a verbatim quote with
+  quote_verified true, all five cameras left in the review queue.
+  The Claude-login acceptance run stays with the orchestrator,
+  gated on the owner go-ahead. The Pi runner (directed by the
+  owner 2026-11-30) is a debug-only AgentRunner implementation
+  that drives any model from the host's Pi catalog through the
+  same tools via a generated Pi extension whose tools shell out
+  to `camdb.agent.pi_tool_host`; Claude stays the default and the
+  only supported route for real research. Spec:
   docs/spec/research.md, "Pi runner".
 - M5 knowledge files, Verkada catalog function, eval set: not
   started. Populates `msrp_usd` (the M3 equivalents column reads

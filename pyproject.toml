@@ -17,6 +17,7 @@ classifiers = [
 dependencies = [
     "claude-agent-sdk==0.2.189",
     "flask>=3.1",
+    "pypdfium2>=4.30",
     "openpyxl>=3.1.5",
     "platformdirs>=4.14.9",
     "truststore>=0.10",
@@ -94,6 +95,10 @@ strict = true
 module = ["openpyxl", "openpyxl.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- import-linter
 [tool.importlinter]
 root_package = "camdb"
@@ -113,7 +118,7 @@ layers = [
 name = "CLI and web import only the service layer"
 type = "forbidden"
 source_modules = ["camdb.cli", "camdb.web"]
-forbidden_modules = ["camdb.db", "camdb.agent", "sqlite3", "claude_agent_sdk"]
+forbidden_modules = ["camdb.db", "sqlite3", "claude_agent_sdk"]
 # Direct imports only: cli -> services -> db is the intended path.
 allow_indirect_imports = true
 

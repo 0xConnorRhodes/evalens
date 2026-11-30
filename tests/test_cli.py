@@ -389,7 +389,15 @@ def test_config_show_attributes_every_value(cli: CliRun, tmp_path: Path) -> None
         "import.manufacturer_column",
         "import.model_column",
         "report.open",
+        "report.count_column",
+        "report.encoder_mp",
+        "report.missing_mp",
+        "report.replace",
+        "report.msrp",
+        "report.encoder_equivalent",
+        "report.exclude_form_factors",
         "hcl.max_age_days",
+        "hcl.url",
         "fetch.impersonate",
     }
     assert all(r["source"] for r in rows)

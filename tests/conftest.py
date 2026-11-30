@@ -8,6 +8,11 @@ import pytest
 
 from camdb import db
 
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+#: Tests never touch the network: the HCL page comes from a saved synthetic fixture.
+HCL_FIXTURE = FIXTURES / "hcl_page.html"
+HCL_URL = HCL_FIXTURE.as_uri()
+
 
 def isolated_env(home: Path) -> dict[str, str]:
     """Environment for a child process whose config/data dirs live under ``home``."""
@@ -28,6 +33,7 @@ def isolated_env(home: Path) -> dict[str, str]:
         COLUMNS="120",
         # Explicit on every platform: platformdirs ignores XDG on Windows.
         CAMDB_DATA_DIR=str(home / ".local" / "share" / "camdb"),
+        CAMDB_HCL_URL=HCL_URL,
     )
     return env
 
@@ -88,6 +94,7 @@ class CliRun:
         monkeypatch.setenv("XDG_DATA_HOME", str(self.home / ".local" / "share"))
         monkeypatch.setenv("NO_COLOR", "1")
         monkeypatch.setenv("COLUMNS", "200")
+        monkeypatch.setenv("CAMDB_HCL_URL", HCL_URL)
         monkeypatch.chdir(self.cwd)
         # platformdirs ignores HOME/XDG on Windows (it asks the shell API), so pin
         # the two directories camdb uses to this test's tree on every platform.

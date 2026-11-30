@@ -1,0 +1,80 @@
+{
+  "sheets": [
+    {
+      "title": "CC Cameras",
+      "header": {
+        "A1": "Manufacturer",
+        "B1": "Model",
+        "C1": "Count",
+        "D1": "Resolution",
+        "E1": "Environment",
+        "F1": "Form Factor",
+        "G1": "Stream Count",
+        "H1": "Stream Units",
+        "I1": "Total Streams",
+        "J1": "Datasheet",
+        "K1": "Research",
+        "M1": "CC Bom"
+      },
+      "labels": {
+        "M2": "Camera Licenses",
+        "M3": "CC500-8TB",
+        "M4": "Leftover Stream Units"
+      },
+      "rows": 6,
+      "merged": [],
+      "dropdowns": [],
+      "link_columns": [
+        "J"
+      ],
+      "fixed_widths": {}
+    },
+    {
+      "title": "Verkada Equivalents",
+      "header": {
+        "A1": "Manufacturer",
+        "B1": "Model",
+        "C1": "Count",
+        "D1": "Resolution",
+        "E1": "Environment",
+        "F1": "Form Factor",
+        "G1": "Verkada Equivalent",
+        "H1": "Verkada MSRP (USD)",
+        "I1": "Research",
+        "K1": "Verkada Model",
+        "L1": "Count",
+        "M1": "MSRP (USD)"
+      },
+      "labels": {},
+      "rows": 3,
+      "merged": [],
+      "dropdowns": [],
+      "link_columns": [],
+      "fixed_widths": {}
+    },
+    {
+      "title": "Assumptions",
+      "header": {
+        "A1": "Setting",
+        "B1": "Value",
+        "C1": "Source"
+      },
+      "labels": {
+        "A2": "report",
+        "A3": "input",
+        "A4": "counting",
+        "A5": "hcl",
+        "A6": "rows read",
+        "A7": "cameras on rows with no model",
+        "A8": "unmatched rows",
+        "A9": "unresearched models",
+        "A10": "generated"
+      },
+      "rows": 10,
+      "merged": [],
+      "dropdowns": [],
+      "link_columns": [],
+      "fixed_widths": {}
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 stdout carries data; stderr carries progress and logs. Exit codes: 0 ok,
 1 runtime failure, 2 usage or config error, 3 completed with unmatched rows
-under ``--strict`` (reports, M3).
+under ``--strict`` (reports).
 """
 
 import json
@@ -12,7 +12,18 @@ from typing import Annotated
 
 import typer
 
-from camdb.cli import camera, config_cmd, db_cmd, doctor, manufacturer, research, review, transfer
+from camdb.cli import (
+    camera,
+    config_cmd,
+    db_cmd,
+    doctor,
+    hcl_cmd,
+    manufacturer,
+    report,
+    research,
+    review,
+    transfer,
+)
 from camdb.cli._core import STATE
 from camdb.services import system
 
@@ -59,6 +70,8 @@ app.add_typer(research.app, name="research")
 app.add_typer(review.app, name="review")
 app.add_typer(config_cmd.app, name="config")
 app.add_typer(db_cmd.app, name="db")
+app.add_typer(report.app, name="report")
+app.add_typer(hcl_cmd.app, name="hcl")
 
 
 def main() -> None:

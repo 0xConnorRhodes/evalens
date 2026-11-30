@@ -95,31 +95,45 @@ class Converter:
         return self.datasheets.setdefault(url, len(self.datasheets) + 1)
 
     def fields(self, doc: dict, kind: str) -> tuple[dict, list[str]]:
+        """Registry values for one old document, plus what was left out.
+
+        Each item left out is ``(field, why)``: ``field`` is the registry field to
+        queue for research (the value exists in the old data but has no registry
+        value), or ``None`` for old fields with no registry counterpart.
+        """
         out: dict[str, object] = {}
-        dropped: list[str] = []
+        dropped: list[tuple[str | None, str]] = []
         res = doc.get("resolution")
-        if isinstance(res, dict) and isinstance(res.get("megapixels"), int | float):
-            if res["megapixels"] > 0:
-                out["resolution_mp"] = float(res["megapixels"])
+        if (
+            isinstance(res, dict)
+            and isinstance(res.get("megapixels"), int | float)
+            and res["megapixels"] > 0
+        ):
+            out["resolution_mp"] = float(res["megapixels"])
         ff = doc.get("form_factor")
         lenses = None
         if isinstance(ff, str) and ff.strip():
             mapped = FORM_FACTORS.get(ff.strip().lower())
             if mapped is None:
-                dropped.append(f"form_factor {ff!r}")
+                # No lookup value for it (schema.md): the field stays unknown and is
+                # queued for research, whatever the old status says.
+                dropped.append(("form_factor", f"form_factor {ff!r} has no lookup value"))
             else:
                 out["form_factor"], lenses = mapped
         env = doc.get("environment")
         if env in ("indoor", "outdoor", "both"):
             out["environment"] = env
         channel = doc.get("channel")
-        if isinstance(channel, dict) and isinstance(channel.get("count"), int) and channel["count"] < 1:
-            dropped.append(f"channel count {channel['count']}")
-        if isinstance(channel, dict) and isinstance(channel.get("count"), int) and channel["count"] >= 1:
-            out["channel_count"] = channel["count"]
-            out["channel_status"] = (
-                channel.get("status") if channel.get("status") in ("inferred", "verified") else "inferred"
-            )
+        if isinstance(channel, dict) and isinstance(channel.get("count"), int):
+            if channel["count"] < 1:
+                dropped.append(("channel_count", f"channel count {channel['count']}"))
+            else:
+                out["channel_count"] = channel["count"]
+                out["channel_status"] = (
+                    channel.get("status")
+                    if channel.get("status") in ("inferred", "verified")
+                    else "inferred"
+                )
         elif kind == "verkada" and isinstance(doc.get("lens_count"), int):
             out["channel_count"] = doc["lens_count"]
             out["channel_status"] = "inferred"
@@ -132,7 +146,7 @@ class Converter:
             if status in ("supported", "unsupported", "unspecified"):
                 out["onvif_status"] = status
             elif status is not None:
-                dropped.append(f"onvif status {status!r}")
+                dropped.append(("onvif_status", f"onvif status {status!r}"))
             profiles = [p for p in onvif.get("profiles") or [] if isinstance(p, str)]
             if profiles:
                 out["onvif_profiles"] = sorted({p.strip().upper() for p in profiles})
@@ -154,10 +168,18 @@ class Converter:
         notes = [str(doc[k]).strip() for k in ("notes", "note") if isinstance(doc.get(k), str)]
         if notes:
             out["notes"] = "\n".join(n for n in notes if n)
-        for k in ("dates", "is_camera", "datasheets", "resolution_per_sensor", "optical_zoom",
-                  "credentials_supported", "channels", "resolution_mp"):
+        for k in (
+            "dates",
+            "is_camera",
+            "datasheets",
+            "resolution_per_sensor",
+            "optical_zoom",
+            "credentials_supported",
+            "channels",
+            "resolution_mp",
+        ):
             if k in doc:
-                dropped.append(k)
+                dropped.append((None, k))
         return out, dropped
 
     def camera(self, doc: dict, kind: str) -> None:
@@ -170,8 +192,18 @@ class Converter:
             return
         mfr = self.manufacturer(mfr_key, kind)
         values, dropped = self.fields(doc, kind)
-        for d in dropped:
-            self.notes.append(f"dropped {d.split(' ')[0]}")
+        for field, why in dropped:
+            self.notes.append(f"dropped {why}")
+            if field is not None:
+                self.requests.append(
+                    {
+                        "type": "research_request",
+                        "manufacturer": mfr,
+                        "model": model.strip(),
+                        "field": field,
+                        "note": f"converted value not usable: {why}",
+                    }
+                )
         aliases: list[str] = []
         for alias in doc.get("also_matches") or []:
             aliases += [p.strip() for p in str(alias).split("/") if p.strip()]
@@ -190,8 +222,13 @@ class Converter:
             field = FIELD_NAMES.get(str(name))
             if field is not None:
                 self.requests.append(
-                    {"type": "research_request", "manufacturer": mfr, "model": model.strip(),
-                     "field": field, "note": None}
+                    {
+                        "type": "research_request",
+                        "manufacturer": mfr,
+                        "model": model.strip(),
+                        "field": field,
+                        "note": None,
+                    }
                 )
 
     def lines(self) -> list[str]:

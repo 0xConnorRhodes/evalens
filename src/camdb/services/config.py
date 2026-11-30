@@ -15,7 +15,7 @@ from typing import Literal
 
 from camdb.services.errors import UsageError
 
-Kind = Literal["path", "str", "choice", "list", "bool", "int"]
+Kind = Literal["path", "str", "choice", "list", "bool", "int", "float"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +25,7 @@ class Setting:
     default: object
     help: str
     choices: tuple[str, ...] = ()
+    optional: bool = False  # a None default means "unset" rather than "missing"
 
     @property
     def env(self) -> str:
@@ -71,9 +72,59 @@ SETTINGS: dict[str, Setting] = {
             "Spreadsheet column holding the model (or manufacturer and model combined);"
             " empty means auto-detect.",
         ),
-        Setting("report.open", "bool", False, "Open reports after writing them (from M3)."),
+        Setting("report.open", "bool", False, "Open reports after writing them."),
         Setting(
-            "hcl.max_age_days", "int", 7, "Reports re-sync the HCL when older than this (from M3)."
+            "report.count_column",
+            "str",
+            "",
+            "Quantity column (header or 1-based number); empty means one camera per row.",
+        ),
+        Setting(
+            "report.encoder_mp",
+            "float",
+            None,
+            "Megapixels assumed for every encoder channel in bom (--encoder-mp).",
+            optional=True,
+        ),
+        Setting(
+            "report.missing_mp",
+            "float",
+            None,
+            "Megapixels assumed for rows with no model in bom; unset leaves them out"
+            " (--missing-mp).",
+            optional=True,
+        ),
+        Setting(
+            "report.replace",
+            "list",
+            [],
+            "Manufacturers bom replaces with Verkada equivalents, or all (--replace).",
+        ),
+        Setting(
+            "report.msrp",
+            "bool",
+            True,
+            "Show the Verkada MSRP column on equivalents sheets (--msrp / --no-msrp).",
+        ),
+        Setting(
+            "report.encoder_equivalent",
+            "str",
+            "",
+            "Verkada model bom --replace uses for each encoder; empty matches encoders"
+            " like any camera.",
+        ),
+        Setting(
+            "report.exclude_form_factors",
+            "list",
+            ["speaker"],
+            "Form factors bom leaves off the Command Connector sheet.",
+        ),
+        Setting("hcl.max_age_days", "int", 7, "Reports re-sync the HCL when older than this."),
+        Setting(
+            "hcl.url",
+            "str",
+            "https://www.verkada.com/security-cameras/command-connector/hcl/",
+            "Verkada's public HCL page that `hcl sync` reads.",
         ),
         Setting(
             "fetch.impersonate",
@@ -114,6 +165,12 @@ class Settings:
         if not isinstance(value, Path):
             raise TypeError(f"setting {key} is not a path")
         return value
+
+    def optional_float(self, key: str) -> float | None:
+        value = self.values[key].value
+        if value is None or isinstance(value, float):
+            return value
+        raise TypeError(f"setting {key} is not a number")
 
     def str_list(self, key: str) -> list[str]:
         value = self.values[key].value
@@ -173,6 +230,20 @@ def coerce(setting: Setting, raw: object, origin: str, base: Path | None = None)
         if isinstance(raw, str) and raw.strip().lower() in ("0", "false", "no", "off"):
             return False
         raise _error(origin, setting.key, "true or false", raw)
+    if k == "float":
+        if isinstance(raw, bool):
+            raise _error(origin, setting.key, "a number", raw)
+        if isinstance(raw, int | float) and math.isfinite(raw):
+            return float(raw)
+        if isinstance(raw, str):
+            try:
+                value = float(raw.strip())
+            except ValueError:
+                pass
+            else:
+                if math.isfinite(value):
+                    return value
+        raise _error(origin, setting.key, "a number", raw)
     # int
     if isinstance(raw, bool):
         raise _error(origin, setting.key, "a whole number", raw)
@@ -241,6 +312,9 @@ def resolve(
             default = (defaults or {}).get(key, setting.default)
             if key == "datasheets_dir" and default is None and "data_dir" in values:
                 default = Path(str(values["data_dir"].value)) / "datasheets"
+            if default is None and setting.optional:
+                values[key] = Value(key, None, "default")
+                continue
             if default is None:
                 raise UsageError(f"no default for setting {key!r}")
             if setting.kind == "path" and not isinstance(default, Path):
@@ -264,7 +338,7 @@ def set_in(data: Mapping[str, object], key: str, raw: str | None) -> dict[str, o
             flat[key] = [p.strip() for p in raw.split(",") if p.strip()]
         elif setting.kind == "bool":
             flat[key] = bool(coerce(setting, raw, "value"))
-        elif setting.kind == "int":
+        elif setting.kind in ("int", "float"):
             flat[key] = coerce(setting, raw, "value")
         else:
             flat[key] = raw.strip()

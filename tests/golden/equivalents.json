@@ -1,0 +1,50 @@
+{
+  "sheets": [
+    {
+      "title": "Equivalents Report",
+      "header": {
+        "A1": "Manufacturer",
+        "B1": "Model",
+        "C1": "Count",
+        "D1": "Resolution",
+        "E1": "Environment",
+        "F1": "Form Factor",
+        "G1": "Lens Type",
+        "H1": "Verkada Equivalent",
+        "I1": "Verkada Resolution",
+        "J1": "Verkada MSRP (USD)",
+        "K1": "Research"
+      },
+      "labels": {},
+      "rows": 9,
+      "merged": [],
+      "dropdowns": [],
+      "link_columns": [],
+      "fixed_widths": {}
+    },
+    {
+      "title": "Assumptions",
+      "header": {
+        "A1": "Setting",
+        "B1": "Value",
+        "C1": "Source"
+      },
+      "labels": {
+        "A2": "report",
+        "A3": "input",
+        "A4": "counting",
+        "A5": "hcl",
+        "A6": "rows read",
+        "A7": "cameras on rows with no model",
+        "A8": "unmatched rows",
+        "A9": "unresearched models",
+        "A10": "generated"
+      },
+      "rows": 10,
+      "merged": [],
+      "dropdowns": [],
+      "link_columns": [],
+      "fixed_widths": {}
+    }
+  ]
+}

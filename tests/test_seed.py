@@ -18,6 +18,27 @@ THIRD_PARTY = [
     "Vivotek",
     "Sony",
     "Bosch",
+    # HCL spellings (hcl sync resolves through these)
+    "3xLOGIC",
+    "Lorex",
+    "Vicon",
+    "Spot AI",
+    "Synology",
+    "FLIR",
+    "Ubiquiti",
+    "Mitsubishi Electric",
+    "Tyco",
+    "Inaxsys",
+    "Sonitrol",
+    "Costar",
+    "ENS",
+    "Reolink",
+    "Meraki",
+    "Digital Watchdog",
+    "Uniview",
+    "GeoVision",
+    "Interlogix",
+    "Advidia",
 ]
 
 

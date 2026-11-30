@@ -604,7 +604,7 @@ def test_camera_hcl_lists_third_party_cameras_live(conn: Conn) -> None:
         " VALUES (?, 'P1', 'p1', '10.2', 'ok')",
         (_manufacturer_id(conn, "Axis"),),
     )
-    rows = {r["camera_id"]: tuple(r)[4:] for r in conn.execute("SELECT * FROM camera_hcl")}
+    rows = {r["camera_id"]: tuple(r)[4:7] for r in conn.execute("SELECT * FROM camera_hcl")}
     assert rows == {listed: (1, "10.2", "ok"), unlisted: (0, None, None)}
 
 
@@ -615,3 +615,22 @@ def test_camera_hcl_sees_camera_added_after_sync(conn: Conn) -> None:
     )
     cid = _camera(conn, "P9")
     assert conn.execute("SELECT listed FROM camera_hcl WHERE camera_id = ?", (cid,)).fetchone()[0]
+
+
+def test_camera_hcl_matches_a_camera_alias(conn: Conn) -> None:
+    axis = _manufacturer_id(conn, "Axis")
+    conn.execute(
+        "INSERT INTO hcl_entry (manufacturer_id, model, model_key, min_firmware)"
+        " VALUES (?, 'P3346V', 'p3346v', '9.1')",
+        (axis,),
+    )
+    cid = _camera(conn, "P3346")
+    conn.execute(
+        "INSERT INTO camera_alias (camera_id, manufacturer_id, alias, alias_key)"
+        " VALUES (?, ?, 'P3346V', 'p3346v')",
+        (cid, axis),
+    )
+    row = conn.execute(
+        "SELECT listed, min_firmware, hcl_model FROM camera_hcl WHERE camera_id = ?", (cid,)
+    ).fetchone()
+    assert tuple(row) == (1, "9.1", "P3346V")

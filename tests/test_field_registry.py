@@ -113,6 +113,8 @@ SAMPLES = {
     "discontinued_date": "2025-01-15",
     "end_of_support_date": "2030-12",
     "msrp_usd": 899,
+    "latest": "yes",
+    "no_equivalent": 0,
     "notes": " ok ",
 }
 

@@ -81,7 +81,10 @@ The spec is the contract; this file is only the progress record.
   landed minutes later; the newest main run is green.
 - M4 datasheet cache and research agent: enqueued through the
   dev session queue 2026-11-30 (entry sess-c1dc22145434, branch
-  t3/m4-datasheets-agent, Muse Coding). The brief forbids live
+  t3/m4-datasheets-agent, Muse Coding; the first launch failed
+  instantly at provider start, a malformed first reply from the
+  model bridge, not quota, and the queue retry closed that
+  record and re-enqueued the milestone as sess-f130771813c9). The brief forbids live
   Claude-runner runs (they spend the owner Claude credits) and
   assigns the session a five-camera Pi-runner proof instead; the
   Claude-login acceptance run stays with the orchestrator, gated

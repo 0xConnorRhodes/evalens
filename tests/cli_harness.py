@@ -15,10 +15,41 @@ import typer
 
 from camdb.cli import app
 
-#: Extra argv for commands whose bare invocation would be meaningless. The default
-#: for every command is the bare command path, which must succeed or exit 2.
+#: Argv suffixes per command. Every command also runs bare. All must succeed or
+#: exit 2. They run against one shared data dir after SETUP, concurrently, so
+#: they must not depend on each other's effects (each writer has its own target).
+SAMPLE_SHEET = "sample.csv"
+SAMPLE_ROWS = [["Manufacturer", "Model"], ["Axis", "P1"], ["Axis", "P2"], ["Hanwha", "X1"]]
+SETUP: list[list[str]] = [["import", SAMPLE_SHEET], ["manufacturer", "add", "Merge Me"]]
 SMOKE_ARGS: dict[tuple[str, ...], list[list[str]]] = {
-    ("version",): [[], ["--json"]],
+    ("version",): [["--json"]],
+    ("import",): [[SAMPLE_SHEET, "-n"], [SAMPLE_SHEET, "--json"]],
+    ("export",): [["-m", "axis"]],
+    ("doctor",): [["--json"]],
+    ("list",): [["--json"], ["-w", "resolution_mp>1"]],
+    ("camera", "list"): [["--format", "csv"], ["--input", SAMPLE_SHEET]],
+    ("camera", "show"): [["Axis", "P1"], ["Axis", "P1", "--json"]],
+    ("camera", "add"): [["Sony", "NEW-1", "--set", "resolution_mp=2"]],
+    ("camera", "set"): [["Hanwha", "X1", "--set", "notes=checked"]],
+    ("camera", "history"): [["Axis", "P1", "--json"]],
+    ("camera", "undo"): [["Hanwha", "X1"]],
+    ("camera", "rm"): [["Axis", "P2", "-y"]],
+    ("manufacturer", "list"): [["--json"]],
+    ("manufacturer", "add"): [["Zenith"]],
+    ("manufacturer", "alias"): [["Hikvision", "HIK"]],
+    ("manufacturer", "merge"): [["Merge Me", "Axis"]],
+    ("research", "queue"): [["--json"]],
+    ("research", "request"): [["Axis", "P1", "--spec", "rtsp"]],
+    ("research", "clear"): [["-n"]],
+    ("research", "status"): [["--json"]],
+    ("review", "list"): [["--json"]],
+    ("review", "show"): [["Axis", "P1"]],
+    ("review", "approve"): [["Hanwha", "X1"]],
+    ("config", "show"): [["--json"]],
+    ("config", "path"): [["--json"]],
+    ("config", "set"): [["report.open", "false"]],
+    ("db", "backup"): [],
+    ("db", "check"): [["--json"]],
 }
 
 #: Exit codes allowed with stdin closed: success, or a usage error.
@@ -49,11 +80,23 @@ def iter_command_paths() -> Iterator[tuple[str, ...]]:
     yield from walk(root, ())
 
 
-def iter_invocations() -> Iterator[tuple[str, ...]]:
-    """Every argv the no-prompt test runs: the bare group, then each command's smoke args."""
-    yield ()
+def iter_group_paths() -> Iterator[tuple[str, ...]]:
+    """Every command group, e.g. ``("camera",)``."""
+    seen = set()
     for path in iter_command_paths():
-        for extra in SMOKE_ARGS.get(path, [[]]):
+        if len(path) > 1 and path[:-1] not in seen:
+            seen.add(path[:-1])
+            yield path[:-1]
+
+
+def iter_invocations() -> Iterator[tuple[str, ...]]:
+    """Every argv the no-prompt test runs: the root and each group bare, then every
+    command bare and with its smoke args."""
+    yield ()
+    yield from iter_group_paths()
+    for path in iter_command_paths():
+        yield path
+        for extra in SMOKE_ARGS.get(path, []):
             yield (*path, *extra)
 
 
@@ -67,11 +110,17 @@ def _closed_stdin_kwargs() -> dict[str, object]:
     return {"stdin": subprocess.DEVNULL}  # pragma: no cover - Windows best effort
 
 
-def run_python(args: Sequence[str], env: Mapping[str, str], timeout: float = 30.0) -> CliResult:
+def run_python(
+    args: Sequence[str],
+    env: Mapping[str, str],
+    timeout: float = 30.0,
+    cwd: os.PathLike[str] | str | None = None,
+) -> CliResult:
     """Run ``python *args`` as a child with stdin closed."""
     proc = subprocess.run(
         [sys.executable, *args],
         env=dict(env),
+        cwd=cwd,
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -81,7 +130,12 @@ def run_python(args: Sequence[str], env: Mapping[str, str], timeout: float = 30.
     return CliResult(tuple(args), proc.returncode, proc.stdout, proc.stderr)
 
 
-def run_cli(argv: Sequence[str], env: Mapping[str, str], timeout: float = 30.0) -> CliResult:
+def run_cli(
+    argv: Sequence[str],
+    env: Mapping[str, str],
+    timeout: float = 30.0,
+    cwd: os.PathLike[str] | str | None = None,
+) -> CliResult:
     """Run ``camdb *argv`` as a child with stdin closed."""
-    result = run_python(["-m", "camdb", *argv], env, timeout)
+    result = run_python(["-m", "camdb", *argv], env, timeout, cwd)
     return CliResult(tuple(argv), result.returncode, result.stdout, result.stderr)

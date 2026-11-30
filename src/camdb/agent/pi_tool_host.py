@@ -26,6 +26,7 @@ def main() -> int:
     request: dict[str, Any] = json.load(sys.stdin)
     conn = db.open_database(Path(state["db_path"]), notify=lambda _line: None)
     try:
+
         def record(name: str, args: dict[str, Any], result: dict[str, Any]) -> None:
             with db.transaction(conn):
                 conn.execute(
@@ -52,7 +53,7 @@ def main() -> int:
             record=record,
         )
         result = tools.call(str(request["tool"]), dict(request.get("args") or {}))
-        print(json.dumps(result))
+        print(json.dumps(result))  # noqa: T201 - stdout is the tool protocol channel
         return 0
     finally:
         conn.close()

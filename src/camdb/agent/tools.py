@@ -60,13 +60,14 @@ class AgentTools:
 
     def call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         """Dispatch by tool name (the fake runner and the Pi tool host use this)."""
-        method = {
+        methods: dict[str, Callable[..., dict[str, Any]]] = {
             "fetch_datasheet": self.fetch_datasheet,
             "read_datasheet": self.read_datasheet,
             "search_datasheet": self.search_datasheet,
             "set_fields": self.set_fields,
             "finish": self.finish,
-        }.get(name)
+        }
+        method = methods.get(name)
         if method is None:
             return {"error": f"unknown tool {name!r}"}
         return method(**args)
@@ -99,9 +100,7 @@ class AgentTools:
             result["error"] = exc.message
         return self._done("fetch_datasheet", args, result)
 
-    def read_datasheet(
-        self, datasheet_id: int, pages: list[int] | None = None
-    ) -> dict[str, Any]:
+    def read_datasheet(self, datasheet_id: int, pages: list[int] | None = None) -> dict[str, Any]:
         args = {"datasheet_id": datasheet_id, "pages": pages}
         try:
             found = datasheets.read_pages(self.conn, int(datasheet_id), pages)
@@ -136,9 +135,7 @@ class AgentTools:
     def set_fields(self, values: dict[str, Any]) -> dict[str, Any]:
         args = {"values": values}
         if not isinstance(values, dict) or not values:
-            return self._done(
-                "set_fields", args, {"error": "values must be a non-empty object"}
-            )
+            return self._done("set_fields", args, {"error": "values must be a non-empty object"})
         plain: dict[str, object] = {}
         evidence: dict[str, Evidence] = {}
         for name, spec in values.items():
@@ -176,7 +173,8 @@ class AgentTools:
                 )
             verified: dict[str, Evidence] = {}
             for name, ev in evidence.items():
-                assert ev.source_page is not None and ev.source_quote is not None
+                if ev.source_page is None or ev.source_quote is None:
+                    raise ValueError(f"{name}: evidence is missing its page or quote")
                 found = self._verify(ev)
                 verified[name] = Evidence(ev.source_page, ev.source_quote, found)
             changes = cameras.set_fields(

@@ -97,7 +97,7 @@ def preflight(mode: str, *, cli: str | None = None, timeout: float = 30.0) -> Au
             "research.auth is api_key but ANTHROPIC_API_KEY is not set",
             fix="export ANTHROPIC_API_KEY=... or set research.auth to login",
         )
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603 - fixed argv, no shell
         [cli or claude_cli(), "auth", "status"],
         env=env,
         capture_output=True,
@@ -125,7 +125,9 @@ def preflight(mode: str, *, cli: str | None = None, timeout: float = 30.0) -> Au
         who = status.get("email") or ""
         org = status.get("orgName") or ""
         detail = ", ".join(part for part in (str(who), str(org)) if part)
-        return AuthInfo("login", f"Claude login route ({detail})" if detail else "Claude login route")
+        return AuthInfo(
+            "login", f"Claude login route ({detail})" if detail else "Claude login route"
+        )
     if method == "api_key":
         return AuthInfo("api_key", "Claude API key route (ANTHROPIC_API_KEY)")
     if mode == "inherit":
@@ -164,7 +166,7 @@ class ClaudeRunner:
             tool,
         )
 
-        def wrap(name: str, description: str, schema: dict[str, Any]):
+        def wrap(name: str, description: str, schema: dict[str, Any]) -> Any:
             async def handler(args: dict[str, Any]) -> dict[str, Any]:
                 result = tools.call(name, args)
                 return {"content": [{"type": "text", "text": json.dumps(result)}]}
@@ -173,23 +175,49 @@ class ClaudeRunner:
 
         obj = {"type": "object", "properties": {}, "required": []}
         custom = [
-            wrap("fetch_datasheet", "Fetch a datasheet PDF URL into the cache.",
-                 {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}),
-            wrap("read_datasheet", "Read extracted page text of a cached datasheet.",
-                 {"type": "object",
-                  "properties": {"datasheet_id": {"type": "integer"},
-                                 "pages": {"type": "array", "items": {"type": "integer"}}},
-                  "required": ["datasheet_id"]}),
-            wrap("search_datasheet", "Search cached datasheet page text for a string.",
-                 {"type": "object",
-                  "properties": {"query": {"type": "string"}, "datasheet_id": {"type": "integer"}},
-                  "required": ["query"]}),
-            wrap("set_fields", "Record researched fields with page and verbatim quote evidence.",
-                 {"type": "object", "properties": {"values": obj}, "required": ["values"]}),
-            wrap("finish", "End the task: outcome success, partial, or failed, plus a note.",
-                 {"type": "object",
-                  "properties": {"outcome": {"type": "string"}, "note": {"type": "string"}},
-                  "required": ["outcome"]}),
+            wrap(
+                "fetch_datasheet",
+                "Fetch a datasheet PDF URL into the cache.",
+                {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
+            ),
+            wrap(
+                "read_datasheet",
+                "Read extracted page text of a cached datasheet.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "datasheet_id": {"type": "integer"},
+                        "pages": {"type": "array", "items": {"type": "integer"}},
+                    },
+                    "required": ["datasheet_id"],
+                },
+            ),
+            wrap(
+                "search_datasheet",
+                "Search cached datasheet page text for a string.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "datasheet_id": {"type": "integer"},
+                    },
+                    "required": ["query"],
+                },
+            ),
+            wrap(
+                "set_fields",
+                "Record researched fields with page and verbatim quote evidence.",
+                {"type": "object", "properties": {"values": obj}, "required": ["values"]},
+            ),
+            wrap(
+                "finish",
+                "End the task: outcome success, partial, or failed, plus a note.",
+                {
+                    "type": "object",
+                    "properties": {"outcome": {"type": "string"}, "note": {"type": "string"}},
+                    "required": ["outcome"],
+                },
+            ),
         ]
         server = create_sdk_mcp_server("camdb", version="1", tools=custom)
         names = [f"mcp__camdb__{name}" for name in CUSTOM_TOOLS]
@@ -232,7 +260,8 @@ class ClaudeRunner:
                 if "rate_limit" in note.casefold() or "rate limit" in note.casefold():
                     kind = "rate_limit"
                 return AgentResult(
-                    "failed", note,
+                    "failed",
+                    note,
                     turns=getattr(result_message, "num_turns", None),
                     cost_usd=getattr(result_message, "total_cost_usd", None),
                     duration_s=(getattr(result_message, "duration_ms", 0) or 0) / 1000 or None,

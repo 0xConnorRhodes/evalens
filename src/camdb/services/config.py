@@ -59,6 +59,20 @@ SETTINGS: dict[str, Setting] = {
         ),
         Setting("research.model", "str", "sonnet", "Model the research agent uses (from M4)."),
         Setting(
+            "research.runner",
+            "choice",
+            "claude",
+            "Agent runner: claude or pi.",
+            ("claude", "pi"),
+        ),
+        Setting(
+            "research.pi_model",
+            "str",
+            "",
+            "Pi model id for the Pi runner, as <provider>/<model> in the local Pi"
+            " catalog (for example provider/model); required when research.runner is pi.",
+        ),
+        Setting(
             "import.manufacturer_column",
             "str",
             "",

@@ -1,0 +1,128 @@
+[project]
+name = "camdb"
+version = "0.0.0"
+description = "Custom agent harness for research and comparing security cameras."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Connor Rhodes" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
+dependencies = [
+    "claude-agent-sdk==0.2.189",
+    "flask>=3.1",
+    "typer>=0.15",
+]
+
+[project.scripts]
+camdb = "camdb.cli:main"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "mypy>=1.15",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/camdb"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["spike"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "T20", "TID", "PTH", "S"]
+ignore = []
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# No-prompt rule. Ruff cannot ban the input() builtin; the pre-commit
+# "no-input-call" hook and tests/test_rules.py cover it.
+"getpass".msg = "camdb never prompts and never handles credentials."
+# One platform module: OS viewer calls live only in camdb.platform.
+"webbrowser".msg = "Use camdb.platform; OS calls live in exactly one module."
+"os.startfile".msg = "Use camdb.platform; OS calls live in exactly one module."
+# Only camdb.db touches SQLite (also enforced by import-linter).
+"sqlite3".msg = "Only camdb.db imports sqlite3."
+
+[tool.ruff.lint.per-file-ignores]
+"src/camdb/platform.py" = ["TID251"]
+"src/camdb/db/**" = ["TID251"]
+"src/camdb/cli/**" = ["T20"]
+"tests/**" = ["S101", "S603", "TID251"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+files = ["src/camdb"]
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["camdb.services", "camdb.services.*", "camdb.db", "camdb.db.*"]
+strict = true
+
+# ---------------------------------------------------------------- import-linter
+[tool.importlinter]
+root_package = "camdb"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: front ends over agent over services over db"
+type = "layers"
+layers = [
+    "camdb.cli | camdb.web",
+    "camdb.agent",
+    "camdb.services",
+    "camdb.db",
+]
+
+[[tool.importlinter.contracts]]
+name = "CLI and web import only the service layer"
+type = "forbidden"
+source_modules = ["camdb.cli", "camdb.web"]
+forbidden_modules = ["camdb.db", "camdb.agent", "sqlite3", "claude_agent_sdk"]
+# Direct imports only: cli -> services -> db is the intended path.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only camdb.db imports sqlite3"
+type = "forbidden"
+source_modules = ["camdb.services", "camdb.cli", "camdb.web", "camdb.agent", "camdb.platform"]
+forbidden_modules = ["sqlite3"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Services stay free of front-end and SDK imports"
+type = "forbidden"
+source_modules = ["camdb.services", "camdb.db"]
+forbidden_modules = ["typer", "click", "flask", "claude_agent_sdk", "camdb.platform"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "-m", "not live"]
+markers = ["live: needs a real Claude login or network; excluded from CI"]
+
+[tool.coverage.run]
+source = ["camdb"]
+branch = true

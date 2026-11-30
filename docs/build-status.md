@@ -106,8 +106,18 @@ The spec is the contract; this file is only the progress record.
   to `camdb.agent.pi_tool_host`; Claude stays the default and the
   only supported route for real research. Spec:
   docs/spec/research.md, "Pi runner".
-- M5 knowledge files, Verkada catalog function, eval set: not
-  started. Populates `msrp_usd` (the M3 equivalents column reads
+  ACCEPTED (orchestrator acceptance pass, 2026-11-30): the full
+  suite on main was run by the orchestrator (985 passed), CI is
+  green on the m4 tag and the main merge, and config show,
+  research status, datasheet prune -n, and the research run
+  flags were exercised against a scratch database. One
+  acceptance item remains open: the five-camera research run
+  under the owner Claude login, gated on the owner go-ahead
+  because it spends Claude credits.
+- M5 knowledge files, Verkada catalog function, eval set:
+  enqueued through the dev session queue 2026-11-30 (entry
+  sess-45b60b794035, branch t3/m5-knowledge-catalog, Muse
+  Coding). Populates `msrp_usd` (the M3 equivalents column reads
   it; blank until M5).
 - M6 web UI: not started.
 - M7 hardening and publication: not started. The repo flips

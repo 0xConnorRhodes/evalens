@@ -1,5 +1,0 @@
-*.egg-info/
-*.egg
-dist/
-build/
-camdb.toml

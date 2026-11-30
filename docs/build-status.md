@@ -69,7 +69,12 @@ The spec is the contract; this file is only the progress record.
   owner also directed the same day that the dev session queue be
   generalized beyond Forge; once that lands (queue entry
   sess-e7f55a67b7a8), CamDB milestones M4 onward are enqueued
-  through the queue instead of launched directly.
+  through the queue instead of launched directly. The Wonder
+  continuation finished the work the same day: parity run green
+  (969 differences across the 7 report tables, all in named
+  categories in docs/parity.md, 0 unexplained), landed on main
+  at 3e69e8e, tagged `m3`. 940 tests passing at landing; CI green
+  on the main and m3 runs.
 - M4 datasheet cache and research agent: not started. Applies the
   M0 spike answers in docs/spike-auth.md and the verified recipes
   in docs/spec/research.md.

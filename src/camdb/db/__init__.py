@@ -27,7 +27,10 @@ __all__ = [
     "MigrationReport",
     "Row",
     "StoreError",
+    "backup",
+    "foreign_key_check",
     "head_version",
+    "integrity_check",
     "manufacturer_key",
     "model_key",
     "open_database",
@@ -144,3 +147,25 @@ def transaction(conn: Connection) -> Iterator[Connection]:
         raise
     else:
         conn.execute("COMMIT")
+
+
+def backup(conn: Connection, target: Path) -> Path:
+    """Copy the live database to ``target`` with SQLite's online backup API."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    dest = sqlite3.connect(target)
+    try:
+        conn.backup(dest)
+    finally:
+        dest.close()
+    return target
+
+
+def integrity_check(conn: Connection) -> list[str]:
+    """``PRAGMA integrity_check`` problems; empty when the file is sound."""
+    rows = [str(r[0]) for r in conn.execute("PRAGMA integrity_check").fetchall()]
+    return [] if rows == ["ok"] else rows
+
+
+def foreign_key_check(conn: Connection) -> list[tuple[object, ...]]:
+    """``PRAGMA foreign_key_check`` violations as (table, rowid, parent, fk index)."""
+    return [tuple(r) for r in conn.execute("PRAGMA foreign_key_check").fetchall()]

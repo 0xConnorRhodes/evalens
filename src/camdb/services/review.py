@@ -1,0 +1,82 @@
+"""Review primitives: the pending queue, one camera's pending changes, approve.
+
+There is no bulk approval (overview.md): approve takes exactly one camera.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from camdb import db
+from camdb.services import cameras, status
+from camdb.services.cameras import Change
+
+
+@dataclass(frozen=True, slots=True)
+class PendingCamera:
+    camera_id: int
+    manufacturer: str
+    model: str
+    status: str
+    pending: int
+    oldest_change: str
+
+
+@dataclass(frozen=True, slots=True)
+class ApproveResult:
+    camera_id: int
+    manufacturer: str
+    model: str
+    edits: list[Change]
+    approved: int
+    research_cleared: int
+    status: str
+
+
+def pending(conn: db.Connection) -> list[PendingCamera]:
+    rows = conn.execute(
+        "SELECT c.id, c.manufacturer_name, c.model, c.status, count(*) AS n,"
+        " min(f.changed_at) AS oldest"
+        " FROM field_change AS f JOIN camera_v AS c ON c.id = f.camera_id"
+        " WHERE f.reviewed_at IS NULL"
+        " GROUP BY c.id ORDER BY c.manufacturer_name COLLATE NOCASE, c.model_key"
+    ).fetchall()
+    return [
+        PendingCamera(
+            int(r["id"]),
+            str(r["manufacturer_name"]),
+            str(r["model"]),
+            str(r["status"]),
+            int(r["n"]),
+            str(r["oldest"]),
+        )
+        for r in rows
+    ]
+
+
+def changes(conn: db.Connection, camera_id: int) -> list[Change]:
+    """The camera's pending changes, oldest to newest."""
+    return [c for c in cameras.history(conn, camera_id) if c.reviewed_at is None]
+
+
+def approve(
+    conn: db.Connection, camera_id: int, edits: Mapping[str, object] | None = None
+) -> ApproveResult:
+    """Apply ``edits`` as human changes, then mark every pending change reviewed.
+
+    Approval also clears the camera's research requests and marks it audited.
+    """
+    with db.transaction(conn):
+        ref = cameras.get_ref(conn, camera_id)
+        applied = cameras.set_fields_in_tx(conn, camera_id, edits or {}, "human")
+        approved = conn.execute(
+            "UPDATE field_change SET reviewed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
+            " WHERE camera_id = ? AND reviewed_at IS NULL",
+            (camera_id,),
+        ).rowcount
+        cleared = conn.execute(
+            "DELETE FROM research_request WHERE camera_id = ?", (camera_id,)
+        ).rowcount
+        new_status = status.refresh(conn, camera_id, approved=True)
+    return ApproveResult(
+        ref.id, ref.manufacturer, ref.model, applied, approved, cleared, new_status
+    )

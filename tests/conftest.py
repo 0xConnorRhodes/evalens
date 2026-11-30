@@ -26,6 +26,8 @@ def isolated_env(home: Path) -> dict[str, str]:
         XDG_CACHE_HOME=str(home / ".cache"),
         NO_COLOR="1",
         COLUMNS="120",
+        # Explicit on every platform: platformdirs ignores XDG on Windows.
+        CAMDB_DATA_DIR=str(home / ".local" / "share" / "camdb"),
     )
     return env
 
@@ -87,6 +89,18 @@ class CliRun:
         monkeypatch.setenv("NO_COLOR", "1")
         monkeypatch.setenv("COLUMNS", "200")
         monkeypatch.chdir(self.cwd)
+        # platformdirs ignores HOME/XDG on Windows (it asks the shell API), so pin
+        # the two directories camdb uses to this test's tree on every platform.
+        import platformdirs
+
+        def _dir(kind: str):  # type: ignore[no-untyped-def]
+            def resolve(appname: str | None = None, *a: object, **k: object) -> str:
+                return str(self.home / kind / (appname or ""))
+
+            return resolve
+
+        monkeypatch.setattr(platformdirs, "user_config_dir", _dir("config"))
+        monkeypatch.setattr(platformdirs, "user_data_dir", _dir("data"))
         self.runner = CliRunner()
 
     @property

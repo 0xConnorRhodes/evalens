@@ -17,6 +17,8 @@ classifiers = [
 dependencies = [
     "claude-agent-sdk==0.2.189",
     "flask>=3.1",
+    "openpyxl>=3.1.5",
+    "platformdirs>=4.14.9",
     "typer>=0.15",
 ]
 
@@ -80,6 +82,10 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = ["camdb.services", "camdb.services.*", "camdb.db", "camdb.db.*"]
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["openpyxl", "openpyxl.*"]
+ignore_missing_imports = true
 
 # ---------------------------------------------------------------- import-linter
 [tool.importlinter]

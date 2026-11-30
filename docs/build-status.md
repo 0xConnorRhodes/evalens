@@ -36,33 +36,23 @@ The spec is the contract; this file is only the progress record.
   2026-11-30. Tag `m1`. 351 tests passing at acceptance.
 - M2 core services and CLI (no agent): done, accepted 2026-11-30.
   Tag `m2`. 693 tests passing at acceptance.
-- M3 HCL sync, equivalents, reports, parity: session launched
-  2026-11-30 (thread mcp:fa8935bd-fefe-4748-8d97-73d09fb972d7,
-  branch t3/m3-reports), then FAILED on Claude credit exhaustion
-  before landing. Salvage state, verified by Winter: the main
-  implementation is committed in the worktree (b0f1a55, reports,
-  HCL, equivalents, sizing; worktree suite 940 tests passing);
-  the parity tools (tools/parity/) are written but uncommitted;
-  the parity run itself, docs/parity.md, the merge, and the `m3`
-  tag are still owed. Owner directed continuation on GLM 5.4
-  (provider pi, model zai/glm-5.4). First GLM attempt launched
-  2026-11-30 13:45 CST (thread
-  mcp:577c20b6-e28b-4f1b-b67a-24123b94d658) failed immediately,
-  attributed at the time to Z.ai quota exhaustion. Relaunch
-  2026-11-30 14:11 CST (thread
-  mcp:5792aecd-38b3-4b0c-9226-2653e2f75eb0, same title and
-  branch) also FAILED instantly at provider start: run failed
-  about 0.2 s after request, startedAt null, executedModel
-  null, no model executed, and the MCP read exposes no error
-  item. Z.ai quota checked by Winter around this relaunch was
-  NOT exhausted (5-hour TOKENS_LIMIT 18 percent used before
-  launch, 29 percent after; window resets 19:05 CST), so quota
-  exhaustion is not supported as the cause of this second
-  failure; the actual cause is unresolved from the MCP read.
-  No further retry was made, per the relaunch instructions.
-  M3 is still not landed: the parity run, docs/parity.md, the
-  merge, and the `m3` tag are still owed, and M4 has not been
-  launched.
+- M3 HCL sync, equivalents, reports, parity: the original Claude
+  session (thread mcp:fa8935bd-fefe-4748-8d97-73d09fb972d7,
+  branch t3/m3-reports) FAILED on Claude credit exhaustion before
+  landing, leaving the implementation committed at b0f1a55
+  (worktree suite 940 tests passing, verified by Winter) and the
+  parity tools uncommitted (backed up at
+  /home/connor/m3-parity-tools/ on mainframe). The owner directed
+  continuing on GLM 5.4. Two relaunches onto the existing
+  t3/m3-reports branch failed instantly at provider start (not a
+  quota problem: the Z.ai window read 18-29% used; a probe
+  session on a fresh branch completed normally). Working recipe:
+  launch on a FRESH branch and have the session merge the old
+  branch in. The continuation is running on GLM 5.4 (thread
+  mcp:b6ee2d8a-9ed4-4f89-bec0-3ab70a1df329, branch
+  t3/m3-parity-finish): it merged t3/m3-reports cleanly and is
+  doing the parity run, docs/parity.md, and the landing (merge
+  to main, tag `m3`).
 - M4 datasheet cache and research agent: not started. Applies the
   M0 spike answers in docs/spike-auth.md and the verified recipes
   in docs/spec/research.md.

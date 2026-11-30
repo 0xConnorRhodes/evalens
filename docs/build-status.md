@@ -69,15 +69,16 @@ The spec is the contract; this file is only the progress record.
   owner also directed the same day that the dev session queue be
   generalized beyond Forge; once that lands (queue entry
   sess-e7f55a67b7a8), CamDB milestones M4 onward are enqueued
-  through the queue instead of launched directly. The Wonder
-  continuation finished the work the same day: parity run green
-  (969 differences across the 7 report tables, all in named
-  categories in docs/parity.md, 0 unexplained), landed on main
-  at 3e69e8e, tagged `m3`. 940 tests passing at landing; CI green
-  on the main and m3 runs.
+  through the queue instead of launched directly.
 - M4 datasheet cache and research agent: not started. Applies the
   M0 spike answers in docs/spike-auth.md and the verified recipes
-  in docs/spec/research.md.
+  in docs/spec/research.md. Scope includes the Pi runner
+  (directed by the owner 2026-11-30): a debug-only AgentRunner
+  implementation that drives any model from the host's Pi catalog
+  through the same tools, so pipeline and eval testing do not
+  spend Claude credits; Claude stays the default and the only
+  supported route for real research. Spec:
+  docs/spec/research.md, "Pi runner".
 - M5 knowledge files, Verkada catalog function, eval set: not
   started. Populates `msrp_usd` (the M3 equivalents column reads
   it; blank until M5).

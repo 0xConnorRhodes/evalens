@@ -177,3 +177,41 @@ an import.
 - `Fetcher` protocol for all network retrieval, with fixture PDFs
   and failure cases (HTML instead of PDF, 403, timeout).
 - One opt-in live test (`pytest -m live`), excluded from CI.
+
+## Pi runner (debug and testing only)
+
+A third `AgentRunner` implementation, the Pi runner, exists so
+the research pipeline can be exercised against a real model
+without spending Claude credits. The Claude runner (Agent SDK)
+remains the default and the only supported route for real
+research; the Pi runner changes nothing about it.
+
+- Selection: config `research.runner = claude | pi` (default
+  `claude`), with a per-run override on the research commands.
+  `research.pi_model` names the model in the form the user's
+  local Pi install uses (`<provider>/<model>`, for example
+  `muse/muse-coding` or `zai/glm-5.4`). Any model in the local
+  Pi catalog must work; no model is hardcoded or special-cased.
+- Same contract as the Claude runner: the same task package
+  (procedure prompt, registry-generated field guidance,
+  manufacturer knowledge), the same tool surface
+  (`fetch_datasheet`, `read_datasheet`, `search_datasheet`,
+  `set_fields` with page and quote per value, `finish`), and the
+  same `research_run` / `research_run_item` recording, with the
+  Pi model id recorded as the run's model and the auth route
+  recorded as `pi`. The tool implementations stay single Python
+  implementations behind the seam, shared by every runner. Web
+  search and fetch map to whatever the local Pi setup provides,
+  and the run records what was used.
+- Mechanism: the build verifies against the local Pi install how
+  a headless Pi run exposes custom tools (extension or MCP) and
+  documents the choice in the repo. The shim is a driver around
+  the Pi process, not a second agent implementation.
+- Guardrails: selecting the Pi runner prints a clear line that
+  it is a debug runner, not the supported Claude route, naming
+  the model about to run. The eval set may run on it for pipeline
+  testing, but the accuracy bar in the definition of done is
+  judged on the Claude runner. A Pi run consumes no Claude
+  credits unless the chosen Pi model itself routes through
+  Claude, which is the user's explicit choice and is printed
+  before the run starts.

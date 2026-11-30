@@ -85,11 +85,17 @@ every difference is either fixed or documented in
 
 The Fetcher, the datasheet cache with page-text extraction, the
 agent tools, the orchestrator, the fake AgentRunner, then the
-real SDK behind the seam (applying the M0 spike's answers).
-Acceptance: the fake-agent suite passes; a real research run on
-five cameras under the host's Claude login completes, with route
-printed, evidence quotes recorded and verified, and per-camera
-cost on the run items.
+real SDK behind the seam (applying the M0 spike's answers), and
+the Pi runner (docs/spec/research.md, "Pi runner"): a debug-only
+AgentRunner implementation driving any model from the host's Pi
+catalog through the same tools and task package. Acceptance:
+the fake-agent suite passes; a real research run on five cameras
+under the host's Claude login completes, with route printed,
+evidence quotes recorded and verified, and per-camera cost on
+the run items; and a run on the same five cameras through the
+Pi runner with a named Pi model completes through the same
+pipeline, with evidence verified and the run's model and route
+recorded as the Pi model and `pi`.
 
 ## M5: knowledge
 

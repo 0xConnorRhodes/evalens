@@ -1,10 +1,19 @@
-"""Typer CLI. Imports only camdb.services. Never prompts."""
+"""Typer CLI. Imports only camdb.services. Never prompts.
+
+stdout carries data; stderr carries progress and logs. Exit codes: 0 ok,
+1 runtime failure, 2 usage or config error, 3 completed with unmatched rows
+under ``--strict`` (reports, M3).
+"""
 
 import json
 from dataclasses import asdict
+from pathlib import Path
+from typing import Annotated
 
 import typer
 
+from camdb.cli import camera, config_cmd, db_cmd, doctor, manufacturer, research, review, transfer
+from camdb.cli._core import STATE
 from camdb.services import system
 
 app = typer.Typer(
@@ -16,8 +25,18 @@ app = typer.Typer(
 
 
 @app.callback()
-def _root() -> None:
+def _root(
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", metavar="PATH", help="Data directory (setting data_dir)."),
+    ] = None,
+    verbose: Annotated[
+        bool, typer.Option("-v", "--verbose", help="Print tracebacks of unexpected errors.")
+    ] = False,
+) -> None:
     """Camera spec database."""
+    STATE.data_dir_flag = data_dir
+    STATE.verbose = verbose
 
 
 @app.command()
@@ -28,6 +47,18 @@ def version(as_json: bool = typer.Option(False, "--json", help="Print JSON.")) -
         print(json.dumps(asdict(info)))
     else:
         print(f"camdb {info.camdb} (sqlite {info.sqlite})")
+
+
+app.command("import")(transfer.import_cmd)
+app.command("export")(transfer.export_cmd)
+app.command("doctor")(doctor.doctor_cmd)
+app.command("list", help="Alias of `camdb camera list`.")(camera.list_cmd)
+app.add_typer(camera.app, name="camera")
+app.add_typer(manufacturer.app, name="manufacturer")
+app.add_typer(research.app, name="research")
+app.add_typer(review.app, name="review")
+app.add_typer(config_cmd.app, name="config")
+app.add_typer(db_cmd.app, name="db")
 
 
 def main() -> None:

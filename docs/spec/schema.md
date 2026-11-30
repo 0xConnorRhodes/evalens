@@ -82,6 +82,11 @@ Cameras:
   INTEGER 0/1 (NULL = unknown), `rtsp` INTEGER 0/1, `release_date`,
   `discontinued_date`, `end_of_support_date`, plus columns the field
   registry defines as fields are added.
+- `msrp_usd`: the manufacturer's published list price in USD, a
+  registry field populated for Verkada cameras by the Verkada
+  catalog function (research.md). NULL when no published price is
+  known; a price is never estimated or inferred. It exists for the
+  equivalents sheet (cli.md).
 - Dates are ISO text in one of two shapes, `YYYY-MM-DD` or
   `YYYY-MM` (datasheets often give only a month). A CHECK enforces
   one of the two shapes; text sort orders both correctly. Document

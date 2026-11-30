@@ -136,6 +136,11 @@ an import.
 - The per-camera research then runs through the same orchestrator
   and tools as third-party research, with the Verkada knowledge
   file injected.
+- The Verkada flow also captures each model's MSRP from Verkada's
+  published pricing (their public store and pricing pages), with
+  the same page-and-quote evidence discipline as any other field,
+  and refreshes it on re-research. A model with no published price
+  keeps a NULL `msrp_usd`; prices are never estimated.
 - Acceptance: the owner's test runs this function and compares
   the populated specs for the current Verkada line against the
   old CouchDB Verkada collection; mismatches are defects.

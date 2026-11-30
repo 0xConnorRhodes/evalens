@@ -42,6 +42,12 @@ stdin closed (quality.md).
   and `--replace MFR,...|all` (the rip-and-replace designation:
   those manufacturers' cameras are replaced by their Verkada
   equivalents instead of counted as connector cameras).
+  Equivalents takes `--msrp / --no-msrp` (default `--msrp`): the
+  sheet lists each third-party model, its Verkada equivalent, and
+  that model's MSRP (schema.md); a model with no known price shows
+  a blank. The same flag applies to the equivalents sheet inside
+  the bom report when `--replace` produces one. The web UI
+  exposes the same toggle (parity).
 - `camdb hcl sync | status`.
 - `camdb manufacturer list | add | alias | merge`. `add` takes
   `--kind`.

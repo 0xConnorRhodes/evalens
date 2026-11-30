@@ -70,7 +70,10 @@ nothing the second time.
 HCL sync (embedded-JSON fetch, datasheets.md), equivalents
 matching, the Command Connector sizing math, and the four reports
 over the shared pipeline, including implicit import, the
-Assumptions sheet, and the CCQ form layout. The dev-only
+Assumptions sheet, and the CCQ form layout. The equivalents report
+includes the MSRP column under its `--msrp / --no-msrp` flag
+(blank until M5 populates prices; the column and flag are M3
+deliverables). The dev-only
 CouchDB-to-bundle converter (kept outside the shipped package)
 loads the old data as a bundle through the normal import.
 Acceptance: the parity check. Old tool and new tool run on the
@@ -96,7 +99,9 @@ the Verkada catalog function. Acceptance: every trap-inventory
 item is mapped or explicitly dropped; the eval set runs and
 reports field accuracy at or above the old workflow's accuracy on
 the same cameras, with cost per camera; the owner's Verkada
-verification (research.md) passes against the old CouchDB data.
+verification (research.md) passes against the old CouchDB data,
+and populated MSRP values spot-check correctly against Verkada's
+published prices (the old data has no prices to compare).
 
 ## M6: web UI
 

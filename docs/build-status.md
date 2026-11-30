@@ -70,7 +70,22 @@ The spec is the contract; this file is only the progress record.
   generalized beyond Forge; once that lands (queue entry
   sess-e7f55a67b7a8), CamDB milestones M4 onward are enqueued
   through the queue instead of launched directly.
-- M4 datasheet cache and research agent: not started. Applies the
+  LANDED and ACCEPTED (orchestrator acceptance pass, 2026-11-30):
+  merged to main as 3e69e8e and tagged m3; docs/parity.md records
+  969 differences, all in named intended categories, 0
+  unexplained. The acceptance ran the full suite on main (940
+  passed) and read parity.md in full. The one failed main CI run
+  (46520687751) is explained: every job passed except the macOS
+  py3.13 test job, which was cancelled by the workflow
+  cancel-in-progress concurrency when the next push to main
+  landed minutes later; the newest main run is green.
+- M4 datasheet cache and research agent: enqueued through the
+  dev session queue 2026-11-30 (entry sess-c1dc22145434, branch
+  t3/m4-datasheets-agent, Muse Coding). The brief forbids live
+  Claude-runner runs (they spend the owner Claude credits) and
+  assigns the session a five-camera Pi-runner proof instead; the
+  Claude-login acceptance run stays with the orchestrator, gated
+  on the owner go-ahead. Applies the
   M0 spike answers in docs/spike-auth.md and the verified recipes
   in docs/spec/research.md. Scope includes the Pi runner
   (directed by the owner 2026-11-30): a debug-only AgentRunner

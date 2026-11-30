@@ -16,24 +16,41 @@ Claude Agent SDK (Python), and that CLI owns authentication.
     `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and cloud provider
     variables from the child environment so a stray key cannot
     silently outrank the login and bill the wrong account. Print
-    one line saying what it did.
+    one line saying what it did. (M0 spike, verified: scrubbing is
+    done by setting each variable to an empty string in the SDK
+    options env, because options env can override but not delete;
+    an inherited key otherwise outranks the login and the login is
+    not used as a fallback.)
   - `login`: require the login route; scrub as above.
   - `api_key`: require the key route.
   - `inherit`: scrub nothing. The escape hatch for Bedrock, Vertex,
     and other managed setups.
-- Detection uses only the CLI/SDK surface (for example
-  `claude auth status`), never reading credential or keychain
-  files directly.
+- Detection uses only the CLI/SDK surface, never reading
+  credential or keychain files directly. (M0 spike, verified:
+  preflight is `claude auth status` run under the scrubbed
+  environment; exit 1 means no auth. The route actually taken is
+  confirmed per run from the init message's `apiKeySource`.
+  Authentication failure does not raise: it arrives as a result
+  message with `is_error` set while the subtype still reads
+  "success", so failure checks key on `is_error`.)
 - Before a run starts, print the route and, for a login, the
   account or organization the CLI reports. When no auth exists,
   the message names the exact command to run (`claude` once, sign
   in) and the API key alternative, and nothing else.
 - Isolation: the agent runs with no user Claude Code configuration.
   No `~/.claude` settings, no CLAUDE.md, no personal skills, no
-  hooks, no MCP servers from the user's setup. SDK settings sources
-  set to none, plus an explicit tool allowlist. Every teammate's
+  hooks, no MCP servers from the user's setup. Every teammate's
   research behaves identically regardless of their personal setup.
-  (Each isolation claim is verified in the M0 spike, not assumed.)
+  The verified recipe (M0 spike, docs/spike-auth.md): settings
+  sources set to none, `strict_mcp_config` on (without it the
+  account's claude.ai connectors leak in), skills set to none,
+  auto memory disabled via the child env, a dedicated empty
+  working directory, and the tool allowlist expressed through the
+  SDK's `tools` option, which is the real allowlist; the
+  permission list alone does not restrict anything (verified: with
+  only a permission list set, the model ran shell commands). The
+  tool's own SDK tools are listed in both places, as the spike
+  found they are denied otherwise.
 - Costs on the login route are labeled as API-equivalent
   estimates; no per-seat charge exists there to report.
 - `research.model` is a config value, defaulting to the current

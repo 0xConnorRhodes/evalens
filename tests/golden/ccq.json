@@ -1,0 +1,78 @@
+{
+  "sheets": [
+    {
+      "title": "CCQ Inventory",
+      "header": {
+        "A1": "Manufacturer",
+        "B1": "Model",
+        "D1": "Compatibility",
+        "E1": "Firmware",
+        "G1": "Count",
+        "H1": "Additional Notes"
+      },
+      "labels": {},
+      "rows": 11,
+      "merged": [
+        "B10:C10",
+        "B11:C11",
+        "B1:C1",
+        "B2:C2",
+        "B3:C3",
+        "B4:C4",
+        "B5:C5",
+        "B6:C6",
+        "B7:C7",
+        "B8:C8",
+        "B9:C9",
+        "E10:F10",
+        "E11:F11",
+        "E1:F1",
+        "E2:F2",
+        "E3:F3",
+        "E4:F4",
+        "E5:F5",
+        "E6:F6",
+        "E7:F7",
+        "E8:F8",
+        "E9:F9"
+      ],
+      "dropdowns": [
+        {
+          "formula": "\"Part of the HCL,Validated RTSP Camera in HCL,ONVIF Profile S Conformant,ONVIF support listed. Profile not specified,Unknown\"",
+          "range": "D2:D11"
+        }
+      ],
+      "link_columns": [
+        "H"
+      ],
+      "fixed_widths": {
+        "C": 4.0,
+        "F": 4.0
+      }
+    },
+    {
+      "title": "Assumptions",
+      "header": {
+        "A1": "Setting",
+        "B1": "Value",
+        "C1": "Source"
+      },
+      "labels": {
+        "A2": "report",
+        "A3": "input",
+        "A4": "counting",
+        "A5": "hcl",
+        "A6": "rows read",
+        "A7": "cameras on rows with no model",
+        "A8": "unmatched rows",
+        "A9": "unresearched models",
+        "A10": "generated"
+      },
+      "rows": 10,
+      "merged": [],
+      "dropdowns": [],
+      "link_columns": [],
+      "fixed_widths": {}
+    }
+  ]
+}

@@ -10,9 +10,10 @@ from pathlib import Path
 import pytest
 
 from camdb import db
-from camdb.db import migrate
+from camdb.db import migrate, seed
 
 ALL = migrate.discover()
+SEEDED = len(seed.parse_manufacturers(seed.MANUFACTURERS_SEED.read_bytes()))
 HEAD = len(ALL)
 
 
@@ -146,7 +147,7 @@ def test_data_survives_migration_and_backup_holds_old_state(tmp_path: Path) -> N
 
     conn = _open(path)
     try:
-        row = conn.execute("SELECT model, msrp_usd FROM camera").fetchone()
+        row = conn.execute("SELECT model, latest FROM camera").fetchone()
     finally:
         conn.close()
     assert tuple(row) == ("M1", None)
@@ -157,7 +158,7 @@ def test_data_survives_migration_and_backup_holds_old_state(tmp_path: Path) -> N
         assert old.execute("SELECT model FROM camera").fetchone() == ("M1",)
     finally:
         old.close()
-    assert "msrp_usd" not in cols
+    assert "latest" not in cols
 
 
 def test_backup_dir_is_configurable(tmp_path: Path) -> None:
@@ -299,7 +300,7 @@ def test_concurrent_openers_migrate_once(tmp_path: Path, start: int) -> None:
     conn = sqlite3.connect(path)
     try:
         assert conn.execute("SELECT count(*) FROM schema_migration").fetchone() == (HEAD,)
-        assert conn.execute("SELECT count(*) FROM manufacturer").fetchone() == (10,)
+        assert conn.execute("SELECT count(*) FROM manufacturer").fetchone() == (SEEDED,)
     finally:
         conn.close()
 

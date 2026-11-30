@@ -62,16 +62,23 @@ function callHost(tool: string, args: unknown): Promise<string> {
 
 export default function (pi: any) {
   const defs: Array<[string, string, any]> = [
-    ["fetch_datasheet", "Fetch a datasheet PDF URL into the cache and record it for this camera.",
+    ["fetch_datasheet",
+     "Fetch a datasheet PDF URL into the cache and record it for this camera.",
      { type: "object", properties: { url: { type: "string" } }, required: ["url"] }],
     ["read_datasheet", "Read extracted page text of a cached datasheet.",
-     { type: "object", properties: { datasheet_id: { type: "integer" }, pages: { type: "array", items: { type: "integer" } } }, required: ["datasheet_id"] }],
+     { type: "object", properties: { datasheet_id: { type: "integer" },
+       pages: { type: "array", items: { type: "integer" } } },
+      required: ["datasheet_id"] }],
     ["search_datasheet", "Search cached datasheet page text for a string.",
-     { type: "object", properties: { query: { type: "string" }, datasheet_id: { type: "integer" } }, required: ["query"] }],
-    ["set_fields", "Record researched fields. Each value (except datasheet) is an object {value, page, quote} with a verbatim quote from that datasheet page.",
+     { type: "object", properties: { query: { type: "string" },
+       datasheet_id: { type: "integer" } }, required: ["query"] }],
+    ["set_fields",
+     "Record researched fields. Each value (except datasheet) is an object "
+     + "{value, page, quote} with a verbatim quote from that datasheet page.",
      { type: "object", properties: { values: { type: "object" } }, required: ["values"] }],
-    ["finish", "End the task with outcome success, partial, or failed and a note.",
-     { type: "object", properties: { outcome: { type: "string" }, note: { type: "string" } }, required: ["outcome"] }],
+    ["finish", "End the task: outcome success, partial, or failed, plus a note.",
+     { type: "object", properties: { outcome: { type: "string" },
+       note: { type: "string" } }, required: ["outcome"] }],
   ];
   for (const [name, description, parameters] of defs) {
     pi.registerTool({
@@ -92,7 +99,9 @@ export default function (pi: any) {
 def pi_binary() -> str:
     found = shutil.which("pi")
     if not found:
-        raise UsageError("the Pi runner needs pi on PATH", fix="install Pi, or use research.runner=claude")
+        raise UsageError(
+            "the Pi runner needs pi on PATH", fix="install Pi, or use research.runner=claude"
+        )
     return found
 
 
@@ -103,9 +112,12 @@ def check_model(model: str, *, binary: str | None = None, timeout: float = 60.0)
             f"research.pi_model {model!r} is not in <provider>/<model> form",
             fix="camdb config set research.pi_model muse/muse-coding",
         )
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603 - fixed argv, no shell
         [binary or pi_binary(), "--list-models"],
-        capture_output=True, text=True, timeout=timeout, check=False,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
     provider, _, model_id = model.partition("/")
     for line in proc.stdout.splitlines():
@@ -142,19 +154,31 @@ class PiRunner:
 
     def command(self, extension: Path, prompt: str) -> list[str]:
         return [
-            self.binary, "-p", "--mode", "json",
-            "--model", self.model,
-            "--no-builtin-tools", "--no-skills", "--no-context-files", "--no-mcp",
+            self.binary,
+            "-p",
+            "--mode",
+            "json",
+            "--model",
+            self.model,
+            "--no-builtin-tools",
+            "--no-skills",
+            "--no-context-files",
+            "--no-mcp",
             "--no-session",
-            "-e", str(extension),
-            "--tools", ",".join(TOOL_NAMES),
+            "-e",
+            str(extension),
+            "--tools",
+            ",".join(TOOL_NAMES),
             prompt,
         ]
 
     def run(self, task: AgentTask, tools: AgentTools) -> AgentResult:
         run_id = tools.run_id
         transcript = (
-            self.data_dir / "logs" / "runs" / str(run_id)
+            self.data_dir
+            / "logs"
+            / "runs"
+            / str(run_id)
             / f"{task.manufacturer}-{task.model}.jsonl"
         )
         started = time.monotonic()
@@ -177,19 +201,23 @@ class PiRunner:
             env["CAMDB_PI_STATE"] = str(state_path)
             env["CAMDB_PI_PYTHON"] = sys.executable
             prompt = (
-                task.prompt
-                + f"\n\nBegin now: research {task.manufacturer} {task.model} and call finish when done."
+                task.prompt + f"\n\nBegin now: research {task.manufacturer} {task.model}"
+                " and call finish when done."
             )
-            proc = subprocess.Popen(
+            proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
                 self.command(extension, prompt),
-                cwd=workdir, env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                cwd=workdir,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
             )
             turns = 0
             cost = 0.0
             error_text: str | None = None
             try:
-                assert proc.stdout is not None
+                if proc.stdout is None:  # pragma: no cover - Popen with PIPE sets it
+                    raise RuntimeError("pi process has no stdout pipe")
                 deadline = started + self.timeout_s
                 for line in proc.stdout:
                     if time.monotonic() > deadline:
@@ -223,12 +251,24 @@ class PiRunner:
         if outcome is None:
             if error_text:
                 kind = "rate_limit" if "rate" in error_text.casefold() else None
-                return AgentResult("failed", error_text, turns=turns or None,
-                                   cost_usd=cost or None, duration_s=duration, error=kind)
-            return AgentResult("failed", "pi run ended without a finish call",
-                               turns=turns or None, cost_usd=cost or None, duration_s=duration)
-        return AgentResult(outcome, note, turns=turns or None,
-                           cost_usd=cost or None, duration_s=duration)
+                return AgentResult(
+                    "failed",
+                    error_text,
+                    turns=turns or None,
+                    cost_usd=cost or None,
+                    duration_s=duration,
+                    error=kind,
+                )
+            return AgentResult(
+                "failed",
+                "pi run ended without a finish call",
+                turns=turns or None,
+                cost_usd=cost or None,
+                duration_s=duration,
+            )
+        return AgentResult(
+            outcome, note, turns=turns or None, cost_usd=cost or None, duration_s=duration
+        )
 
     @staticmethod
     def _outcome_from_transcript(transcript: Path) -> tuple[str | None, str]:

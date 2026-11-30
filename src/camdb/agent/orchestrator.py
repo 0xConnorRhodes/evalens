@@ -22,8 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from camdb import db
-from camdb.agent import AgentResult, AgentRunner, AgentTask
-from camdb.agent import knowledge
+from camdb.agent import AgentResult, AgentRunner, AgentTask, knowledge
 from camdb.agent.tools import AgentTools
 from camdb.services import cameras, datasheets, fetching, research, status
 
@@ -113,8 +112,13 @@ class Orchestrator:
                     (run_id, entry.camera_id),
                 )
         self._emit(
-            {"event": "run_started", "run": run_id, "cameras": len(queue),
-             "model": self.runner.model, "auth_route": self.runner.auth_route}
+            {
+                "event": "run_started",
+                "run": run_id,
+                "cameras": len(queue),
+                "model": self.runner.model,
+                "auth_route": self.runner.auth_route,
+            }
         )
         done = failed = skipped = 0
         spent = 0.0
@@ -139,11 +143,18 @@ class Orchestrator:
             if durations:
                 eta = round(sum(durations) / len(durations) * remaining, 1)
             self._emit(
-                {"event": "camera_started", "run": run_id, "camera": entry.camera_id,
-                 "manufacturer": entry.manufacturer, "model": entry.model,
-                 "remaining": remaining, "eta_s": eta,
-                 "projected_cost_usd": round(spent / max(done + failed, 1) * len(queue), 4)
-                 if (done + failed) else None}
+                {
+                    "event": "camera_started",
+                    "run": run_id,
+                    "camera": entry.camera_id,
+                    "manufacturer": entry.manufacturer,
+                    "model": entry.model,
+                    "remaining": remaining,
+                    "eta_s": eta,
+                    "projected_cost_usd": round(spent / max(done + failed, 1) * len(queue), 4)
+                    if (done + failed)
+                    else None,
+                }
             )
             started = time.monotonic()
             outcome = self._work_camera(run_id, entry)
@@ -154,9 +165,14 @@ class Orchestrator:
             elif outcome.state == "failed":
                 failed += 1
             self._emit(
-                {"event": "camera_finished", "run": run_id, "camera": entry.camera_id,
-                 "state": outcome.state, "message": outcome.message,
-                 "cost_usd": outcome.cost_usd}
+                {
+                    "event": "camera_finished",
+                    "run": run_id,
+                    "camera": entry.camera_id,
+                    "state": outcome.state,
+                    "message": outcome.message,
+                    "cost_usd": outcome.cost_usd,
+                }
             )
             if outcome.fatal is not None:
                 run_status = "failed"
@@ -173,11 +189,19 @@ class Orchestrator:
                 (run_status, run_error, run_id),
             )
         self._emit(
-            {"event": "run_finished", "run": run_id, "status": run_status, "done": done,
-             "failed": failed, "skipped": skipped, "cost_usd": round(spent, 4)}
+            {
+                "event": "run_finished",
+                "run": run_id,
+                "status": run_status,
+                "done": done,
+                "failed": failed,
+                "skipped": skipped,
+                "cost_usd": round(spent, 4),
+            }
         )
-        return RunSummary(run_id, run_status, done, failed, skipped, round(spent, 4),
-                          run_error, self._events)
+        return RunSummary(
+            run_id, run_status, done, failed, skipped, round(spent, 4), run_error, self._events
+        )
 
     # ------------------------------------------------------------ one camera
     @dataclass(frozen=True, slots=True)
@@ -270,27 +294,40 @@ class Orchestrator:
             result = AgentResult(
                 "failed", f"{type(exc).__name__}: {exc}", duration_s=time.monotonic() - started
             )
-        duration = result.duration_s if result.duration_s is not None else time.monotonic() - started
+        duration = (
+            result.duration_s if result.duration_s is not None else time.monotonic() - started
+        )
         lines.append(
             json.dumps(
-                {"result": {"outcome": result.outcome, "note": result.note,
-                            "turns": result.turns, "cost_usd": result.cost_usd,
-                            "duration_s": duration, "error": result.error}}
+                {
+                    "result": {
+                        "outcome": result.outcome,
+                        "note": result.note,
+                        "turns": result.turns,
+                        "cost_usd": result.cost_usd,
+                        "duration_s": duration,
+                        "error": result.error,
+                    }
+                }
             )
         )
         # Append: the Pi tool host writes its own tool lines to this file.
         with transcript_path.open("a", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
         if result.error == "rate_limit":
-            self._finish_item_full(run_id, entry.camera_id, "failed", result.note or "rate limit",
-                                   result, duration)
-            return self._Outcome("failed", result.note, result.cost_usd,
-                                 fatal=f"rate limit: {result.note}")
+            self._finish_item_full(
+                run_id, entry.camera_id, "failed", result.note or "rate limit", result, duration
+            )
+            return self._Outcome(
+                "failed", result.note, result.cost_usd, fatal=f"rate limit: {result.note}"
+            )
         if result.error == "auth":
-            self._finish_item_full(run_id, entry.camera_id, "failed", result.note or "auth failed",
-                                   result, duration)
-            return self._Outcome("failed", result.note, result.cost_usd,
-                                 fatal=f"auth: {result.note}")
+            self._finish_item_full(
+                run_id, entry.camera_id, "failed", result.note or "auth failed", result, duration
+            )
+            return self._Outcome(
+                "failed", result.note, result.cost_usd, fatal=f"auth: {result.note}"
+            )
         if result.outcome == "failed":
             self._finish_item_full(run_id, entry.camera_id, "failed", result.note, result, duration)
             self._register_failure(run_id, entry, result.note)
@@ -298,14 +335,13 @@ class Orchestrator:
         # success / partial: the worked fields leave the queue.
         with db.transaction(conn):
             if result.outcome == "success":
-                conn.execute(
-                    "DELETE FROM research_request WHERE camera_id = ?", (entry.camera_id,)
-                )
+                conn.execute("DELETE FROM research_request WHERE camera_id = ?", (entry.camera_id,))
             else:
                 changed = {
                     str(r[0])
                     for r in conn.execute(
-                        "SELECT DISTINCT field FROM field_change WHERE run_id = ? AND camera_id = ?",
+                        "SELECT DISTINCT field FROM field_change"
+                        " WHERE run_id = ? AND camera_id = ?",
                         (run_id, entry.camera_id),
                     )
                 }
@@ -332,7 +368,15 @@ class Orchestrator:
                 "UPDATE research_run_item SET state = ?, message = ?, turns = ?, cost_usd = ?,"
                 " duration_s = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
                 " WHERE run_id = ? AND camera_id = ?",
-                (state, message, result.turns, result.cost_usd, round(duration, 3), run_id, camera_id),
+                (
+                    state,
+                    message,
+                    result.turns,
+                    result.cost_usd,
+                    round(duration, 3),
+                    run_id,
+                    camera_id,
+                ),
             )
             self.conn.execute(
                 "UPDATE research_run SET heartbeat_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"

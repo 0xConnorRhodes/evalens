@@ -1,0 +1,125 @@
+"""M4: the fake AgentRunner through the orchestrator and the real tools.
+
+The scripts run against the same AgentTools implementations the Claude and
+Pi runners use, with a FakeFetcher, so the whole pipeline (queue, pre-steps,
+evidence verification, run recording, review) is exercised with no model
+and no network (docs/spec/research.md, "Eval set and test seams").
+"""
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from camdb.agent.fake import FakeRunner
+from camdb.agent.orchestrator import Orchestrator
+from camdb.services import cameras, fetching, research, review
+from tests.pdf_fixtures import make_pdf
+
+URL = "https://example.com/c100.pdf"
+PDF = make_pdf(["Acme C100 datasheet", "Resolution 8 MP, form factor dome"])
+SET_RES = (
+    "set_fields",
+    {"values": {"resolution_mp": {"value": 8, "page": 2, "quote": "Resolution 8 MP"}}},
+)
+FETCH = ("fetch_datasheet", {"url": URL})
+FINISH_OK = ("finish", {"outcome": "success", "note": "done"})
+
+
+@pytest.fixture
+def cam(conn: sqlite3.Connection) -> int:
+    from camdb.services import manufacturers
+
+    manufacturers.add(conn, "Acme")
+    camera_id = cameras.add(conn, "Acme", "C100", {}).id
+    research.request(conn, [camera_id], ["resolution_mp"])
+    return camera_id
+
+
+def run_orchestrator(conn, tmp_path, runner, fetcher=None, **kw):  # type: ignore[no-untyped-def]
+    orch = Orchestrator(
+        conn,
+        data_dir=tmp_path / "data",
+        datasheets_dir=tmp_path / "data" / "datasheets",
+        fetcher=fetcher if fetcher is not None else fetching.FakeFetcher({URL: PDF}),
+        runner=runner,
+        **kw,
+    )
+    return orch.run()
+
+
+def test_fake_run_success_records_everything(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    runner = FakeRunner({cam: [FETCH, SET_RES, FINISH_OK]})
+    summary = run_orchestrator(conn, tmp_path, runner)
+    assert (summary.status, summary.done, summary.failed) == ("completed", 1, 0)
+    run = research.get_run(conn, summary.run_id)
+    assert run is not None and run.model == "fake" and run.auth_route == "login"
+    assert run.items[0].state == "done" and run.items[0].cost_usd == 0.0
+    assert research.queue(conn) == []  # the worked field left the queue
+    assert cameras.read_values(conn, cam)["resolution_mp"] == 8
+    pending = review.pending(conn)
+    assert [p.camera_id for p in pending] == [cam]  # unreviewed changes wait in review
+    changes = review.changes(conn, cam)
+    agent_changes = [c for c in changes if c.field == "resolution_mp"]
+    assert agent_changes and agent_changes[0].quote_verified is True
+    assert agent_changes[0].source_page == 2
+    transcript = tmp_path / "data" / "logs" / "runs" / str(summary.run_id) / "Acme-C100.jsonl"
+    assert "set_fields" in transcript.read_text()
+
+
+def test_unverifiable_quote_is_recorded_not_hidden(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    bad = (
+        "set_fields",
+        {"values": {"resolution_mp": {"value": 8, "page": 2, "quote": "Resolution 12 MP"}}},
+    )
+    runner = FakeRunner({cam: [FETCH, bad, FINISH_OK]})
+    summary = run_orchestrator(conn, tmp_path, runner)
+    assert summary.done == 1
+    change = next(c for c in review.changes(conn, cam) if c.field == "resolution_mp")
+    assert change.quote_verified is False
+
+
+def test_set_fields_without_datasheet_is_refused(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    runner = FakeRunner({cam: [SET_RES, ("finish", {"outcome": "failed", "note": "no sheet"})]})
+    summary = run_orchestrator(conn, tmp_path, runner)
+    assert summary.failed == 1
+    assert cameras.read_values(conn, cam)["resolution_mp"] is None
+    assert len(research.queue(conn)) == 1  # still flagged after one failure
+
+
+def test_two_failures_land_in_review_with_note(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    script = [("finish", {"outcome": "failed", "note": "datasheet is behind a login"})]
+    run_orchestrator(conn, tmp_path, FakeRunner({cam: script}))
+    assert len(research.queue(conn)) == 1
+    run_orchestrator(conn, tmp_path, FakeRunner({cam: script}))
+    assert research.queue(conn) == []
+    pending = review.pending(conn)
+    assert [p.camera_id for p in pending] == [cam]
+    assert pending[0].failure_note == "datasheet is behind a login"
+    assert pending[0].pending == 0
+
+
+def test_limit_bounds_the_run(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    from camdb.services import manufacturers  # noqa: F401
+
+    other = cameras.add(conn, "Acme", "C200", {}).id
+    research.request(conn, [other], ["resolution_mp"])
+    summary = run_orchestrator(conn, tmp_path, FakeRunner({0: [FINISH_OK]}), limit=1)
+    assert summary.done == 1
+    assert len(research.queue(conn)) == 1
+
+
+def test_rate_limit_stops_the_run(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    from camdb.agent import AgentResult
+
+    class Limited:
+        model = "fake"
+        auth_route = "login"
+
+        def run(self, task, tools):  # type: ignore[no-untyped-def]
+            return AgentResult("failed", "seat allowance exhausted", error="rate_limit")
+
+    summary = run_orchestrator(conn, tmp_path, Limited())
+    assert summary.status == "failed"
+    assert summary.error is not None and "rate limit" in summary.error
+    assert len(research.queue(conn)) == 1  # a rate limit is not the camera's failure

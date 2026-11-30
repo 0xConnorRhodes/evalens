@@ -69,7 +69,9 @@ def test_403_with_impersonation_disabled_uses_wayback_directly() -> None:
             return fetching.TransportResponse(200, PDF, url, "application/pdf")
         return fetching.TransportResponse(403, b"denied", url, None)
 
-    f = fetching.HttpFetcher(transport=transport, resolver=PUBLIC, min_interval_s=0, impersonate=False)
+    f = fetching.HttpFetcher(
+        transport=transport, resolver=PUBLIC, min_interval_s=0, impersonate=False
+    )
     assert f.fetch(URL).fetched_via == "wayback"
     assert calls == [URL, fetching.WAYBACK_PREFIX + URL]  # no second honest attempt
 

@@ -140,7 +140,9 @@ def test_v0_database_with_content_is_backed_up(tmp_path: Path) -> None:
 
 def test_data_survives_migration_and_backup_holds_old_state(tmp_path: Path) -> None:
     path = tmp_path / "camdb.db"
-    conn = _open(path, ALL[:-1])
+    # Build at head-2: migration 0010 adds camera.latest, 0011 (M4) rebuilds
+    # research_run; the backup must hold the pre-0010 state.
+    conn = _open(path, ALL[:-2])
     conn.execute("INSERT INTO manufacturer (name, kind) VALUES ('Acme', 'third_party')")
     conn.execute("INSERT INTO camera (manufacturer_id, model, model_key) VALUES (1, 'M1', 'm1')")
     conn.close()

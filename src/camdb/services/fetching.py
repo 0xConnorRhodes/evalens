@@ -63,7 +63,7 @@ Resolver = Callable[[str], list[str]]
 def _default_resolver(host: str) -> list[str]:
     import socket
 
-    return sorted({info[4][0] for info in socket.getaddrinfo(host, None)})
+    return sorted({str(info[4][0]) for info in socket.getaddrinfo(host, None)})
 
 
 def _default_transport(url: str, headers: dict[str, str], timeout: float) -> TransportResponse:

@@ -207,13 +207,14 @@ def run_cmd(
     spec: SpecOpt = None,
     limit: Annotated[int | None, typer.Option("--limit", help="Stop after N cameras.")] = None,
     max_cost: Annotated[
-        float | None, typer.Option("--max-cost", metavar="USD", help="Stop when run cost reaches USD.")
+        float | None,
+        typer.Option("--max-cost", metavar="USD", help="Stop when run cost reaches USD."),
     ] = None,
     camera: Annotated[
         str | None,
         typer.Option("--camera", metavar="MFR,MODEL", help="Run one camera: --camera MFR,MODEL."),
     ] = None,
-    model: Annotated[str | None, typer.Option("--model", help="Model (research.model)." )] = None,
+    model: Annotated[str | None, typer.Option("--model", help="Model (research.model).")] = None,
     runner_name: Annotated[
         str | None, typer.Option("--runner", help="Runner: claude or pi (research.runner).")
     ] = None,
@@ -247,10 +248,7 @@ def run_cmd(
         if ndjson:
             out(jsonlib.dumps(event))
         elif event.get("event") == "camera_started":
-            err(
-                f"researching {event['manufacturer']} {event['model']}"
-                f" ({event['remaining']} left)"
-            )
+            err(f"researching {event['manufacturer']} {event['model']} ({event['remaining']} left)")
         elif event.get("event") == "camera_finished":
             err(f"  {event['state']}: {event.get('message') or ''}")
 
@@ -264,9 +262,7 @@ def run_cmd(
                 )
             camera_ids = [cameras.resolve(conn, parts[0], parts[1], None).id]
         elif manufacturer:
-            camera_ids = cameras.query_ids(
-                conn, cameras.ListQuery(manufacturers=manufacturer)
-            )
+            camera_ids = cameras.query_ids(conn, cameras.ListQuery(manufacturers=manufacturer))
         data_dir = s.path("data_dir")
         datasheets_dir = s.path("datasheets_dir")
         if runner_kind == "pi":

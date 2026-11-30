@@ -35,4 +35,6 @@ class FakeRunner:
             return AgentResult(outcome, note, turns=1, cost_usd=0.0, duration_s=0.0)
         if changed:
             return AgentResult("success", "scripted", turns=1, cost_usd=0.0, duration_s=0.0)
-        return AgentResult("failed", "script made no changes", turns=1, cost_usd=0.0, duration_s=0.0)
+        return AgentResult(
+            "failed", "script made no changes", turns=1, cost_usd=0.0, duration_s=0.0
+        )

@@ -1,4 +1,6 @@
-"""Typer CLI. Imports the service layer, plus camdb.agent for `research run`. Never prompts (docs/spec/cli.md).
+"""Typer CLI. Imports the service layer, plus camdb.agent for `research run`.
+
+Never prompts (docs/spec/cli.md).
 
 stdout carries data; stderr carries progress and logs. Exit codes: 0 ok,
 1 runtime failure, 2 usage or config error, 3 completed with unmatched rows

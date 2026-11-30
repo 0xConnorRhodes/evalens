@@ -76,14 +76,17 @@ def build_prompt(
 ) -> str:
     parts = [
         procedure_prompt(),
-        f"# Task\n\nCamera: {manufacturer} {model}\n\nRequested fields:\n{field_guidance(field_names)}",
+        f"# Task\n\nCamera: {manufacturer} {model}\n\n"
+        f"Requested fields:\n{field_guidance(field_names)}",
     ]
     if knowledge.prose:
         parts.append(f"# Manufacturer notes\n\n{knowledge.prose}")
     if knowledge.domains:
         parts.append("Official domains: " + ", ".join(knowledge.domains))
     if candidates:
-        listing = "\n".join(f"- datasheet {ds_id}: {url or '(cached file)'}" for ds_id, url in candidates)
+        listing = "\n".join(
+            f"- datasheet {ds_id}: {url or '(cached file)'}" for ds_id, url in candidates
+        )
         parts.append(
             "# Candidate datasheets already in the cache\n\n"
             "These cached datasheets mention this model. Search/read them before fetching:\n"

@@ -38,8 +38,15 @@ The spec is the contract; this file is only the progress record.
   Tag `m2`. 693 tests passing at acceptance.
 - M3 HCL sync, equivalents, reports, parity: session launched
   2026-11-30 (thread mcp:fa8935bd-fefe-4748-8d97-73d09fb972d7,
-  branch t3/m3-reports). Includes the dev-only CouchDB-to-bundle
-  converter and docs/parity.md.
+  branch t3/m3-reports), then FAILED on Claude credit exhaustion
+  before landing. Salvage state, verified by Winter: the main
+  implementation is committed in the worktree (b0f1a55, reports,
+  HCL, equivalents, sizing; worktree suite 940 tests passing);
+  the parity tools (tools/parity/) are written but uncommitted;
+  the parity run itself, docs/parity.md, the merge, and the `m3`
+  tag are still owed. Next step awaits the owner's call: resume
+  on Claude after the reset, or hand the remainder to another
+  model in the same worktree.
 - M4 datasheet cache and research agent: not started. Applies the
   M0 spike answers in docs/spike-auth.md and the verified recipes
   in docs/spec/research.md.

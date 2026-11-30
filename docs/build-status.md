@@ -58,10 +58,18 @@ The spec is the contract; this file is only the progress record.
   2026-11-30. Its uncommitted work (run_parity.py and
   couch_to_bundle.py revisions, a pyproject change) is intact in
   its worktree. Still owed: the parity run itself,
-  docs/parity.md, the landing merge, and the `m3` tag. Next
-  continuation uses the same recipe: fresh branch, merge
-  t3/m3-parity-finish, copy the uncommitted files from the old
-  worktree first.
+  docs/parity.md, the landing merge, and the `m3` tag. The owner
+  then switched the remainder to Muse Wonder (2026-11-30): the
+  GLM thread is settled, its uncommitted files are salvaged at
+  /home/connor/m3-salvage/, and the Wonder continuation is
+  running (thread mcp:96697c7a-bdb8-4ff5-8e33-902b05c7b180,
+  branch t3/m3-wonder-finish) with instructions to merge
+  t3/m3-parity-finish, copy in the salvage, finish the parity
+  run, write docs/parity.md, land on main, and tag `m3`. The
+  owner also directed the same day that the dev session queue be
+  generalized beyond Forge; once that lands (queue entry
+  sess-e7f55a67b7a8), CamDB milestones M4 onward are enqueued
+  through the queue instead of launched directly.
 - M4 datasheet cache and research agent: not started. Applies the
   M0 spike answers in docs/spike-auth.md and the verified recipes
   in docs/spec/research.md.

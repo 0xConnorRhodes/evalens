@@ -1,0 +1,51 @@
+# Packaged seed data: manufacturers and the spellings that resolve to them.
+# Upserted on open whenever this file's hash changes: missing manufacturers
+# and aliases are added, an existing manufacturer's kind follows this file,
+# and nothing is ever deleted or re-pointed. The canonical name is always
+# an alias too; it need not be repeated below.
+
+[[manufacturer]]
+name = "Verkada"
+kind = "verkada"
+
+[[manufacturer]]
+name = "Axis"
+kind = "third_party"
+aliases = ["Axis Communications", "Aixs"]
+
+[[manufacturer]]
+name = "Avigilon"
+kind = "third_party"
+aliases = ["Avigilon (ONVIF)"]
+
+[[manufacturer]]
+name = "Hanwha"
+kind = "third_party"
+aliases = ["Hanwha Techwin", "Wisenet", "Samsung Techwin", "Hanwha (Samsung)"]
+
+[[manufacturer]]
+name = "Hikvision"
+kind = "third_party"
+aliases = ["Hangzhou Hikvision Digital Technology Co., Ltd"]
+
+[[manufacturer]]
+name = "Panasonic"
+kind = "third_party"
+aliases = ["Panasonic (ONVIF)", "Panasonic / i-PRO", "i-PRO", "i-PRO/Panasonic"]
+
+[[manufacturer]]
+name = "Arecont"
+kind = "third_party"
+aliases = ["Arecont Vision"]
+
+[[manufacturer]]
+name = "Vivotek"
+kind = "third_party"
+
+[[manufacturer]]
+name = "Sony"
+kind = "third_party"
+
+[[manufacturer]]
+name = "Bosch"
+kind = "third_party"

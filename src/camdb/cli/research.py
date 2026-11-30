@@ -1,4 +1,4 @@
-"""`camdb research ...`: queue bookkeeping and run status. `research run` arrives in M4."""
+"""`camdb research ...`: the queue, run status, and `research run` itself."""
 
 from typing import Annotated, Any
 
@@ -198,3 +198,137 @@ def stop_cmd() -> None:
         out(f"run {r.run_id}: stop was already requested")
     else:
         out(f"run {r.run_id}: stop requested; it ends after the current camera")
+
+
+@app.command("run")
+@handle_errors
+def run_cmd(
+    manufacturer: MfrOpt = None,
+    spec: SpecOpt = None,
+    limit: Annotated[int | None, typer.Option("--limit", help="Stop after N cameras.")] = None,
+    max_cost: Annotated[
+        float | None, typer.Option("--max-cost", metavar="USD", help="Stop when run cost reaches USD.")
+    ] = None,
+    camera: Annotated[
+        str | None,
+        typer.Option("--camera", metavar="MFR,MODEL", help="Run one camera: --camera MFR,MODEL."),
+    ] = None,
+    model: Annotated[str | None, typer.Option("--model", help="Model (research.model)." )] = None,
+    runner_name: Annotated[
+        str | None, typer.Option("--runner", help="Runner: claude or pi (research.runner).")
+    ] = None,
+    pi_model: Annotated[
+        str | None, typer.Option("--pi-model", help="Pi model id (research.pi_model).")
+    ] = None,
+    fmt: Annotated[Fmt, typer.Option("--format")] = Fmt.table,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Work the research queue with the agent, one fresh invocation per camera."""
+    import json as jsonlib
+
+    from camdb.agent import claude_runner, pi_runner
+    from camdb.agent.orchestrator import Orchestrator
+    from camdb.services import fetching
+    from camdb.services.errors import UsageError
+    from camdb.services.store import db_path as store_db_path
+
+    flags: dict[str, object] = {
+        "research.model": model,
+        "research.runner": runner_name,
+        "research.pi_model": pi_model,
+    }
+    s = settings(flags)
+    runner_kind = str(s["research.runner"])
+    impersonate = bool(s["fetch.impersonate"])
+    fetcher = fetching.HttpFetcher(impersonate=impersonate)
+    ndjson = pick_format(fmt, as_json) == "json"
+
+    def progress(event: dict) -> None:  # type: ignore[type-arg]
+        if ndjson:
+            out(jsonlib.dumps(event))
+        elif event.get("event") == "camera_started":
+            err(
+                f"researching {event['manufacturer']} {event['model']}"
+                f" ({event['remaining']} left)"
+            )
+        elif event.get("event") == "camera_finished":
+            err(f"  {event['state']}: {event.get('message') or ''}")
+
+    with connect(s) as conn:
+        camera_ids: list[int] | None = None
+        if camera:
+            parts = [p.strip() for p in camera.split(",", 1)]
+            if len(parts) != 2 or not all(parts):
+                raise UsageError(
+                    "--camera needs MFR,MODEL", fix="camdb research run --camera Axis,P3715-PLVE"
+                )
+            camera_ids = [cameras.resolve(conn, parts[0], parts[1], None).id]
+        elif manufacturer:
+            camera_ids = cameras.query_ids(
+                conn, cameras.ListQuery(manufacturers=manufacturer)
+            )
+        data_dir = s.path("data_dir")
+        datasheets_dir = s.path("datasheets_dir")
+        if runner_kind == "pi":
+            pi_model_value = str(s["research.pi_model"])
+            if not pi_model_value:
+                raise UsageError(
+                    "research.runner is pi but research.pi_model is not set",
+                    fix="camdb config set research.pi_model muse/muse-coding",
+                )
+            pi_runner.check_model(pi_model_value)
+            err(
+                f"DEBUG RUNNER: Pi runner (debug only), model {pi_model_value},"
+                " auth route pi; no Claude credits are used unless this Pi model"
+                " itself routes through Claude"
+            )
+            runner: object = pi_runner.PiRunner(
+                pi_model_value,
+                db_path=store_db_path(data_dir),
+                data_dir=data_dir,
+                datasheets_dir=datasheets_dir,
+                impersonate=impersonate,
+            )
+        elif runner_kind == "claude":
+            auth_mode = str(s["research.auth"])
+            auth = claude_runner.preflight(auth_mode)
+            label = auth.label
+            if auth.route == "login":
+                label += "; costs below are list-price estimates, not billed amounts"
+            err(f"auth: {label}")
+            runner = claude_runner.ClaudeRunner(str(s["research.model"]), auth, mode=auth_mode)
+        else:  # config validation makes this unreachable
+            raise UsageError(f"unknown research.runner {runner_kind!r}")
+        summary = Orchestrator(
+            conn,
+            data_dir=data_dir,
+            datasheets_dir=datasheets_dir,
+            fetcher=fetcher,
+            runner=runner,  # type: ignore[arg-type]
+            limit=limit,
+            max_cost=max_cost,
+            camera_ids=camera_ids,
+            progress=progress,
+        ).run()
+    if ndjson:
+        out(
+            jsonlib.dumps(
+                {
+                    "run": summary.run_id,
+                    "status": summary.status,
+                    "done": summary.done,
+                    "failed": summary.failed,
+                    "skipped": summary.skipped,
+                    "cost_usd": summary.cost_usd,
+                    "error": summary.error,
+                }
+            )
+        )
+    else:
+        out(
+            f"run {summary.run_id}: {summary.status}; {summary.done} done,"
+            f" {summary.failed} failed, {summary.skipped} skipped;"
+            f" cost ${summary.cost_usd:.2f}"
+        )
+        if summary.error:
+            err(f"camdb: {summary.error}")

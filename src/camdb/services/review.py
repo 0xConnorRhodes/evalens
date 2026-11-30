@@ -19,6 +19,7 @@ class PendingCamera:
     status: str
     pending: int
     oldest_change: str
+    failure_note: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +41,7 @@ def pending(conn: db.Connection) -> list[PendingCamera]:
         " WHERE f.reviewed_at IS NULL"
         " GROUP BY c.id ORDER BY c.manufacturer_name COLLATE NOCASE, c.model_key"
     ).fetchall()
-    return [
+    out = [
         PendingCamera(
             int(r["id"]),
             str(r["manufacturer_name"]),
@@ -51,6 +52,27 @@ def pending(conn: db.Connection) -> list[PendingCamera]:
         )
         for r in rows
     ]
+    seen = {p.camera_id for p in out}
+    for r in conn.execute(
+        "SELECT c.id, c.manufacturer_name, c.model, c.status, f.note, f.failed_at"
+        " FROM research_failure AS f JOIN camera_v AS c ON c.id = f.camera_id"
+        " ORDER BY c.manufacturer_name COLLATE NOCASE, c.model_key"
+    ):
+        if int(r["id"]) in seen:
+            continue
+        out.append(
+            PendingCamera(
+                int(r["id"]),
+                str(r["manufacturer_name"]),
+                str(r["model"]),
+                str(r["status"]),
+                0,
+                str(r["failed_at"]),
+                str(r["note"]),
+            )
+        )
+    out.sort(key=lambda p: (p.manufacturer.casefold(), p.model.casefold()))
+    return out
 
 
 def changes(conn: db.Connection, camera_id: int) -> list[Change]:
@@ -76,6 +98,7 @@ def approve(
         cleared = conn.execute(
             "DELETE FROM research_request WHERE camera_id = ?", (camera_id,)
         ).rowcount
+        conn.execute("DELETE FROM research_failure WHERE camera_id = ?", (camera_id,))
         new_status = status.refresh(conn, camera_id, approved=True)
     return ApproveResult(
         ref.id, ref.manufacturer, ref.model, applied, approved, cleared, new_status

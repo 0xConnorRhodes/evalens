@@ -1,4 +1,4 @@
-"""Typer CLI. Imports only camdb.services. Never prompts (docs/spec/cli.md).
+"""Typer CLI. Imports the service layer, plus camdb.agent for `research run`. Never prompts (docs/spec/cli.md).
 
 stdout carries data; stderr carries progress and logs. Exit codes: 0 ok,
 1 runtime failure, 2 usage or config error, 3 completed with unmatched rows
@@ -15,6 +15,7 @@ import typer
 from camdb.cli import (
     camera,
     config_cmd,
+    datasheet,
     db_cmd,
     doctor,
     hcl_cmd,
@@ -67,6 +68,7 @@ app.command("list", help="Alias of `camdb camera list`.")(camera.list_cmd)
 app.add_typer(camera.app, name="camera")
 app.add_typer(manufacturer.app, name="manufacturer")
 app.add_typer(research.app, name="research")
+app.add_typer(datasheet.app, name="datasheet")
 app.add_typer(review.app, name="review")
 app.add_typer(config_cmd.app, name="config")
 app.add_typer(db_cmd.app, name="db")

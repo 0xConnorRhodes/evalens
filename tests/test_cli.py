@@ -386,6 +386,8 @@ def test_config_show_attributes_every_value(cli: CliRun, tmp_path: Path) -> None
         "research.spec",
         "research.auth",
         "research.model",
+        "research.runner",
+        "research.pi_model",
         "import.manufacturer_column",
         "import.model_column",
         "report.open",

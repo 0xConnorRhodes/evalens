@@ -1,0 +1,216 @@
+"""The agent tools: the single Python implementations behind every runner.
+
+One :class:`AgentTools` is bound to one camera and one run. Each method
+returns a JSON-ready dict; expected failures come back as
+``{"error": ...}`` so the model can react, instead of raising through
+the runner. ``set_fields`` commits immediately (its own transaction, via
+the service) as unreviewed agent changes, so partial progress survives a
+mid-camera failure.
+
+Evidence discipline: every value except ``datasheet`` itself must carry a
+datasheet page number and a short verbatim quote. The service here
+mechanically checks the quote against that page's extracted text
+(whitespace-normalized) and stores the outcome as ``quote_verified``.
+"""
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from camdb import db
+from camdb.services import cameras, datasheets, fetching
+from camdb.services.cameras import Evidence
+from camdb.services.errors import ServiceError
+
+MAX_PAGE_TEXT = 12000
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+class AgentTools:
+    def __init__(
+        self,
+        conn: db.Connection,
+        camera_id: int,
+        run_id: int,
+        datasheets_dir: Path,
+        fetcher: fetching.HttpFetcher | fetching.FakeFetcher,
+        manufacturer: str,
+        *,
+        record: Callable[[str, dict[str, Any], dict[str, Any]], None] | None = None,
+    ) -> None:
+        self.conn = conn
+        self.camera_id = camera_id
+        self.run_id = run_id
+        self.datasheets_dir = datasheets_dir
+        self.fetcher = fetcher
+        self.manufacturer = manufacturer
+        self._record = record or (lambda name, args, result: None)
+        self.finished: tuple[str, str] | None = None
+        self.calls = 0
+
+    # -------------------------------------------------------------- plumbing
+    def _done(self, name: str, args: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+        self.calls += 1
+        self._record(name, args, result)
+        return result
+
+    def call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Dispatch by tool name (the fake runner and the Pi tool host use this)."""
+        methods: dict[str, Callable[..., dict[str, Any]]] = {
+            "fetch_datasheet": self.fetch_datasheet,
+            "read_datasheet": self.read_datasheet,
+            "search_datasheet": self.search_datasheet,
+            "set_fields": self.set_fields,
+            "finish": self.finish,
+        }
+        method = methods.get(name)
+        if method is None:
+            return {"error": f"unknown tool {name!r}"}
+        return method(**args)
+
+    # -------------------------------------------------------------- tools
+    def fetch_datasheet(self, url: str) -> dict[str, Any]:
+        args = {"url": url}
+        try:
+            outcome = datasheets.fetch_and_cache(
+                self.conn, url, self.manufacturer, self.fetcher, self.datasheets_dir
+            )
+        except ServiceError as exc:
+            return self._done("fetch_datasheet", args, {"error": exc.message})
+        record = outcome.datasheet
+        result: dict[str, Any] = {
+            "datasheet_id": record.id,
+            "page_count": record.page_count,
+            "fetched_via": record.fetched_via,
+            "cached": not outcome.created,
+            "scanned": outcome.scanned,
+        }
+        if outcome.scanned:
+            result["error"] = "scanned, no text: the PDF has no text layer"
+            return self._done("fetch_datasheet", args, result)
+        try:
+            cameras.set_fields(
+                self.conn, self.camera_id, {"datasheet": record.id}, "agent", self.run_id
+            )
+        except ServiceError as exc:
+            result["error"] = exc.message
+        return self._done("fetch_datasheet", args, result)
+
+    def read_datasheet(self, datasheet_id: int, pages: list[int] | None = None) -> dict[str, Any]:
+        args = {"datasheet_id": datasheet_id, "pages": pages}
+        try:
+            found = datasheets.read_pages(self.conn, int(datasheet_id), pages)
+        except ServiceError as exc:
+            return self._done("read_datasheet", args, {"error": exc.message})
+        return self._done(
+            "read_datasheet",
+            args,
+            {
+                "datasheet_id": int(datasheet_id),
+                "pages": [{"page": p, "text": t[:MAX_PAGE_TEXT]} for p, t in found],
+            },
+        )
+
+    def search_datasheet(self, query: str, datasheet_id: int | None = None) -> dict[str, Any]:
+        args = {"query": query, "datasheet_id": datasheet_id}
+        try:
+            if datasheet_id is not None:
+                hits = [
+                    {"datasheet_id": int(datasheet_id), "page": p, "excerpt": t[:600]}
+                    for p, t in datasheets.search_pages(self.conn, int(datasheet_id), query)
+                ]
+            else:
+                hits = []
+                for record in datasheets.find_model_candidates(self.conn, query):
+                    for p, t in datasheets.search_pages(self.conn, record.id, query):
+                        hits.append({"datasheet_id": record.id, "page": p, "excerpt": t[:600]})
+        except ServiceError as exc:
+            return self._done("search_datasheet", args, {"error": exc.message})
+        return self._done("search_datasheet", args, {"hits": hits})
+
+    def set_fields(self, values: dict[str, Any]) -> dict[str, Any]:
+        args = {"values": values}
+        if not isinstance(values, dict) or not values:
+            return self._done("set_fields", args, {"error": "values must be a non-empty object"})
+        plain: dict[str, object] = {}
+        evidence: dict[str, Evidence] = {}
+        for name, spec in values.items():
+            if name == "datasheet":
+                if isinstance(spec, dict):
+                    plain[name] = spec.get("value")
+                else:
+                    plain[name] = spec
+                continue
+            if not isinstance(spec, dict) or "value" not in spec:
+                return self._done(
+                    "set_fields",
+                    args,
+                    {"error": f"{name}: give an object with value, page, and quote"},
+                )
+            page, quote = spec.get("page"), spec.get("quote")
+            if not isinstance(page, int) or not isinstance(quote, str) or not quote.strip():
+                return self._done(
+                    "set_fields",
+                    args,
+                    {"error": f"{name}: a page number and a verbatim quote are required"},
+                )
+            plain[name] = spec["value"]
+            evidence[name] = Evidence(page, quote, None)  # verified below
+        # The datasheet link lands first: the database trigger requires it
+        # before any other agent field write for the camera.
+        try:
+            if "datasheet" in plain:
+                cameras.set_fields(
+                    self.conn,
+                    self.camera_id,
+                    {"datasheet": plain.pop("datasheet")},
+                    "agent",
+                    self.run_id,
+                )
+            verified: dict[str, Evidence] = {}
+            for name, ev in evidence.items():
+                if ev.source_page is None or ev.source_quote is None:
+                    raise ValueError(f"{name}: evidence is missing its page or quote")
+                found = self._verify(ev)
+                verified[name] = Evidence(ev.source_page, ev.source_quote, found)
+            changes = cameras.set_fields(
+                self.conn, self.camera_id, plain, "agent", self.run_id, verified
+            )
+        except ServiceError as exc:
+            return self._done("set_fields", args, {"error": exc.message})
+        except Exception as exc:  # database hard rules raise sqlite errors via the service
+            return self._done("set_fields", args, {"error": f"{type(exc).__name__}: {exc}"})
+        return self._done(
+            "set_fields",
+            args,
+            {
+                "changed": [c.field for c in changes],
+                "quote_verified": {
+                    c.field: c.quote_verified for c in changes if c.field in verified
+                },
+            },
+        )
+
+    def _verify(self, ev: Evidence) -> bool:
+        row = self.conn.execute(
+            "SELECT datasheet_id FROM camera WHERE id = ?", (self.camera_id,)
+        ).fetchone()
+        if row is None or row[0] is None:
+            return False
+        try:
+            pages = datasheets.read_pages(self.conn, int(row[0]), [ev.source_page or 0])
+        except ServiceError:
+            return False
+        if not pages:
+            return False
+        return _norm(ev.source_quote or "") in _norm(pages[0][1])
+
+    def finish(self, outcome: str, note: str = "") -> dict[str, Any]:
+        if outcome not in ("success", "partial", "failed"):
+            return self._done("finish", {"outcome": outcome}, {"error": "bad outcome"})
+        self.finished = (outcome, note)
+        return self._done("finish", {"outcome": outcome, "note": note}, {"finished": True})

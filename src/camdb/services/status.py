@@ -24,6 +24,7 @@ def derive(conn: db.Connection, camera_id: int, *, approved: bool = False) -> st
         SELECT
             c.status,
             EXISTS (SELECT 1 FROM research_request WHERE camera_id = c.id),
+            EXISTS (SELECT 1 FROM research_failure WHERE camera_id = c.id),
             EXISTS (SELECT 1 FROM field_change WHERE camera_id = c.id AND reviewed_at IS NULL),
             EXISTS (SELECT 1 FROM field_change
                     WHERE camera_id = c.id AND actor = 'agent' AND reviewed_at IS NOT NULL)
@@ -31,10 +32,10 @@ def derive(conn: db.Connection, camera_id: int, *, approved: bool = False) -> st
         """,
         (camera_id,),
     ).fetchone()
-    current, requested, pending, reviewed_agent = row[0], row[1], row[2], row[3]
+    current, requested, failed, pending, reviewed_agent = row[0], row[1], row[2], row[3], row[4]
     if requested:
         return "research"
-    if pending:
+    if failed or pending:
         return "review"
     if approved or current == "audited" or reviewed_agent:
         return "audited"

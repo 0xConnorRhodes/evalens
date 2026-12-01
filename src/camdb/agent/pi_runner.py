@@ -17,7 +17,17 @@ agent's bridge used: the extension spawns the server with
 tools as ``open_websearch_<name>`` alongside the five camdb tools.
 That server provides both the search tool and a general
 ``fetchWebContent`` page fetch, so camdb builds no search or fetch
-backend of its own for this runner. Before launching, the runner
+backend of its own for this runner.
+
+Teardown: each Pi process starts in its own session (its own process
+group), its event stream is read with ``select`` against the run
+deadline (never a blocking line iteration: a finished camera may go
+silent, and a lingering grandchild inherits the output pipe, so EOF
+and the deadline cannot be trusted to arrive), and at the camera's
+end the whole process group is terminated, TERM first and KILL for
+anything still alive, leader or not. A Pi process whose agent has
+settled, or whose MCP server keeps its event loop alive, therefore
+cannot hold the run command open. Before launching, the runner
 probes the server (same handshake) to learn its tool names for the
 ``--tools`` allowlist, and writes the full recorded tool list into
 the run transcript before the first tool call.
@@ -33,11 +43,13 @@ Selecting this runner is a debug path only: it consumes no Claude credits
 unless the chosen Pi model itself routes through Claude.
 """
 
+import contextlib
 import json
 import os
 import re
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -279,6 +291,65 @@ def check_model(model: str, *, binary: str | None = None, timeout: float = 60.0)
     )
 
 
+def _signal_group(proc: subprocess.Popen[bytes], sig: signal.Signals) -> None:
+    """Signal the child's whole process group.
+
+    Runners start Pi with ``start_new_session=True``, so the child's
+    pid is its process-group id by construction, and signalling that
+    group reaches the MCP server and anything else Pi spawned. The
+    group is addressed by that id directly, never through
+    ``os.getpgid``: once the leader has exited and been reaped,
+    ``getpgid`` fails, but the group itself lives on for as long as
+    a grandchild holds it, and that grandchild is exactly what must
+    be signalled. A group that no longer exists raises
+    ProcessLookupError and is done.
+    """
+    try:
+        os.killpg(proc.pid, sig)
+        return
+    except (ProcessLookupError, PermissionError, AttributeError):
+        pass
+    with contextlib.suppress(ProcessLookupError, ValueError):
+        proc.send_signal(sig)
+
+
+def _group_alive(proc: subprocess.Popen[bytes]) -> bool:
+    try:
+        os.killpg(proc.pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except AttributeError:
+        return proc.poll() is None
+    return True
+
+
+def terminate_process_tree(
+    proc: subprocess.Popen[bytes], *, term_timeout: float = 5.0, kill_timeout: float = 5.0
+) -> None:
+    """End a child process tree promptly: TERM the group, then KILL it.
+
+    The group is signalled even when the leader has already exited,
+    because a lingering grandchild (the bridged MCP server is one)
+    keeps the group, and the output pipes, alive after Pi is gone.
+    Waits are bounded throughout; this never blocks indefinitely.
+    """
+    if proc.poll() is None:
+        _signal_group(proc, signal.SIGTERM)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=term_timeout)
+    if _group_alive(proc):
+        _signal_group(proc, signal.SIGKILL)
+    if proc.poll() is None:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=kill_timeout)
+    for stream in (proc.stdout, proc.stderr):
+        if stream is not None:
+            with contextlib.suppress(Exception):
+                stream.close()
+
+
 def sanitize_open_websearch_name(mcp_name: str) -> str:
     """The bridge's naming rule: ``open_websearch_<sanitized lowercase>``."""
     return "open_websearch_" + re.sub(r"[^a-zA-Z0-9]", "_", mcp_name).lower()
@@ -314,6 +385,7 @@ def list_open_websearch_tools(
             stderr=subprocess.DEVNULL,
             env=env,
             bufsize=0,
+            start_new_session=True,
         )
     except OSError as exc:
         return [], f"{type(exc).__name__}: {exc}"
@@ -377,7 +449,7 @@ def list_open_websearch_tools(
     except Exception as exc:
         return [], f"{type(exc).__name__}: {exc}"
     finally:
-        proc.kill()
+        terminate_process_tree(proc, term_timeout=2.0, kill_timeout=2.0)
 
 
 class PiRunner:
@@ -488,8 +560,9 @@ class PiRunner:
                 cwd=workdir,
                 env=env,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
+                stderr=subprocess.STDOUT,
+                bufsize=0,
+                start_new_session=True,
             )
             turns = 0
             cost = 0.0
@@ -497,15 +570,19 @@ class PiRunner:
             try:
                 if proc.stdout is None:  # pragma: no cover - Popen with PIPE sets it
                     raise RuntimeError("pi process has no stdout pipe")
+                fd = proc.stdout.fileno()
                 deadline = started + self.timeout_s
-                for line in proc.stdout:
-                    if time.monotonic() > deadline:
-                        error_text = f"pi run exceeded {self.timeout_s:.0f}s"
-                        break
+                buffer = b""
+                settled = False
+
+                def handle_line(raw: bytes) -> None:
+                    nonlocal turns, cost, error_text, settled
                     try:
-                        event = json.loads(line)
+                        event = json.loads(raw.decode("utf-8", errors="replace"))
                     except json.JSONDecodeError:
-                        continue
+                        return
+                    if not isinstance(event, dict):
+                        return
                     if event.get("type") == "message_end":
                         message = event.get("message") or {}
                         if message.get("role") == "assistant":
@@ -517,14 +594,34 @@ class PiRunner:
                             if message.get("errorMessage"):
                                 error_text = str(message["errorMessage"])
                     elif event.get("type") == "agent_settled":
+                        settled = True
+
+                # select, never a blocking iteration: a finished camera
+                # may go silent with its process (and an MCP grandchild
+                # holding the pipe) still alive, so neither the next
+                # line, EOF, nor the deadline can be trusted to arrive
+                # on a plain read.
+                while not settled:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        error_text = f"pi run exceeded {self.timeout_s:.0f}s"
                         break
+                    ready, _, _ = select.select([fd], [], [], min(remaining, 0.5))
+                    if not ready:
+                        if proc.poll() is not None:
+                            break  # leader gone; a grandchild holding the pipe is not our wait
+                        continue
+                    chunk = os.read(fd, 65536)
+                    if not chunk:
+                        break  # EOF: every writer closed the pipe
+                    buffer += chunk
+                    while b"\n" in buffer and not settled:
+                        raw, buffer = buffer.split(b"\n", 1)
+                        handle_line(raw)
+                if not settled and buffer.strip():
+                    handle_line(buffer)  # a final line with no trailing newline
             finally:
-                if proc.poll() is None:
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
+                terminate_process_tree(proc)
         duration = time.monotonic() - started
         outcome, note = self._outcome_from_transcript(transcript)
         if outcome is None:

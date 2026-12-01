@@ -400,6 +400,7 @@ def test_config_show_attributes_every_value(cli: CliRun, tmp_path: Path) -> None
         "report.exclude_form_factors",
         "hcl.max_age_days",
         "hcl.url",
+        "verkada.pricing_url",
         "fetch.impersonate",
     }
     assert all(r["source"] for r in rows)

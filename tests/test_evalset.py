@@ -35,9 +35,7 @@ def test_seed_and_flag_then_score_perfect_and_missing(conn, tmp_path: Path) -> N
     first = cameras_[0]
     ref = cameras.resolve(conn, first.manufacturer, first.model)
     assert sorted(cameras.show(conn, ref.id).research_fields) == sorted(first.expected)
-    values = {
-        k: (bool(v) if isinstance(v, bool) else v) for k, v in first.expected.items()
-    }
+    values = {k: (bool(v) if isinstance(v, bool) else v) for k, v in first.expected.items()}
     if "channel_count" in values:  # the pair rule: channel_status rides along, unscored
         values["channel_status"] = "inferred"
     cameras.set_fields(conn, ref.id, values, "human")

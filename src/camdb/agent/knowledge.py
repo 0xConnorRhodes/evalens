@@ -50,9 +50,7 @@ def _parse_list(front: str, *keys: str) -> list[str]:
     for key in keys:
         match = re.search(rf"^{re.escape(key)}:\s*\[(.*)\]\s*$", front, re.MULTILINE)
         if match:
-            return [
-                item.strip().strip("'\"") for item in match.group(1).split(",") if item.strip()
-            ]
+            return [item.strip().strip("'\"") for item in match.group(1).split(",") if item.strip()]
         block = re.search(rf"^{re.escape(key)}:\s*$((?:\n[ \t]+-[^\n]*)+)", front, re.MULTILINE)
         if block:
             return [

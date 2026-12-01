@@ -37,6 +37,7 @@ def live_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
                     "environment": "outdoor",
                     "channel_count": 2,
                     "channel_status": "inferred",
+                    "form_factor": "dome",
                 },
                 "agent",
                 evidence={
@@ -44,6 +45,11 @@ def live_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
                         source_quote="4 MP outdoor camera", source_page=2, quote_verified=True
                     )
                     for name in ("resolution_mp", "environment")
+                }
+                | {
+                    "form_factor": cameras.Evidence(
+                        source_quote="dome camera", source_page=1, quote_verified=True
+                    )
                 },
             )
         run_id = conn.execute(

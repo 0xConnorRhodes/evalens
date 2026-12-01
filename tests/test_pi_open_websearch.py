@@ -79,6 +79,9 @@ def test_extension_bridges_open_websearch() -> None:
     assert "session_start" in EXTENSION_TS
     assert "sanitizeMcpName" in EXTENSION_TS
     assert "web_search" not in TOOL_NAMES  # no camdb-built search backend
+    # The MCP writes are newline-delimited JSON: the extension source must
+    # carry the two-character escape, not a literal newline in the string.
+    assert 'params }) + "' + chr(92) + 'n"' in EXTENSION_TS
 
 
 class _StubTools:

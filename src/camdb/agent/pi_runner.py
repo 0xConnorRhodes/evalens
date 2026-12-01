@@ -125,12 +125,12 @@ class McpStdioClient {
         reject: (e) => { clearTimeout(timer); reject(e); },
       });
       this.proc.stdin.write(
-        JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+        JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\\n");
     });
   }
   notify(method, params) {
     this.proc?.stdin?.write(
-      JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n");
+      JSON.stringify({ jsonrpc: "2.0", method, params }) + "\\n");
   }
   async initialize() {
     await this.request("initialize", {
@@ -213,7 +213,7 @@ export default function (pi: any) {
               const result: any = await mcpClient.callTool(tool.name, params);
               const text = (result.content ?? [])
                 .map((c: any) => (c.type === "text" ? (c.text ?? "") : JSON.stringify(c)))
-                .join("\n");
+                .join("\\n");
               return {
                 content: [{
                   type: "text",

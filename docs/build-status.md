@@ -160,6 +160,11 @@ The spec is the contract; this file is only the progress record.
   subset: field accuracy 22/28 (78.6%), cost $0.00 (AV20185DN
   4/6, AV4655DN 4/5, AV1355DN 4/4, 12.0W-H5A-FE-DC1 4/7,
   12C-H5A-4MH 6/6), up from 4/28.
+  Follow-up ACCEPTED (orchestrator acceptance pass,
+  2026-11-30): the full suite on main was run by the
+  orchestrator (1039 passed), and the custom search backend
+  is confirmed removed from the tree; the Pi runner bridges
+  the owner's open-websearch MCP server instead.
   ACCEPTED (orchestrator acceptance pass, 2026-11-30): the full
   suite on main was run by the orchestrator (1009 passed) and
   the CI blocking jobs are green (the windows py3.12 failure is

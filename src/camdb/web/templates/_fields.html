@@ -1,0 +1,5 @@
+{% macro field_input(f, value, prefix='field_') %}
+{% set v = value|input_value if value is not none else '' %}
+{% if f.choices %}<select class="form-select form-select-sm" name="{{ prefix }}{{ f.name }}" id="{{ prefix }}{{ f.name }}"><option value=""></option>{% for c in f.choices %}<option value="{{ c }}" {% if v == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+{% elif f.type|string == 'bool' %}<select class="form-select form-select-sm" name="{{ prefix }}{{ f.name }}" id="{{ prefix }}{{ f.name }}"><option value=""></option><option value="yes" {% if v == 'yes' %}selected{% endif %}>yes</option><option value="no" {% if v == 'no' %}selected{% endif %}>no</option></select>
+{% else %}<input class="form-control form-control-sm" name="{{ prefix }}{{ f.name }}" id="{{ prefix }}{{ f.name }}" value="{{ v }}">{% endif %}{% endmacro %}

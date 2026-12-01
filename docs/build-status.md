@@ -187,7 +187,9 @@ The spec is the contract; this file is only the progress record.
   t3/m7-hardening-publication, Muse Coding; the first launch
   failed instantly at provider start on the model bridge's
   canned first reply, and the queue retry re-enqueued the
-  milestone as sess-2dba61fa750b). Preparation and
+  milestone as sess-2dba61fa750b; the
+  second launch failed instantly the same way and was retried
+  as sess-0f9bdb07ea0d). Preparation and
   verification only: the brief forbids flipping the repo public
   and forbids rewriting git history. The repo flips public
   only on the owner's explicit word after the publication

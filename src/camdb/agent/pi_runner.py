@@ -8,13 +8,19 @@ tools to the model directly, and no MCP server configuration has to be
 written anywhere (the alternatives were a project ``.pi/mcp.json``, which
 needs project trust and pollutes the user's tree, or ``--agent-dir``,
 which would lose the user's Pi auth and model catalog). Pi's built-in
-tools are disabled (``--no-builtin-tools``). Web search and fetch are
-provided by the camdb extension itself, implemented in the tool host
-alongside the five shared tools: ``web_fetch`` goes through the same
-Fetcher as ``fetch_datasheet``, and ``web_search`` queries a keyless
-public search endpoint and records which endpoint answered. The run
-records the model id and writes its full tool list into the run
-transcript before the first tool call.
+tools are disabled (``--no-builtin-tools``). Web search and fetch come
+from the owner's proven ``open-websearch`` MCP server (npm package
+``open-websearch``, stdio transport), bridged into Pi by the generated
+extension with the same spawn-and-register mechanism the old research
+agent's bridge used: the extension spawns the server with
+``MODE=stdio``, runs the MCP handshake, and registers each of its
+tools as ``open_websearch_<name>`` alongside the five camdb tools.
+That server provides both the search tool and a general
+``fetchWebContent`` page fetch, so camdb builds no search or fetch
+backend of its own for this runner. Before launching, the runner
+probes the server (same handshake) to learn its tool names for the
+``--tools`` allowlist, and writes the full recorded tool list into
+the run transcript before the first tool call.
 
 Each extension tool call shells out to ``python -m camdb.agent.pi_tool_host``,
 which runs the same AgentTools implementation as every other runner
@@ -29,6 +35,8 @@ unless the chosen Pi model itself routes through Claude.
 
 import json
 import os
+import re
+import select
 import shutil
 import subprocess
 import sys
@@ -38,22 +46,14 @@ from pathlib import Path
 from typing import Any
 
 from camdb.agent import AgentResult, AgentTask
-from camdb.agent.pi_tool_host import SEARCH_ENDPOINTS
 from camdb.agent.tools import AgentTools
 from camdb.services.errors import UsageError
 
-TOOL_NAMES = (
-    "fetch_datasheet",
-    "read_datasheet",
-    "search_datasheet",
-    "set_fields",
-    "finish",
-    "web_search",
-    "web_fetch",
-)
+TOOL_NAMES = ("fetch_datasheet", "read_datasheet", "search_datasheet", "set_fields", "finish")
 
 EXTENSION_TS = """
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 
 function callHost(tool: string, args: unknown): Promise<string> {
   return new Promise((resolve) => {
@@ -72,6 +72,84 @@ function callHost(tool: string, args: unknown): Promise<string> {
     );
     child.stdin?.end(JSON.stringify({ tool, args }));
   });
+}
+
+
+class McpStdioClient {
+  constructor(cmd, args) {
+    this.cmd = cmd;
+    this.args = args;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.tools = [];
+  }
+  start() {
+    // MODE=stdio disables the server's bundled HTTP listener so
+    // concurrent Pi sessions do not fight over its port.
+    this.proc = spawn(this.cmd, this.args, {
+      stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, MODE: "stdio" },
+    });
+    this.proc.on("error", (err) => this.failAll(err));
+    this.proc.on("exit", (code) =>
+      this.failAll(new Error(`MCP server exited (code ${code})`)));
+    const rl = createInterface({ input: this.proc.stdout });
+    rl.on("line", (line) => this.handleLine(line));
+    this.proc.stderr?.on("data", (d) => process.stderr.write(d));
+  }
+  failAll(err) {
+    for (const p of this.pending.values()) p.reject(err);
+    this.pending.clear();
+  }
+  handleLine(line) {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let msg;
+    try { msg = JSON.parse(trimmed); } catch { return; }
+    if (typeof msg.id === "number" && this.pending.has(msg.id)) {
+      const p = this.pending.get(msg.id);
+      this.pending.delete(msg.id);
+      if (msg.error) p.reject(new Error(msg.error.message ?? "MCP error"));
+      else p.resolve(msg.result);
+    }
+  }
+  request(method, params) {
+    if (!this.proc?.stdin?.writable)
+      return Promise.reject(new Error("MCP server not running"));
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`MCP request ${method} timed out`)), 120000);
+      this.pending.set(id, {
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      });
+      this.proc.stdin.write(
+        JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+    });
+  }
+  notify(method, params) {
+    this.proc?.stdin?.write(
+      JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n");
+  }
+  async initialize() {
+    await this.request("initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "camdb-pi-bridge", version: "1.0.0" },
+    });
+    this.notify("notifications/initialized", {});
+    const res = await this.request("tools/list", {});
+    this.tools = res?.tools ?? [];
+  }
+  async callTool(name, args) {
+    return this.request("tools/call", { name, arguments: args });
+  }
+  stop() { try { this.proc?.kill(); } catch {} }
+}
+
+function sanitizeMcpName(mcpName) {
+  return `open_websearch_${mcpName.replace(/[^a-zA-Z0-9]/g, "_").toLowerCase()}`;
 }
 
 export default function (pi: any) {
@@ -93,16 +171,6 @@ export default function (pi: any) {
     ["finish", "End the task: outcome success, partial, or failed, plus a note.",
      { type: "object", properties: { outcome: { type: "string" },
        note: { type: "string" } }, required: ["outcome"] }],
-    ["web_search",
-     "Search the web for this camera's datasheet (title, URL, snippet per "
-     + "result). Use it to find the datasheet PDF URL, then fetch_datasheet.",
-     { type: "object", properties: { query: { type: "string" },
-       limit: { type: "integer" } }, required: ["query"] }],
-    ["web_fetch",
-     "Fetch a web page and return its text. For datasheet PDFs use "
-     + "fetch_datasheet instead; snippets and pages are not evidence.",
-     { type: "object", properties: { url: { type: "string" },
-       max_chars: { type: "integer" } }, required: ["url"] }],
   ];
   for (const [name, description, parameters] of defs) {
     pi.registerTool({
@@ -116,6 +184,63 @@ export default function (pi: any) {
       },
     });
   }
+  // The open-websearch bridge: same spawn-and-register mechanism as the
+  // old research agent's bridge extension. The server is spawned per
+  // session; its tools register as open_websearch_<name>.
+  let mcpClient: any;
+  let mcpStarted = false;
+  async function startMcp(ctx: any) {
+    const attempts: Array<[string, string[]]> = [
+      ["open-websearch", []],
+      ["npx", ["-y", "open-websearch"]],
+    ];
+    for (const [cmd, args] of attempts) {
+      const candidate = new McpStdioClient(cmd, args);
+      try {
+        candidate.start();
+        await candidate.initialize();
+        mcpClient = candidate;
+        for (const tool of candidate.tools) {
+          pi.registerTool({
+            name: sanitizeMcpName(tool.name),
+            label: tool.name,
+            description: tool.description?.trim()
+              || `open-websearch MCP tool: ${tool.name}`,
+            parameters: tool.inputSchema
+              ?? { type: "object", properties: {} },
+            async execute(_id: string, params: any) {
+              if (!mcpClient) throw new Error("MCP server not running");
+              const result: any = await mcpClient.callTool(tool.name, params);
+              const text = (result.content ?? [])
+                .map((c: any) => (c.type === "text" ? (c.text ?? "") : JSON.stringify(c)))
+                .join("\n");
+              return {
+                content: [{
+                  type: "text",
+                  text: result.isError ? `ERROR: ${text}` : text,
+                }],
+                details: { mcpTool: tool.name },
+              };
+            },
+          });
+        }
+        try {
+          ctx.ui?.notify?.(
+            `open-websearch: registered ${candidate.tools.length} tools`, "info");
+        } catch {}
+        return;
+      } catch {
+        candidate.stop();
+      }
+    }
+    try { ctx.ui?.notify?.("open-websearch bridge failed to start", "error"); } catch {}
+  }
+  pi.on("session_start", async (_event: any, ctx: any) => {
+    if (mcpStarted) return;
+    mcpStarted = true;
+    await startMcp(ctx);
+  });
+  pi.on("session_end", async () => { mcpClient?.stop(); });
 }
 """
 
@@ -154,6 +279,107 @@ def check_model(model: str, *, binary: str | None = None, timeout: float = 60.0)
     )
 
 
+def sanitize_open_websearch_name(mcp_name: str) -> str:
+    """The bridge's naming rule: ``open_websearch_<sanitized lowercase>``."""
+    return "open_websearch_" + re.sub(r"[^a-zA-Z0-9]", "_", mcp_name).lower()
+
+
+def resolve_open_websearch_command() -> list[str] | None:
+    """How to spawn the open-websearch MCP server: PATH binary, else npx."""
+    found = shutil.which("open-websearch")
+    if found:
+        return [found]
+    npx = shutil.which("npx")
+    if npx:
+        return [npx, "-y", "open-websearch"]
+    return None
+
+
+def list_open_websearch_tools(
+    command: list[str], *, timeout: float = 20.0
+) -> tuple[list[str], str | None]:
+    """Probe the MCP server (initialize + tools/list) for its tool names.
+
+    Returns (sanitized tool names, error). The names feed the ``--tools``
+    allowlist and the run's recorded tool list; on any failure the run
+    proceeds with the five camdb tools and the error is recorded instead.
+    """
+    env = dict(os.environ)
+    env["MODE"] = "stdio"
+    try:
+        proc = subprocess.Popen(  # noqa: S603 - resolved binary, fixed argv
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            bufsize=0,
+        )
+    except OSError as exc:
+        return [], f"{type(exc).__name__}: {exc}"
+    try:
+        assert proc.stdin is not None and proc.stdout is not None  # noqa: S101 - Popen pipes
+        fd = proc.stdout.fileno()
+        buf = b""
+
+        def send(payload: dict[str, Any]) -> None:
+            assert proc.stdin is not None  # noqa: S101 - set above
+            proc.stdin.write((json.dumps(payload) + "\n").encode())
+            proc.stdin.flush()
+
+        def read_result(want_id: int) -> dict[str, Any]:
+            nonlocal buf
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                if b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    try:
+                        msg = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if msg.get("id") == want_id:
+                        if "error" in msg:
+                            raise RuntimeError(f"MCP error: {msg['error']}")
+                        result = msg.get("result") or {}
+                        return result if isinstance(result, dict) else {}
+                    continue
+                ready, _, _ = select.select([fd], [], [], max(0.0, deadline - time.monotonic()))
+                if not ready:
+                    break
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                buf += chunk
+            raise TimeoutError(f"no MCP response to id {want_id} within {timeout:.0f}s")
+
+        send(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "camdb-pi-runner", "version": "1.0.0"},
+                },
+            }
+        )
+        read_result(1)
+        send({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
+        send({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        result = read_result(2)
+        names = [
+            sanitize_open_websearch_name(str(tool["name"]))
+            for tool in result.get("tools", [])
+            if isinstance(tool, dict) and tool.get("name")
+        ]
+        return names, None
+    except Exception as exc:
+        return [], f"{type(exc).__name__}: {exc}"
+    finally:
+        proc.kill()
+
+
 class PiRunner:
     auth_route = "pi"
 
@@ -167,6 +393,8 @@ class PiRunner:
         impersonate: bool = True,
         timeout_s: float = 900.0,
         binary: str | None = None,
+        web_tools: list[str] | None = None,
+        probe_timeout: float = 20.0,
     ) -> None:
         self.model = model
         self.db_path = db_path
@@ -175,6 +403,22 @@ class PiRunner:
         self.impersonate = impersonate
         self.timeout_s = timeout_s
         self.binary = binary or pi_binary()
+        self._web_tools = web_tools  # None: probe the MCP server on first use
+        self._probe_timeout = probe_timeout
+        self.web_tools_error: str | None = None
+
+    def tool_names(self) -> tuple[str, ...]:
+        # The full allowlist: the five camdb tools plus the bridged MCP tools.
+        if self._web_tools is None:
+            command = resolve_open_websearch_command()
+            if command is None:
+                self._web_tools = []
+                self.web_tools_error = "open-websearch not on PATH and npx not found"
+            else:
+                names, error = list_open_websearch_tools(command, timeout=self._probe_timeout)
+                self._web_tools = names
+                self.web_tools_error = error
+        return TOOL_NAMES + tuple(self._web_tools)
 
     def command(self, extension: Path, prompt: str) -> list[str]:
         return [
@@ -192,7 +436,7 @@ class PiRunner:
             "-e",
             str(extension),
             "--tools",
-            ",".join(TOOL_NAMES),
+            ",".join(self.tool_names()),
             prompt,
         ]
 
@@ -208,17 +452,15 @@ class PiRunner:
         started = time.monotonic()
         transcript.parent.mkdir(parents=True, exist_ok=True)
         with transcript.open("a", encoding="utf-8") as fh:
-            fh.write(
-                json.dumps(
-                    {
-                        "runner": "pi",
-                        "model": self.model,
-                        "tools": list(TOOL_NAMES),
-                        "web_search_endpoints": list(SEARCH_ENDPOINTS),
-                    }
-                )
-                + "\n"
-            )
+            header: dict[str, Any] = {
+                "runner": "pi",
+                "model": self.model,
+                "tools": list(self.tool_names()),
+                "open_websearch_tools": list(self._web_tools or []),
+            }
+            if self.web_tools_error:
+                header["open_websearch_error"] = self.web_tools_error
+            fh.write(json.dumps(header) + "\n")
         with tempfile.TemporaryDirectory(prefix="camdb-pi-") as tmp:
             workdir = Path(tmp)
             extension = workdir / "camdb-tools.ts"

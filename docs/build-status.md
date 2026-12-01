@@ -205,8 +205,76 @@ The spec is the contract; this file is only the progress record.
   verification only: the brief forbids flipping the repo public
   and forbids rewriting git history. The repo flips public
   only on the owner's explicit word after the publication
-
   gate in docs/spec/quality.md.
+  LANDED on main and tagged `m7`, 2026-11-30 (branch
+  t3/m7-hardening-publication, kept). Delivered:
+  docs/publication-scan.md (full-history gitleaks scan clean;
+  deny-list blob scan over all refs and credential regexes over
+  the full history diff: no credentials, no customer names, no
+  camera lists, no internal addresses; two low-severity items
+  inherent to the existing history, the owner's absolute home
+  path in three docs, since removed from the tree, and email
+  addresses in commit author metadata only, both reported for
+  the owner's disposition before any public flip; dependency
+  license audit clean, no AGPL or GPL); examples/
+  example-inventory.xlsx, a fully synthetic spreadsheet pinned
+  by tests/test_examples.py; the README quickstart with a
+  review page screenshot; CHANGELOG brought current through
+  M7; CONTRIBUTING's manufacturer-file and eval sections
+  written against the real commands; and a clean-environment
+  install smoke (fresh HOME and XDG dirs, `uv tool install`
+  from the local checkout as the stand-in for the private git
+  URL, stdin closed throughout: database created at schema
+  v12, 67 manufacturers seeded, example imported, all four
+  reports produced, `camdb serve` answering 200 on /healthz,
+  /, and /review and 403 to a foreign Host header). Full suite
+  at landing: 1042 passed; ruff, ruff format, mypy, and
+  lint-imports clean.
+  Definition of done (docs/acceptance.md), point by point:
+  1. Clean-account install plus `camdb serve` with zero
+     configuration: met, evidence the M7 smoke above (database
+     created, seeds loaded, UI answering; browser open is the
+     one step a headless smoke cannot show, and the same launch
+     path was exercised at M6 acceptance).
+  2. Example spreadsheet runs the full path with no stdin
+     prompt: met. Import and all four reports ran in the smoke
+     with stdin closed; research and review were exercised on
+     the same synthetic-camera path at M4 (Pi runner, five
+     cameras, all left in the review queue) and are covered by
+     the fake-runner and review tests. In the smoke the example
+     cameras were left flagged in the research queue, which is
+     the correct state for unresearched invented models.
+  3. Real research run under a Claude login and under an API
+     key: not this session's to close. The brief forbids live
+     Claude-runner runs (they spend the owner's Claude
+     credits); the owner runs the Claude route himself after
+     his 2026-12-01 limit reset (see M4 disposition).
+  4. Every CLI command tested; every service operation has a
+     CLI command and a web route: met (1042 tests, including
+     the CLI/web parity test).
+  5. Reports match the old tool or differences documented:
+     met at M3 (docs/parity.md, 969 differences, all in named
+     intended categories, 0 unexplained).
+  6. Eval set meets the accuracy bar set at M5: not closed by
+     this session. The bar is a comparison against the old
+     workflow on the Claude runner, which is owner-gated like
+     point 3. Pi-runner subset evidence improved after the M5
+     follow-up: 22/28 (78.6%) on the first five eval cameras,
+     up from 4/28.
+  7. CI green on Linux and macOS with no network access: the
+     suite needs no network by design (HCL and pricing come
+     from fixtures in tests); CI status for the `m7` tag is
+     recorded in the session's final report.
+  8. Publication gate passes and employer-scope decisions
+     reflected in what ships: met, with the two owner
+     disposition items in docs/publication-scan.md. The
+     spec's employer-scope calls (all five Verkada-facing
+     features public, the rip-and-replace flag named
+     `--replace`, HCL sync via the public page's embedded
+     JSON) are what M3 to M5 shipped.
+  9. A second team member has installed it and produced a
+     report without help: not this session's to close (the
+     owner's to arrange).
 
 ## After the milestones
 

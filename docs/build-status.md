@@ -176,11 +176,12 @@ The spec is the contract; this file is only the progress record.
   leaves the camera in research with its request intact, and
   the second failed run lands it in review with the failure
   note; the orchestrator test now pins the status and review
-  state after each run. A live one-camera Pi run for this fix
-  was attempted but the Pi model session produced no events
-  before the external cap while other eval runs contended for
-  the same provider, so the teardown proof rests on the
-  regression tests.
+  state after each run. Live proof after landing: the defect
+  scenario rerun on a copy of the feature-test database
+  (XDG under /tmp/testpass), one Verkada camera (CB53-E)
+  through the Pi runner, completed in the database and the
+  CLI exited on its own with rc=0, 85 seconds start to finish,
+  where the pre-fix runs hung past completion.
   Follow-up ACCEPTED (orchestrator acceptance pass,
   2026-11-30): the full suite on main was run by the
   orchestrator (1039 passed), and the custom search backend

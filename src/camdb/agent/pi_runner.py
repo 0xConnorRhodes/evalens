@@ -8,8 +8,13 @@ tools to the model directly, and no MCP server configuration has to be
 written anywhere (the alternatives were a project ``.pi/mcp.json``, which
 needs project trust and pollutes the user's tree, or ``--agent-dir``,
 which would lose the user's Pi auth and model catalog). Pi's built-in
-tools are disabled (``--no-builtin-tools``); web search and fetch are
-whatever the local Pi setup provides, and the run records the model id.
+tools are disabled (``--no-builtin-tools``). Web search and fetch are
+provided by the camdb extension itself, implemented in the tool host
+alongside the five shared tools: ``web_fetch`` goes through the same
+Fetcher as ``fetch_datasheet``, and ``web_search`` queries a keyless
+public search endpoint and records which endpoint answered. The run
+records the model id and writes its full tool list into the run
+transcript before the first tool call.
 
 Each extension tool call shells out to ``python -m camdb.agent.pi_tool_host``,
 which runs the same AgentTools implementation as every other runner
@@ -33,10 +38,19 @@ from pathlib import Path
 from typing import Any
 
 from camdb.agent import AgentResult, AgentTask
+from camdb.agent.pi_tool_host import SEARCH_ENDPOINTS
 from camdb.agent.tools import AgentTools
 from camdb.services.errors import UsageError
 
-TOOL_NAMES = ("fetch_datasheet", "read_datasheet", "search_datasheet", "set_fields", "finish")
+TOOL_NAMES = (
+    "fetch_datasheet",
+    "read_datasheet",
+    "search_datasheet",
+    "set_fields",
+    "finish",
+    "web_search",
+    "web_fetch",
+)
 
 EXTENSION_TS = """
 import { execFile } from "node:child_process";
@@ -79,6 +93,16 @@ export default function (pi: any) {
     ["finish", "End the task: outcome success, partial, or failed, plus a note.",
      { type: "object", properties: { outcome: { type: "string" },
        note: { type: "string" } }, required: ["outcome"] }],
+    ["web_search",
+     "Search the web for this camera's datasheet (title, URL, snippet per "
+     + "result). Use it to find the datasheet PDF URL, then fetch_datasheet.",
+     { type: "object", properties: { query: { type: "string" },
+       limit: { type: "integer" } }, required: ["query"] }],
+    ["web_fetch",
+     "Fetch a web page and return its text. For datasheet PDFs use "
+     + "fetch_datasheet instead; snippets and pages are not evidence.",
+     { type: "object", properties: { url: { type: "string" },
+       max_chars: { type: "integer" } }, required: ["url"] }],
   ];
   for (const [name, description, parameters] of defs) {
     pi.registerTool({
@@ -182,6 +206,19 @@ class PiRunner:
             / f"{task.manufacturer}-{task.model}.jsonl"
         )
         started = time.monotonic()
+        transcript.parent.mkdir(parents=True, exist_ok=True)
+        with transcript.open("a", encoding="utf-8") as fh:
+            fh.write(
+                json.dumps(
+                    {
+                        "runner": "pi",
+                        "model": self.model,
+                        "tools": list(TOOL_NAMES),
+                        "web_search_endpoints": list(SEARCH_ENDPOINTS),
+                    }
+                )
+                + "\n"
+            )
         with tempfile.TemporaryDirectory(prefix="camdb-pi-") as tmp:
             workdir = Path(tmp)
             extension = workdir / "camdb-tools.ts"

@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block body %}
+<h1 class="h4">Import a spreadsheet</h1>
+<p>{{ camera_count }} camera(s) in the database. {{ pending_count }} camera(s) in review. {{ queue_count }} camera(s) flagged for research.</p>
+<form id="drop-zone" method="post" enctype="multipart/form-data" class="border border-2 p-4 mb-3">
+<label class="form-label" for="file">Spreadsheet (.xlsx or .csv). Drop a file here or choose one.</label>
+<input class="form-control" type="file" name="file" id="file" required>
+<button class="btn btn-primary mt-2" type="submit">Import</button></form>
+{% if result %}<h2 class="h5">Import result</h2>
+<table class="table table-sm"><tbody>
+<tr><th>Matched (already known)</th><td id="matched-count">{{ matched }}</td></tr>
+<tr><th>New</th><td id="new-count">{{ new }}</td></tr>
+<tr><th>Pending research</th><td id="pending-count">{{ pending }}</td></tr></tbody></table>
+{% if pending %}<form method="post" action="{{ url_for('research_run') }}"><button class="btn btn-primary" type="submit" id="next-action">Start research</button></form>
+{% else %}<a class="btn btn-primary" id="next-action" href="{{ url_for('report_list') }}">Run a report</a>{% endif %}{% endif %}
+<h2 class="h5 mt-4">Export</h2><p><a href="{{ url_for('export') }}">Download an export bundle (NDJSON)</a></p>
+<form method="post" action="{{ url_for('import_bundle') }}" enctype="multipart/form-data" class="row g-2"><div class="col-auto"><input class="form-control" type="file" name="file" required></div><div class="col-auto"><button class="btn btn-secondary" type="submit">Import bundle</button></div></form>
+{% endblock %}

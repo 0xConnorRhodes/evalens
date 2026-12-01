@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}
+<h1 class="h4">Cameras</h1>
+<form method="get" class="row g-2 mb-3"><div class="col-auto"><select class="form-select" name="field"><option value="">Filter field</option>{% for f in all_fields %}<option value="{{ f.name }}">{{ f.label }}</option>{% endfor %}</select></div>
+<div class="col-auto"><select class="form-select" name="op"><option>=</option><option>!=</option><option>&gt;</option><option>&gt;=</option><option>&lt;</option><option>&lt;=</option><option>~</option><option>?</option></select></div>
+<div class="col-auto"><input class="form-control" name="value" placeholder="value"></div>
+<div class="col-auto"><input class="form-control" name="w" placeholder="filter term, e.g. resolution_mp >= 4"></div>
+<div class="col-auto"><button class="btn btn-primary" type="submit">Filter</button></div>
+<div class="col-auto"><a class="btn btn-secondary" href="{{ url_for('camera_new_form') }}">Add camera</a></div></form>
+{% if rows %}<table class="table table-sm table-striped"><thead><tr><th>ID</th><th>Manufacturer</th><th>Model</th><th>Kind</th><th>Status</th><th>Resolution (MP)</th><th>Form factor</th><th>Environment</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.id }}</td><td>{{ r.manufacturer }}</td><td><a href="{{ url_for('camera_show', camera_id=r.id) }}">{{ r.model }}</a></td><td>{{ r.kind }}</td><td>{{ r.status }}</td><td>{{ r.fields.resolution_mp|default('', true) }}</td><td>{{ r.fields.form_factor|default('', true) }}</td><td>{{ r.fields.environment|default('', true) }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p>No cameras match. Add a camera or import a spreadsheet to fill this list.</p>{% endif %}{% endblock %}

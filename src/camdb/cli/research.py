@@ -328,3 +328,55 @@ def run_cmd(
         )
         if summary.error:
             err(f"camdb: {summary.error}")
+
+
+@app.command("verkada")
+@handle_errors
+def verkada_cmd(
+    url: Annotated[
+        str | None,
+        typer.Option("--url", help="Pricing page to read (default: verkada.pricing_url)."),
+    ] = None,
+    fmt: Annotated[Fmt, typer.Option("--format")] = Fmt.table,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Sync the built-in Verkada catalog from Verkada's published pricing page."""
+    from camdb.services import fetching, verkada
+
+    s = settings({"verkada.pricing_url": url})
+    page_url = str(s["verkada.pricing_url"])
+    fetcher = fetching.HttpFetcher(impersonate=bool(s["fetch.impersonate"]))
+    with connect(s) as conn:
+        result = verkada.run_catalog(conn, fetcher, page_url)
+    if pick_format(fmt, as_json) == "json":
+        out(
+            dump_json(
+                {
+                    "source_url": result.source_url,
+                    "lineup": result.lineup,
+                    "created": result.created,
+                    "existing": result.existing,
+                    "requests_added": result.requests_added,
+                    "prices": result.prices,
+                    "price_quotes": result.price_quotes,
+                    "unpriced": result.unpriced,
+                    "no_longer_listed": result.no_longer_listed,
+                }
+            )
+        )
+    else:
+        out(
+            f"verkada catalog: {result.lineup} models in the published lineup;"
+            f" {len(result.created)} created, {result.existing} already present;"
+            f" {result.requests_added} research request(s) added;"
+            f" {len(result.prices)} price(s) recorded"
+        )
+        for model in result.created:
+            out(f"  created Verkada {model}")
+        for model, price in sorted(result.prices.items()):
+            out(f"  Verkada {model}: msrp_usd {price:g} (source: {result.source_url})")
+            out(f"    quote: {result.price_quotes[model]}")
+        for model in result.unpriced:
+            out(f"  Verkada {model}: no published price; msrp_usd left unset")
+        for model in result.no_longer_listed:
+            out(f"  Verkada {model}: no longer in the published lineup; latest cleared")

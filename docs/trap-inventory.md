@@ -462,3 +462,434 @@ Extracted 2026-11-30 from all 11 skills in the old research agent at `/home/conn
 426. Vivotek discontinued edge case: the official datasheet download URL often still works for discontinued models even when the product page 404s — research-vivotek
 427. Vivotek regional mirror edge case: main vivotek.com may 404 for older products, but regional mirrors (vivotek.com.my, vivotek.vn) often still host product pages and datasheets — research-vivotek
 428. Vivotek dome vs mini-dome edge case repeats item 396: mini-domes are under about 110mm diameter; check datasheet dimensions — research-vivotek
+
+## Mapping (added after the refactor)
+
+1. dropped: the old tool's uv-on-mainframe runtime; the new tool is an installed package
+2. dropped: queue selection is the orchestrator's job, enforced by the research queue, not agent knowledge
+3. dropped: manufacturer naming and aliases are database data (manufacturers service), not research knowledge
+4. -> camdb/agent/prompts/research.md §Finding the datasheet
+5. dropped: the old to_research field vocabulary is gone; requests name registry fields directly
+6. dropped: old query tool limits; replaced by the CLI and the orchestrator queue
+7. dropped: queue membership decides what is researched; the orchestrator enforces it
+8. dropped: the old single-field update tool and its status side effects are replaced by the set_fields tool and the status service
+9. dropped: the old batch update tool is replaced by set_fields; raw writes are impossible through the agent tools
+10. dropped: the old batch tool's dry-run/snapshot mechanics belong to the retired CouchDB tooling
+11. -> camdb/agent/prompts/research.md §Reading values
+12. -> camdb/agent/prompts/research.md §Reading values
+13. -> camdb/agent/prompts/research.md §Reading values
+14. -> camdb/agent/prompts/research.md §Reading values
+15. -> camdb/agent/prompts/research.md §Reading values
+16. -> camdb/agent/prompts/research.md §Reading values
+17. -> camdb/agent/prompts/research.md §Reading values
+18. -> camdb/agent/prompts/research.md §Reading values
+19. -> camdb/agent/prompts/research.md §Reading values
+20. dropped: storage shape is the schema's business; the registry defines resolution_mp as a plain number
+21. dropped: value parsing and validation live in the field registry validators, not in agent knowledge
+22. -> camdb/agent/prompts/research.md §Reading values
+23. -> camdb/agent/prompts/research.md §Reading values
+24. -> camdb/agent/prompts/research.md §Reading values
+25. -> camdb/agent/prompts/research.md §Reading values
+26. -> camdb/agent/prompts/research.md §Reading values
+27. dropped: the channel {count, status} object shape is old storage; the registry has two fields
+28. -> camdb/agent/prompts/research.md §Reading values
+29. -> camdb/agent/prompts/research.md §Non-camera devices
+30. dropped: channel auto-derivation on form factor write was an old-tool side effect; research now sets channels explicitly
+31. -> camdb/agent/prompts/research.md §Reading values
+32. dropped: the verified-channel write guard is enforced by the database and review workflow
+33. dropped: verified channel status is protected by the review workflow and the registry hint; the read-only rule is a database rule restated in the old skill
+34. dropped: the download_pdf.py/pdftotext flow is replaced by the Fetcher and the datasheet cache
+35. dropped: a NixOS shell workaround for the retired tooling
+36. dropped: Wayback fallback is implemented in the Fetcher, not agent knowledge
+37. dropped: the old CouchDB record structure is replaced by the relational schema
+38. -> camdb/agent/prompts/research.md §Reading values
+39. dropped: duplicate handling is a database uniqueness property in the new schema
+40. dropped: run reporting is recorded by the orchestrator (research_run rows and transcripts), not written by the agent
+41. -> camdb/agent/prompts/research.md §Non-camera devices
+42. -> camdb/agent/prompts/research.md §Non-camera devices
+43. -> camdb/agent/prompts/research.md §Non-camera devices
+44. -> camdb/agent/prompts/research.md §Non-camera devices
+45. -> camdb/agent/prompts/research.md §Non-camera devices
+46. dropped: a CouchDB collection mismatch in the retired tooling
+47. dropped: the batch dispatch workflow is replaced by the orchestrator's queue
+48. dropped: the MCP bridge wiring of the old agent; each new runner supplies its own search tooling
+49. dropped: old MCP tool names; runners expose search/fetch under their own names
+50. -> camdb/agent/prompts/research.md §Finding the datasheet
+51. dropped: old MCP search parameter details; runner-specific tooling
+52. dropped: old MCP fetch parameter details; runner-specific tooling
+53. -> camdb/agent/prompts/research.md §Finding the datasheet
+54. -> camdb/agent/prompts/research.md §Finding the datasheet
+55. -> camdb/agent/prompts/research.md §Finding the datasheet
+56. -> camdb/agent/prompts/research.md §Finding the datasheet
+57. -> camdb/agent/prompts/research.md §Finding the datasheet
+58. -> camdb/agent/prompts/research.md §Finding the datasheet
+59. -> camdb/agent/prompts/research.md §Finding the datasheet
+60. -> camdb/agent/prompts/research.md §Finding the datasheet
+61. -> camdb/agent/prompts/research.md §Finding the datasheet
+62. -> camdb/agent/prompts/research.md §Finding the datasheet
+63. -> camdb/agent/prompts/research.md §Finding the datasheet
+64. -> camdb/agent/prompts/research.md §Rules
+65. -> camdb/agent/prompts/research.md §Rules
+66. -> camdb/agent/prompts/research.md §Rules
+67. -> camdb/agent/prompts/research.md §Rules
+68. -> camdb/agent/manufacturers/arecont.md §Resolution
+69. -> camdb/agent/manufacturers/arecont.md §Resolution
+70. -> camdb/agent/manufacturers/arecont.md §Known traps
+71. -> camdb/agent/manufacturers/arecont.md §Form factor
+72. -> camdb/agent/manufacturers/arecont.md §Form factor
+73. -> camdb/agent/manufacturers/arecont.md §Model naming
+74. -> camdb/agent/manufacturers/arecont.md §Resolution
+75. -> camdb/agent/manufacturers/arecont.md §Model naming
+76. -> camdb/agent/manufacturers/arecont.md §Model naming
+77. -> camdb/agent/manufacturers/arecont.md §Model naming
+78. -> camdb/agent/manufacturers/arecont.md §Model naming
+79. -> camdb/agent/manufacturers/arecont.md §Model naming
+80. -> camdb/agent/manufacturers/arecont.md §Model naming
+81. -> camdb/agent/manufacturers/arecont.md §Model naming
+82. -> camdb/agent/manufacturers/arecont.md §Model naming
+83. -> camdb/agent/manufacturers/arecont.md §Model naming
+84. -> camdb/agent/manufacturers/arecont.md §Model naming
+85. -> camdb/agent/manufacturers/arecont.md §Model naming
+86. -> camdb/agent/manufacturers/arecont.md §Model naming
+87. -> camdb/agent/manufacturers/arecont.md §Model naming
+88. -> camdb/agent/manufacturers/arecont.md §Resolution
+89. -> camdb/agent/manufacturers/arecont.md §Sources
+90. -> camdb/agent/manufacturers/arecont.md §Sources
+91. -> camdb/agent/manufacturers/arecont.md §Sources
+92. -> camdb/agent/manufacturers/arecont.md §Sources
+93. -> camdb/agent/manufacturers/arecont.md §Sources
+94. -> camdb/agent/manufacturers/arecont.md §Sources
+95. -> camdb/agent/manufacturers/arecont.md §Sources
+96. -> camdb/agent/manufacturers/arecont.md §Resolution
+97. -> camdb/agent/manufacturers/arecont.md §Resolution
+98. -> camdb/agent/manufacturers/arecont.md §Model naming
+99. -> camdb/agent/manufacturers/arecont.md §Resolution
+100. -> camdb/agent/manufacturers/arecont.md §Model naming
+101. -> camdb/agent/manufacturers/arecont.md §Sources
+102. -> camdb/agent/manufacturers/arecont.md §Environment
+103. dropped: conflicts with the evidence discipline: form factor is set from the datasheet, never from the decoder alone
+104. dropped: a workload statistic, not research guidance; it could bias guesses
+105. -> camdb/agent/manufacturers/avigilon.md §Known traps
+106. -> camdb/agent/manufacturers/avigilon.md §Mounts
+107. -> camdb/agent/manufacturers/avigilon.md §Resolution
+108. -> camdb/agent/manufacturers/avigilon.md §Model naming
+109. -> camdb/agent/manufacturers/avigilon.md §Model naming
+110. -> camdb/agent/manufacturers/avigilon.md §Known traps
+111. -> camdb/agent/manufacturers/avigilon.md §Form factor
+112. -> camdb/agent/manufacturers/avigilon.md §Model naming
+113. -> camdb/agent/manufacturers/avigilon.md §Known traps
+114. -> camdb/agent/manufacturers/avigilon.md §Resolution
+115. -> camdb/agent/manufacturers/avigilon.md §Mounts
+116. -> camdb/agent/manufacturers/avigilon.md §Mounts
+117. -> camdb/agent/manufacturers/avigilon.md §Environment
+118. -> camdb/agent/manufacturers/avigilon.md §Environment
+119. -> camdb/agent/manufacturers/avigilon.md §Mounts
+120. -> camdb/agent/manufacturers/avigilon.md §Model naming
+121. -> camdb/agent/manufacturers/avigilon.md §Model naming
+122. -> camdb/agent/manufacturers/avigilon.md §Resolution
+123. -> camdb/agent/manufacturers/avigilon.md §Resolution
+124. -> camdb/agent/manufacturers/avigilon.md §Resolution
+125. -> camdb/agent/manufacturers/avigilon.md §Resolution
+126. -> camdb/agent/manufacturers/avigilon.md §Form factor
+127. -> camdb/agent/manufacturers/avigilon.md §Mounts
+128. -> camdb/agent/manufacturers/avigilon.md §Sources
+129. -> camdb/agent/manufacturers/avigilon.md §Model naming
+130. -> camdb/agent/manufacturers/avigilon.md §Model naming
+131. -> camdb/agent/manufacturers/avigilon.md §Model naming
+132. -> camdb/agent/manufacturers/avigilon.md §Known traps
+133. -> camdb/agent/manufacturers/avigilon.md §Known traps
+134. -> camdb/agent/manufacturers/avigilon.md §Known traps
+135. -> camdb/agent/manufacturers/avigilon.md §Sources
+136. -> camdb/agent/manufacturers/avigilon.md §Sources
+137. -> camdb/agent/manufacturers/avigilon.md §Sources
+138. -> camdb/agent/manufacturers/avigilon.md §Model naming
+139. -> camdb/agent/manufacturers/avigilon.md §Mounts
+140. -> camdb/agent/manufacturers/avigilon.md §Known traps
+141. -> camdb/agent/manufacturers/avigilon.md §Resolution
+142. -> camdb/agent/manufacturers/avigilon.md §Known traps
+143. -> camdb/agent/manufacturers/avigilon.md §Known traps
+144. -> camdb/agent/manufacturers/avigilon.md §Resolution
+145. -> camdb/agent/manufacturers/avigilon.md §Form factor
+146. -> camdb/agent/manufacturers/avigilon.md §Form factor
+147. -> camdb/agent/manufacturers/avigilon.md §Form factor
+148. -> camdb/agent/manufacturers/avigilon.md §Known traps
+149. -> camdb/agent/manufacturers/avigilon.md §Mounts
+150. -> camdb/agent/manufacturers/avigilon.md §Mounts
+151. -> camdb/agent/manufacturers/avigilon.md §Mounts
+152. -> camdb/agent/manufacturers/avigilon.md §Mounts
+153. -> camdb/agent/manufacturers/avigilon.md §Mounts
+154. -> camdb/agent/manufacturers/avigilon.md §Mounts
+155. -> camdb/agent/manufacturers/axis.md §ONVIF
+156. -> camdb/agent/manufacturers/axis.md §Sources
+157. -> camdb/agent/manufacturers/axis.md §Known traps
+158. -> camdb/agent/manufacturers/axis.md §Sources
+159. -> camdb/agent/manufacturers/axis.md §Sources
+160. -> camdb/agent/manufacturers/axis.md §Resolution
+161. -> camdb/agent/manufacturers/axis.md §Resolution
+162. -> camdb/agent/manufacturers/axis.md §Known traps
+163. -> camdb/agent/manufacturers/axis.md §Known traps
+164. -> camdb/agent/manufacturers/axis.md §Known traps
+165. -> camdb/agent/manufacturers/axis.md §Known traps
+166. -> camdb/agent/manufacturers/axis.md §Known traps
+167. -> camdb/agent/manufacturers/axis.md §Known traps
+168. -> camdb/agent/manufacturers/axis.md §Known traps
+169. -> camdb/agent/manufacturers/axis.md §Resolution
+170. -> camdb/agent/manufacturers/axis.md §Known traps
+171. -> camdb/agent/manufacturers/axis.md §Known traps
+172. -> camdb/agent/manufacturers/axis.md §Known traps
+173. -> camdb/agent/manufacturers/axis.md §Known traps
+174. -> camdb/agent/manufacturers/axis.md §Known traps
+175. -> camdb/agent/manufacturers/axis.md §Known traps
+176. -> camdb/agent/manufacturers/axis.md §Known traps
+177. -> camdb/agent/manufacturers/axis.md §Known traps
+178. -> camdb/agent/manufacturers/axis.md §Sources
+179. -> camdb/agent/manufacturers/axis.md §Form factor
+180. -> camdb/agent/manufacturers/axis.md §Form factor
+181. -> camdb/agent/manufacturers/axis.md §Environment
+182. -> camdb/agent/manufacturers/axis.md §Environment
+183. -> camdb/agent/manufacturers/axis.md §Environment
+184. -> camdb/agent/manufacturers/axis.md §ONVIF
+185. -> camdb/agent/manufacturers/axis.md §ONVIF
+186. -> camdb/agent/manufacturers/axis.md §ONVIF
+187. dropped: the old ONVIF string format is replaced by onvif_status plus onvif_profiles registry fields
+188. -> camdb/agent/manufacturers/axis.md §ONVIF
+189. -> camdb/agent/manufacturers/axis.md §Sources
+190. -> camdb/agent/manufacturers/axis.md §Sources
+191. -> camdb/agent/manufacturers/axis.md §Sources
+192. -> camdb/agent/manufacturers/axis.md §Sources
+193. -> camdb/agent/manufacturers/axis.md §Model naming
+194. -> camdb/agent/manufacturers/axis.md §Sources
+195. -> camdb/agent/manufacturers/axis.md §Resolution
+196. -> camdb/agent/manufacturers/axis.md §Resolution
+197. -> camdb/agent/manufacturers/axis.md §Known traps
+198. -> camdb/agent/manufacturers/axis.md §Model naming
+199. -> camdb/agent/manufacturers/axis.md §Model naming
+200. -> camdb/agent/manufacturers/axis.md §Known traps
+201. -> camdb/agent/manufacturers/axis.md §Model naming
+202. -> camdb/agent/manufacturers/axis.md §Resolution
+203. -> camdb/agent/manufacturers/axis.md §Resolution
+204. -> camdb/agent/manufacturers/axis.md §Resolution
+205. -> camdb/agent/manufacturers/axis.md §Resolution
+206. -> camdb/agent/manufacturers/axis.md §Model naming
+207. -> camdb/agent/manufacturers/axis.md §Model naming
+208. -> camdb/agent/manufacturers/axis.md §Resolution
+209. -> camdb/agent/manufacturers/axis.md §Sources
+210. -> camdb/agent/manufacturers/axis.md §Resolution
+211. -> camdb/agent/manufacturers/axis.md §Known traps
+212. -> camdb/agent/manufacturers/axis.md §Model naming
+213. -> camdb/agent/manufacturers/axis.md §Known traps
+214. -> camdb/agent/prompts/research.md §Non-camera devices
+215. -> camdb/agent/manufacturers/axis.md §Sources
+216. -> camdb/agent/manufacturers/axis.md §Model naming
+217. -> camdb/agent/manufacturers/axis.md §Known traps
+218. -> camdb/agent/manufacturers/axis.md §Resolution
+219. -> camdb/agent/manufacturers/axis.md §Sources
+220. -> camdb/agent/manufacturers/axis.md §Sources
+221. -> camdb/agent/manufacturers/axis.md §Form factor
+222. -> camdb/agent/manufacturers/axis.md §Known traps
+223. -> camdb/agent/manufacturers/axis.md §Form factor
+224. -> camdb/agent/manufacturers/axis.md §Form factor
+225. -> camdb/agent/manufacturers/axis.md §Sources
+226. -> camdb/agent/manufacturers/axis.md §Form factor
+227. -> camdb/agent/manufacturers/axis.md §Known traps
+228. -> camdb/agent/manufacturers/axis.md §Known traps
+229. -> camdb/agent/manufacturers/axis.md §Form factor
+230. -> camdb/agent/manufacturers/axis.md §Model naming
+231. -> camdb/agent/manufacturers/axis.md §Sources
+232. -> camdb/agent/prompts/research.md §Non-camera devices
+233. -> camdb/agent/manufacturers/bosch.md §Resolution
+234. -> camdb/agent/manufacturers/bosch.md §Resolution
+235. -> camdb/agent/manufacturers/bosch.md §Sources
+236. -> camdb/agent/manufacturers/bosch.md §Sources
+237. -> camdb/agent/manufacturers/bosch.md §Resolution
+238. dropped: conflicts with the never-guess evidence rule; the Bosch file now says finish partial when variants cannot be separated
+239. -> camdb/agent/manufacturers/bosch.md §Form factor
+240. -> camdb/agent/manufacturers/bosch.md §Sources
+241. -> camdb/agent/manufacturers/bosch.md §Sources
+242. -> camdb/agent/manufacturers/bosch.md §Sources
+243. -> camdb/agent/manufacturers/bosch.md §Sources
+244. -> camdb/agent/manufacturers/bosch.md §Sources
+245. -> camdb/agent/manufacturers/bosch.md §Sources
+246. -> camdb/agent/manufacturers/bosch.md §Resolution
+247. -> camdb/agent/manufacturers/bosch.md §Model naming
+248. -> camdb/agent/manufacturers/bosch.md §Environment
+249. -> camdb/agent/manufacturers/bosch.md §Resolution
+250. -> camdb/agent/manufacturers/bosch.md §Known traps
+251. -> camdb/agent/manufacturers/bosch.md §Environment
+252. -> camdb/agent/manufacturers/bosch.md §Environment
+253. -> camdb/agent/manufacturers/bosch.md §Resolution
+254. -> camdb/agent/manufacturers/bosch.md §Resolution
+255. -> camdb/agent/manufacturers/bosch.md §Resolution
+256. -> camdb/agent/manufacturers/bosch.md §Sources
+257. -> camdb/agent/manufacturers/hanwha.md §Sources
+258. -> camdb/agent/manufacturers/hanwha.md §Known traps
+259. -> camdb/agent/manufacturers/hanwha.md §Resolution
+260. -> camdb/agent/manufacturers/hanwha.md §Resolution
+261. -> camdb/agent/manufacturers/hanwha.md §Form factor
+262. -> camdb/agent/manufacturers/hanwha.md §Resolution
+263. -> camdb/agent/manufacturers/hanwha.md §Known traps
+264. -> camdb/agent/manufacturers/hanwha.md §Known traps
+265. -> camdb/agent/manufacturers/hanwha.md §Form factor
+266. -> camdb/agent/manufacturers/hanwha.md §Form factor
+267. -> camdb/agent/manufacturers/hanwha.md §Resolution
+268. -> camdb/agent/manufacturers/hanwha.md §Model naming
+269. -> camdb/agent/manufacturers/hanwha.md §Known traps
+270. -> camdb/agent/manufacturers/hanwha.md §Known traps
+271. -> camdb/agent/manufacturers/hanwha.md §Resolution
+272. -> camdb/agent/manufacturers/hanwha.md §Resolution
+273. -> camdb/agent/manufacturers/hanwha.md §Sources
+274. -> camdb/agent/manufacturers/hanwha.md §Form factor
+275. -> camdb/agent/manufacturers/hanwha.md §Model naming
+276. -> camdb/agent/manufacturers/hanwha.md §Sources
+277. -> camdb/agent/manufacturers/hanwha.md §Sources
+278. -> camdb/agent/manufacturers/hanwha.md §Known traps
+279. -> camdb/agent/manufacturers/hanwha.md §Sources
+280. -> camdb/agent/manufacturers/hanwha.md §Sources
+281. -> camdb/agent/manufacturers/hanwha.md §Sources
+282. -> camdb/agent/manufacturers/hanwha.md §Environment
+283. -> camdb/agent/manufacturers/hanwha.md §Resolution
+284. -> camdb/agent/manufacturers/hanwha.md §Form factor
+285. -> camdb/agent/manufacturers/hanwha.md §Form factor
+286. -> camdb/agent/manufacturers/hanwha.md §Known traps
+287. -> camdb/agent/manufacturers/hanwha.md §Model naming
+288. -> camdb/agent/manufacturers/hanwha.md §Resolution
+289. -> camdb/agent/manufacturers/hanwha.md §Model naming
+290. -> camdb/agent/manufacturers/hanwha.md §Resolution
+291. -> camdb/agent/manufacturers/hanwha.md §Form factor
+292. -> camdb/agent/manufacturers/hanwha.md §Model naming
+293. -> camdb/agent/manufacturers/hanwha.md §Model naming
+294. -> camdb/agent/manufacturers/hanwha.md §Known traps
+295. -> camdb/agent/manufacturers/hanwha.md §Resolution
+296. -> camdb/agent/manufacturers/hanwha.md §Resolution
+297. -> camdb/agent/manufacturers/hanwha.md §Resolution
+298. -> camdb/agent/manufacturers/hanwha.md §Sources
+299. -> camdb/agent/manufacturers/hanwha.md §Resolution
+300. -> camdb/agent/manufacturers/hanwha.md §Known traps
+301. dropped: the old shell-script batch update method is replaced by the orchestrator
+302. dropped: the old batch workflow is replaced by the orchestrator's queue
+303. -> camdb/agent/manufacturers/hikvision.md §Sources
+304. -> camdb/agent/manufacturers/hikvision.md §Environment
+305. -> camdb/agent/manufacturers/hikvision.md §Known traps
+306. -> camdb/agent/manufacturers/hikvision.md §Resolution
+307. -> camdb/agent/manufacturers/hikvision.md §Resolution
+308. -> camdb/agent/manufacturers/hikvision.md §Model naming
+309. -> camdb/agent/manufacturers/hikvision.md §Model naming
+310. -> camdb/agent/manufacturers/hikvision.md §Model naming
+311. -> camdb/agent/manufacturers/hikvision.md §Model naming
+312. -> camdb/agent/manufacturers/hikvision.md §Model naming
+313. -> camdb/agent/manufacturers/hikvision.md §Resolution
+314. -> camdb/agent/manufacturers/hikvision.md §Form factor
+315. -> camdb/agent/manufacturers/hikvision.md §Known traps
+316. -> camdb/agent/manufacturers/hikvision.md §Form factor
+317. -> camdb/agent/manufacturers/hikvision.md §Resolution
+318. -> camdb/agent/manufacturers/hikvision.md §Model naming
+319. -> camdb/agent/manufacturers/hikvision.md §Model naming
+320. -> camdb/agent/manufacturers/hikvision.md §Model naming
+321. -> camdb/agent/manufacturers/hikvision.md §Sources
+322. -> camdb/agent/manufacturers/hikvision.md §Model naming
+323. -> camdb/agent/manufacturers/hikvision.md §Sources
+324. -> camdb/agent/manufacturers/hikvision.md §Sources
+325. -> camdb/agent/manufacturers/hikvision.md §Sources
+326. -> camdb/agent/manufacturers/hikvision.md §Sources
+327. -> camdb/agent/manufacturers/hikvision.md §Environment
+328. -> camdb/agent/manufacturers/hikvision.md §Environment
+329. -> camdb/agent/manufacturers/hikvision.md §Model naming
+330. -> camdb/agent/manufacturers/hikvision.md §Resolution
+331. -> camdb/agent/manufacturers/hikvision.md §Resolution
+332. -> camdb/agent/manufacturers/hikvision.md §Resolution
+333. -> camdb/agent/manufacturers/hikvision.md §Model naming
+334. -> camdb/agent/manufacturers/hikvision.md §Model naming
+335. -> camdb/agent/manufacturers/hikvision.md §Resolution
+336. -> camdb/agent/manufacturers/hikvision.md §Resolution
+337. -> camdb/agent/manufacturers/hikvision.md §Sources
+338. -> camdb/agent/manufacturers/hikvision.md §Resolution
+339. -> camdb/agent/manufacturers/hikvision.md §Known traps
+340. -> camdb/agent/manufacturers/hikvision.md §Model naming
+341. -> camdb/agent/manufacturers/hikvision.md §Model naming
+342. -> camdb/agent/manufacturers/hikvision.md §Known traps
+343. -> camdb/agent/manufacturers/hikvision.md §Resolution
+344. -> camdb/agent/manufacturers/panasonic.md §Sources
+345. -> camdb/agent/manufacturers/panasonic.md §Sources
+346. -> camdb/agent/manufacturers/panasonic.md §Sources
+347. -> camdb/agent/manufacturers/panasonic.md §Resolution
+348. -> camdb/agent/manufacturers/panasonic.md §Resolution
+349. -> camdb/agent/manufacturers/panasonic.md §Resolution
+350. -> camdb/agent/manufacturers/panasonic.md §Sources
+351. -> camdb/agent/manufacturers/panasonic.md §Sources
+352. -> camdb/agent/manufacturers/panasonic.md §Resolution
+353. -> camdb/agent/manufacturers/panasonic.md §Form factor
+354. -> camdb/agent/manufacturers/panasonic.md §Sources
+355. -> camdb/agent/manufacturers/panasonic.md §Sources
+356. -> camdb/agent/manufacturers/panasonic.md §Sources
+357. -> camdb/agent/manufacturers/panasonic.md §Model naming
+358. -> camdb/agent/manufacturers/panasonic.md §Model naming
+359. -> camdb/agent/manufacturers/panasonic.md §Sources
+360. -> camdb/agent/manufacturers/panasonic.md §Model naming
+361. -> camdb/agent/manufacturers/panasonic.md §Sources
+362. -> camdb/agent/manufacturers/panasonic.md §Sources
+363. -> camdb/agent/manufacturers/panasonic.md §Model naming
+364. -> camdb/agent/manufacturers/panasonic.md §Resolution
+365. -> camdb/agent/manufacturers/panasonic.md §Resolution
+366. -> camdb/agent/manufacturers/panasonic.md §Resolution
+367. -> camdb/agent/manufacturers/panasonic.md §Known traps
+368. -> camdb/agent/manufacturers/panasonic.md §Model naming
+369. -> camdb/agent/manufacturers/panasonic.md §Environment
+370. -> camdb/agent/manufacturers/sony.md §Known traps
+371. -> camdb/agent/manufacturers/sony.md §Resolution
+372. -> camdb/agent/manufacturers/sony.md §Resolution
+373. -> camdb/agent/manufacturers/sony.md §Resolution
+374. -> camdb/agent/manufacturers/sony.md §Form factor
+375. -> camdb/agent/manufacturers/sony.md §Known traps
+376. -> camdb/agent/manufacturers/sony.md §Known traps
+377. -> camdb/agent/manufacturers/sony.md §Form factor
+378. -> camdb/agent/manufacturers/sony.md §ONVIF
+379. -> camdb/agent/manufacturers/sony.md §ONVIF
+380. dropped: the old ONVIF string format is replaced by onvif_status plus onvif_profiles registry fields
+381. -> camdb/agent/manufacturers/sony.md §ONVIF
+382. -> camdb/agent/manufacturers/sony.md §Sources
+383. -> camdb/agent/manufacturers/sony.md §Sources
+384. -> camdb/agent/manufacturers/sony.md §Sources
+385. -> camdb/agent/manufacturers/sony.md §Sources
+386. -> camdb/agent/manufacturers/sony.md §Resolution
+387. -> camdb/agent/manufacturers/sony.md §Resolution
+388. -> camdb/agent/manufacturers/sony.md §Known traps
+389. -> camdb/agent/manufacturers/sony.md §Resolution
+390. -> camdb/agent/manufacturers/sony.md §Known traps
+391. -> camdb/agent/manufacturers/sony.md §Known traps
+392. -> camdb/agent/manufacturers/sony.md §Model naming
+393. -> camdb/agent/manufacturers/sony.md §Environment
+394. -> camdb/agent/manufacturers/vivotek.md §Resolution
+395. -> camdb/agent/manufacturers/vivotek.md §Form factor
+396. -> camdb/agent/manufacturers/vivotek.md §Known traps
+397. -> camdb/agent/manufacturers/vivotek.md §Known traps
+398. -> camdb/agent/manufacturers/vivotek.md §Form factor
+399. -> camdb/agent/manufacturers/vivotek.md §Sources
+400. -> camdb/agent/manufacturers/vivotek.md §Sources
+401. -> camdb/agent/manufacturers/vivotek.md §Sources
+402. -> camdb/agent/manufacturers/vivotek.md §Sources
+403. -> camdb/agent/manufacturers/vivotek.md §Model naming
+404. -> camdb/agent/manufacturers/vivotek.md §Resolution
+405. -> camdb/agent/manufacturers/vivotek.md §Resolution
+406. -> camdb/agent/manufacturers/vivotek.md §Model naming
+407. -> camdb/agent/manufacturers/vivotek.md §Model naming
+408. -> camdb/agent/manufacturers/vivotek.md §Environment
+409. -> camdb/agent/manufacturers/vivotek.md §Resolution
+410. -> camdb/agent/manufacturers/vivotek.md §Model naming
+411. -> camdb/agent/manufacturers/vivotek.md §Known traps
+412. -> camdb/agent/manufacturers/vivotek.md §Known traps
+413. -> camdb/agent/manufacturers/vivotek.md §Model naming
+414. -> camdb/agent/manufacturers/vivotek.md §Model naming
+415. -> camdb/agent/manufacturers/vivotek.md §Known traps
+416. -> camdb/agent/manufacturers/vivotek.md §Known traps
+417. -> camdb/agent/manufacturers/vivotek.md §Known traps
+418. -> camdb/agent/manufacturers/vivotek.md §Known traps
+419. -> camdb/agent/manufacturers/vivotek.md §Known traps
+420. -> camdb/agent/manufacturers/vivotek.md §Model naming
+421. -> camdb/agent/manufacturers/vivotek.md §Known traps
+422. -> camdb/agent/manufacturers/vivotek.md §Resolution
+423. -> camdb/agent/manufacturers/vivotek.md §Form factor
+424. -> camdb/agent/manufacturers/vivotek.md §Known traps
+425. -> camdb/agent/manufacturers/vivotek.md §Known traps
+426. -> camdb/agent/manufacturers/vivotek.md §Sources
+427. -> camdb/agent/manufacturers/vivotek.md §Sources
+428. -> camdb/agent/manufacturers/vivotek.md §Known traps

@@ -141,6 +141,12 @@ SETTINGS: dict[str, Setting] = {
             "Verkada's public HCL page that `hcl sync` reads.",
         ),
         Setting(
+            "verkada.pricing_url",
+            "str",
+            "https://www.verkada.com/pricing/",
+            "Verkada's public pricing page that `research verkada` reads for the lineup and MSRP.",
+        ),
+        Setting(
             "fetch.impersonate",
             "bool",
             True,

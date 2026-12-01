@@ -199,6 +199,14 @@ The spec is the contract; this file is only the progress record.
   the same day: bare `camdb review` now opens the web UI on
   the review queue through the same launch path as
   `camdb serve`; 1033 tests passed.
+  Second follow-up the same day, from the orchestrator's
+  hands-on Chrome pass: evidence page links changed only the
+  iframe fragment, which Chrome's PDF viewer ignores after
+  load, so the viewer never moved. setPdfPage now forces a
+  fresh iframe document load at the new fragment, the PDF pane
+  clears when the review queue empties, and the Playwright
+  happy-path test asserts a fresh datasheet request on page
+  change (verified to fail against the old script).
 - M7 hardening and publication: enqueued through the dev
   session queue 2026-11-30 (entry sess-ab45fe84746f, branch
   t3/m7-hardening-publication, Muse Coding; the first launch

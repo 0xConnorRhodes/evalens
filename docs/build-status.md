@@ -168,8 +168,23 @@ The spec is the contract; this file is only the progress record.
   (127.0.0.1:8765, busy-port probe of /healthz). 1030 tests
   passed, ruff/format/mypy/lint-imports clean, Playwright suite
   4 passed in a separate CI job.
-- M7 hardening and publication: not started. The repo flips
-  public only on the owner's explicit word after the publication
+  ACCEPTED (orchestrator acceptance pass, 2026-11-30): the full
+  suite on main was run by the orchestrator (1030 passed); the
+  main CI run concluded success including the Playwright job
+  (the windows py3.12 failure remains the pre-existing
+  best-effort job). The orchestrator also served a scratch
+  database himself: /healthz, home, review, and research all
+  answered, a foreign Host header got 403, and the home page
+  carries no external asset references. One follow-up went
+  back the same day: bare `camdb review` must open the web UI
+  on the review queue as docs/spec/cli.md specifies; the
+  session had left it as help output.
+- M7 hardening and publication: enqueued through the dev
+  session queue 2026-11-30 (entry sess-ab45fe84746f, branch
+  t3/m7-hardening-publication, Muse Coding). Preparation and
+  verification only: the brief forbids flipping the repo public
+  and forbids rewriting git history. The repo flips public
+  only on the owner's explicit word after the publication
   gate in docs/spec/quality.md.
 
 ## After the milestones

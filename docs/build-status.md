@@ -178,13 +178,17 @@ The spec is the contract; this file is only the progress record.
   carries no external asset references. One follow-up went
   back the same day: bare `camdb review` must open the web UI
   on the review queue as docs/spec/cli.md specifies; the
-  session had left it as help output.
+  session had left it as help output. That follow-up landed
+  the same day: bare `camdb review` now opens the web UI on
+  the review queue through the same launch path as
+  `camdb serve`; 1033 tests passed.
 - M7 hardening and publication: enqueued through the dev
   session queue 2026-11-30 (entry sess-ab45fe84746f, branch
   t3/m7-hardening-publication, Muse Coding). Preparation and
   verification only: the brief forbids flipping the repo public
   and forbids rewriting git history. The repo flips public
   only on the owner's explicit word after the publication
+
   gate in docs/spec/quality.md.
 
 ## After the milestones

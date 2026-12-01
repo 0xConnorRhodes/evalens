@@ -1,4 +1,4 @@
 {% extends "base.html" %}{% block body %}
 <div class="row"><div class="col-md-6" id="review-pane">{% include "review_pane.html" %}</div>
-<div class="col-md-6">{% if datasheet_id %}<iframe id="pdf-frame" title="Datasheet PDF" src="{{ url_for('datasheet_show', datasheet_id=datasheet_id) }}#page={{ first_page }}" style="width:100%;height:85vh;border:1px solid #ccc"></iframe>{% if next_datasheet %}<link rel="prefetch" href="{{ url_for('datasheet_show', datasheet_id=next_datasheet) }}">{% endif %}{% else %}<p>No datasheet is recorded for this camera. Paste a URL or upload a PDF on the left, or approve as-is.</p>{% endif %}</div></div>
+<div class="col-md-6" id="pdf-pane">{% if datasheet_id %}<iframe id="pdf-frame" title="Datasheet PDF" src="{{ url_for('datasheet_show', datasheet_id=datasheet_id) }}#page={{ first_page }}" style="width:100%;height:85vh;border:1px solid #ccc"></iframe>{% if next_datasheet %}<link rel="prefetch" href="{{ url_for('datasheet_show', datasheet_id=next_datasheet) }}">{% endif %}{% else %}<p>No datasheet is recorded for this camera. Paste a URL or upload a PDF on the left, or approve as-is.</p>{% endif %}</div></div>
 {% endblock %}

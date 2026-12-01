@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block body %}<h1 class="h4">Reports</h1>
+{% for kind in kinds %}<h2 class="h5 mt-3">{{ kind }}</h2>
+<form method="post" action="{{ url_for('report_run', kind=kind) }}" enctype="multipart/form-data" class="row g-2">
+<div class="col-auto"><input class="form-control" type="file" name="file" required></div>
+<div class="col-auto"><input class="form-control" name="count_column" placeholder="count column"></div>
+{% if kind == 'bom' %}<div class="col-auto"><input class="form-control" name="encoder_mp" placeholder="encoder MP"></div><div class="col-auto"><input class="form-control" name="missing_mp" placeholder="missing MP"></div><div class="col-auto"><input class="form-control" name="replace" placeholder="replace manufacturers or all"></div>{% endif %}
+{% if kind in ('bom','equivalents') %}<div class="col-auto"><label><input type="checkbox" name="no_msrp"> No MSRP</label></div>{% endif %}
+<div class="col-auto"><button class="btn btn-primary" type="submit">Run {{ kind }} report</button></div></form>{% endfor %}{% endblock %}

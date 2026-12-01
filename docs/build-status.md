@@ -119,10 +119,35 @@ The spec is the contract; this file is only the progress record.
   through the Pi runner on Muse Coding, which is also the
   build model for the remaining milestones.
 - M5 knowledge files, Verkada catalog function, eval set:
-  enqueued through the dev session queue 2026-11-30 (entry
-  sess-45b60b794035, branch t3/m5-knowledge-catalog, Muse
-  Coding). Populates `msrp_usd` (the M3 equivalents column reads
-  it; blank until M5).
+  landed on main and tagged m5, 2026-11-30 (branch
+  t3/m5-knowledge-catalog, kept). Enqueued through the dev
+  session queue (entry sess-45b60b794035, Muse Coding).
+  Delivered: docs/trap-inventory.md with 428 items from the 11
+  old research skills, 394 mapped to a knowledge file or the
+  research procedure prompt and 34 dropped with reasons;
+  manufacturer knowledge files for the nine old-skill
+  manufacturers plus Verkada, in domains /
+  datasheet_url_templates / search_hints front matter;
+  `camdb research verkada` syncing Verkada's published pricing
+  page (migration 0012, verkada_sync), creating missing lineup
+  cameras, flagging them for research, clearing `latest` for
+  delisted models, and recording MSRP only from verbatim,
+  quote-verified page evidence; and the eval set
+  (src/camdb/eval_set.json: 30 audited cameras, 162 expected
+  field values, all nine manufacturers) with the runner-agnostic
+  harness and `camdb research eval`. Full suite at landing:
+  1009 passed; ruff, ruff format, mypy and lint-imports clean.
+  Live Verkada proof into a scratch database: lineup 49, rows
+  created 49, research requests added 735, prices recorded 49
+  (e.g. CD22 $799, CD32 $999, CD43 $1,199, each with a verified
+  verbatim quote); a second run created 0 rows and added 0
+  requests and 0 prices. Pi-runner eval proof (muse/muse-coding,
+  first 5 eval cameras, no Claude runner run): field accuracy
+  4/28 (14.3%), cost $0.00; AV4655DN scored 4/5 and the other
+  four scored 0 because the Pi tool set has no web search and
+  guessed datasheet URLs returned 404/403, which the items
+  record in their failure notes. The Claude-runner eval baseline
+  stays gated on the owner.
 - M6 web UI: not started.
 - M7 hardening and publication: not started. The repo flips
   public only on the owner's explicit word after the publication

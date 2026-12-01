@@ -140,11 +140,7 @@ def fetch_pricing(fetcher: "HttpFetcher | FakeFetcher", url: str = PRICING_URL) 
 
 def full_research_fields() -> list[str]:
     """Every agent-writable field except msrp_usd (the catalog writes prices itself)."""
-    return [
-        name
-        for name, f in registry.FIELDS.items()
-        if f.agent_writable and name != "msrp_usd"
-    ]
+    return [name for name, f in registry.FIELDS.items() if f.agent_writable and name != "msrp_usd"]
 
 
 def sync_catalog(
@@ -164,7 +160,10 @@ def sync_catalog(
             result.created.append(entry.model)
             cameras.set_fields(conn, camera_id, {"latest": True}, "import")
             added = research.request(
-                conn, [camera_id], full_research_fields(), note="new model from Verkada catalog sync"
+                conn,
+                [camera_id],
+                full_research_fields(),
+                note="new model from Verkada catalog sync",
             )
             result.requests_added += added.added
         else:

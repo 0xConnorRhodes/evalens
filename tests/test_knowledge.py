@@ -39,13 +39,15 @@ def test_vivotek_template_uses_only_orchestrator_placeholders() -> None:
 def test_parse_knowledge_accepts_spec_keys_block_lists_and_legacy_templates() -> None:
     parsed = knowledge.parse_knowledge(
         "---\ndomains: [example.com]\ndatasheet_url_templates:\n"
-        "  - \"https://example.com/{model_slug}.pdf\"\nsearch_hints:\n"
-        "  - \"Example MODEL datasheet\"\n---\n\n# Example\n\nBody.\n"
+        '  - "https://example.com/{model_slug}.pdf"\nsearch_hints:\n'
+        '  - "Example MODEL datasheet"\n---\n\n# Example\n\nBody.\n'
     )
     assert parsed.domains == ["example.com"]
     assert parsed.templates == ["https://example.com/{model_slug}.pdf"]
     assert parsed.search_hints == ["Example MODEL datasheet"]
-    legacy = knowledge.parse_knowledge("---\ntemplates: [https://x.test/{model}.pdf]\n---\n\nBody\n")
+    legacy = knowledge.parse_knowledge(
+        "---\ntemplates: [https://x.test/{model}.pdf]\n---\n\nBody\n"
+    )
     assert legacy.templates == ["https://x.test/{model}.pdf"]
 
 

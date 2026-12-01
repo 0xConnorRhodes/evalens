@@ -104,7 +104,9 @@ def load_set(path: Path | None = None) -> list[EvalCamera]:
             raise UsageError(f"{source}: an eval camera lacks manufacturer or model")
         expected = entry.get("expected")
         if not isinstance(expected, dict) or not expected:
-            raise UsageError(f"{source}: {entry['manufacturer']} {entry['model']} has no expected fields")
+            raise UsageError(
+                f"{source}: {entry['manufacturer']} {entry['model']} has no expected fields"
+            )
         out.append(EvalCamera(str(entry["manufacturer"]), str(entry["model"]), dict(expected)))
     if not out:
         raise UsageError(f"{source}: the eval set is empty")
@@ -126,7 +128,8 @@ def seed_lines(cameras_: list[EvalCamera]) -> list[str]:
     ]
     for name in sorted({c.manufacturer for c in cameras_}):
         kind = "verkada" if name == "Verkada" else "third_party"
-        lines.append(json.dumps({"type": "manufacturer", "name": name, "kind": kind, "aliases": []}))
+        record = {"type": "manufacturer", "name": name, "kind": kind, "aliases": []}
+        lines.append(json.dumps(record))
     for cam in cameras_:
         lines.append(
             json.dumps(

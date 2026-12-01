@@ -380,3 +380,145 @@ def verkada_cmd(
             out(f"  Verkada {model}: no published price; msrp_usd left unset")
         for model in result.no_longer_listed:
             out(f"  Verkada {model}: no longer in the published lineup; latest cleared")
+
+
+@app.command("eval")
+@handle_errors
+def eval_cmd(
+    set_path: Annotated[
+        str | None,
+        typer.Option("--set", help="Eval set JSON (default: the packaged eval set)."),
+    ] = None,
+    limit: Annotated[int | None, typer.Option("--limit", help="Score only the first N cameras.")] = None,
+    max_cost: Annotated[
+        float | None,
+        typer.Option("--max-cost", metavar="USD", help="Stop when run cost reaches USD."),
+    ] = None,
+    runner_name: Annotated[
+        str | None, typer.Option("--runner", help="Runner: claude or pi (research.runner).")
+    ] = None,
+    pi_model: Annotated[
+        str | None, typer.Option("--pi-model", help="Pi model id (research.pi_model).")
+    ] = None,
+    model: Annotated[str | None, typer.Option("--model", help="Model (research.model).")] = None,
+    db_dir: Annotated[
+        str | None,
+        typer.Option("--db", help="Keep the eval scratch database in this directory."),
+    ] = None,
+    fmt: Annotated[Fmt, typer.Option("--format")] = Fmt.table,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Run research against the eval set in a scratch database and score field accuracy."""
+    import tempfile
+    from pathlib import Path
+
+    from camdb.agent import claude_runner, pi_runner
+    from camdb.agent.orchestrator import Orchestrator
+    from camdb.services import evalset, fetching, store
+    from camdb.services.errors import UsageError
+
+    flags: dict[str, object] = {
+        "research.model": model,
+        "research.runner": runner_name,
+        "research.pi_model": pi_model,
+    }
+    s = settings(flags)
+    cameras_ = evalset.load_set(Path(set_path) if set_path else None)
+    if limit is not None:
+        cameras_ = cameras_[:limit]
+    runner_kind = str(s["research.runner"])
+    impersonate = bool(s["fetch.impersonate"])
+    fetcher = fetching.HttpFetcher(impersonate=impersonate)
+
+    scratch = Path(db_dir) if db_dir else Path(tempfile.mkdtemp(prefix="camdb-eval-"))
+    scratch.mkdir(parents=True, exist_ok=True)
+    data_dir = scratch
+    datasheets_dir = scratch / "datasheets"
+    conn = store.open_store(store.db_path(data_dir), notify=err)
+    try:
+        ids = evalset.seed_and_flag(conn, cameras_)
+        if runner_kind == "pi":
+            pi_model_value = str(s["research.pi_model"])
+            if not pi_model_value:
+                raise UsageError(
+                    "research.runner is pi but research.pi_model is not set",
+                    fix="camdb config set research.pi_model muse/muse-coding",
+                )
+            pi_runner.check_model(pi_model_value)
+            err(
+                f"DEBUG RUNNER: Pi runner (debug only), model {pi_model_value},"
+                " auth route pi; no Claude credits are used unless this Pi model"
+                " itself routes through Claude"
+            )
+            runner: object = pi_runner.PiRunner(
+                pi_model_value,
+                db_path=store.db_path(data_dir),
+                data_dir=data_dir,
+                datasheets_dir=datasheets_dir,
+                impersonate=impersonate,
+            )
+        elif runner_kind == "claude":
+            auth_mode = str(s["research.auth"])
+            auth = claude_runner.preflight(auth_mode)
+            err(f"auth: {auth.label}")
+            runner = claude_runner.ClaudeRunner(str(s["research.model"]), auth, mode=auth_mode)
+        else:  # config validation makes this unreachable
+            raise UsageError(f"unknown research.runner {runner_kind!r}")
+        summary = Orchestrator(
+            conn,
+            data_dir=data_dir,
+            datasheets_dir=datasheets_dir,
+            fetcher=fetcher,
+            runner=runner,  # type: ignore[arg-type]
+            max_cost=max_cost,
+            camera_ids=ids,
+        ).run()
+        report = evalset.EvalReport(
+            evalset.score(conn, cameras_), summary.cost_usd, summary.status
+        )
+    finally:
+        conn.close()
+    if pick_format(fmt, as_json) == "json":
+        out(
+            dump_json(
+                {
+                    "run_status": report.run_status,
+                    "cameras": report.cameras,
+                    "fields_correct": report.correct,
+                    "fields_total": report.total,
+                    "accuracy": round(report.accuracy, 4),
+                    "total_cost_usd": round(report.total_cost_usd, 4),
+                    "cost_per_camera_usd": round(report.cost_per_camera, 4),
+                    "per_field": {
+                        name: {"correct": c, "total": t}
+                        for name, (c, t) in report.per_field().items()
+                    },
+                    "per_camera": [
+                        {
+                            "manufacturer": sc.manufacturer,
+                            "model": sc.model,
+                            "correct": sc.correct,
+                            "total": sc.total,
+                            "fields": sc.fields,
+                            "actual": sc.actual,
+                        }
+                        for sc in report.scores
+                    ],
+                }
+            )
+        )
+    else:
+        out(
+            f"eval: {report.cameras} cameras, run {report.run_status};"
+            f" field accuracy {report.correct}/{report.total}"
+            f" ({report.accuracy:.1%}); cost ${report.total_cost_usd:.2f}"
+            f" (${report.cost_per_camera:.2f} per camera)"
+        )
+        for name, (c, t) in report.per_field().items():
+            out(f"  {name}: {c}/{t}")
+        for sc in report.scores:
+            missed = [name for name, ok in sc.fields.items() if not ok]
+            out(
+                f"  {sc.manufacturer} {sc.model}: {sc.correct}/{sc.total}"
+                + (f" (missed: {', '.join(missed)})" if missed else "")
+            )

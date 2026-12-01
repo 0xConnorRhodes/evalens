@@ -181,7 +181,14 @@ The spec is the contract; this file is only the progress record.
   (XDG under /tmp/testpass), one Verkada camera (CB53-E)
   through the Pi runner, completed in the database and the
   CLI exited on its own with rc=0, 85 seconds start to finish,
-  where the pre-fix runs hung past completion.
+  where the pre-fix runs hung past completion. A second live
+  proof in the teardown-fix session (2026-12-01): a
+  scratch-database run for Verkada CD22 (resolution_mp,
+  --runner pi --pi-model muse/muse-coding, --limit 1)
+  completed in the database at 02:04:47Z, 27 seconds after it
+  started, and the `camdb research run` command itself exited
+  rc=0 in 29 seconds total with no lingering Pi or
+  open-websearch process; the full suite then read 1045 passed.
   Follow-up ACCEPTED (orchestrator acceptance pass,
   2026-11-30): the full suite on main was run by the
   orchestrator (1039 passed), and the custom search backend

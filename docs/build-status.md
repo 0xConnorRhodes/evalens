@@ -280,6 +280,20 @@ The spec is the contract; this file is only the progress record.
   9. A second team member has installed it and produced a
      report without help: not this session's to close (the
      owner's to arrange).
+  ACCEPTED (orchestrator acceptance pass, 2026-11-30): the full
+  suite on main was run by the orchestrator (1042 passed); the
+  main, branch, and m7 tag CI runs all concluded success (the
+  windows job remains the pre-existing best-effort failure);
+  the repository is still private. The publication scan is
+  clean of credentials across the full history and all refs;
+  its two real findings (the owner's home path in three docs,
+  since fixed in the tree, and commit-metadata emails) are
+  inherent to the existing history and are the owner's call at
+  go-public time. With M7, all seven milestones are landed and
+  accepted; what remains is the orchestrator's feature-by-
+  feature test pass and the owner's items (the Claude-route
+  test after the 2026-12-01 reset, the trap inventory review,
+  the second team member install, and the go-public decision).
 
 ## After the milestones
 

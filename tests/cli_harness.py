@@ -99,7 +99,10 @@ def iter_invocations() -> Iterator[tuple[str, ...]]:
     """Every argv the no-prompt test runs: the root and each group bare, then every
     command bare and with its smoke args."""
     yield ()
-    yield from iter_group_paths()
+    for path in iter_group_paths():
+        if path == ("review",):
+            continue  # bare `camdb review` starts the web UI server; it never exits
+        yield path
     for path in iter_command_paths():
         if path == ("serve",):
             continue  # a foreground server, not a one-shot command; it never exits

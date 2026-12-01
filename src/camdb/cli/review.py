@@ -1,4 +1,4 @@
-"""`camdb review list | show | approve`. The web review pane is M6."""
+"""`camdb review`: bare, the web review queue; or list | show | approve."""
 
 from typing import Annotated
 
@@ -16,9 +16,22 @@ from camdb.cli._core import (
     settings,
 )
 from camdb.cli.camera import CHANGE_COLUMNS, IdOpt, MfrArg, ModelArg, SetOpt, address, change_row
+from camdb.cli.serve import launch_ui
 from camdb.services import cameras, review
 
-app = typer.Typer(help="Review pending changes: list, show, approve.", no_args_is_help=True)
+app = typer.Typer(help="Review pending changes: list, show, approve.")
+
+
+@app.callback(invoke_without_command=True)
+def _main(
+    ctx: typer.Context,
+    port: Annotated[int, typer.Option("--port", help="Port (default 8765).")] = 8765,
+    host: Annotated[str, typer.Option("--host", help="Bind address.")] = "127.0.0.1",
+    open_: Annotated[bool, typer.Option("--open/--no-open", help="Open the browser.")] = True,
+) -> None:
+    """Bare `camdb review` opens the web UI on the review queue."""
+    if ctx.invoked_subcommand is None:
+        launch_ui("/review", port=port, host=host, open_=open_)
 
 
 @app.command("list")

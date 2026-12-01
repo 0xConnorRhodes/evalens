@@ -167,7 +167,10 @@ The spec is the contract; this file is only the progress record.
   config, database and doctor pages; `camdb serve` on waitress
   (127.0.0.1:8765, busy-port probe of /healthz). 1030 tests
   passed, ruff/format/mypy/lint-imports clean, Playwright suite
-  4 passed in a separate CI job.
+  4 passed in a separate CI job. Follow-up the same day: bare
+  `camdb review` now opens the web UI on the review queue, as
+  cli.md specifies (shared launch path with `camdb serve`);
+  1033 tests passed.
 - M7 hardening and publication: not started. The repo flips
   public only on the owner's explicit word after the publication
   gate in docs/spec/quality.md.

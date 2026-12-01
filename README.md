@@ -2,10 +2,11 @@
 
 Custom agent harness for research and comparing security cameras.
 
-> Status: early development (milestone M0, skeleton only). Nothing
-> below the install line works yet.
+![The review page, showing the synthetic example cameras queued for review](assets/review.png)
 
-<!-- TODO(M7): one screenshot of the review page. -->
+The screenshot shows the review page over the synthetic example
+inventory from `examples/` (invented manufacturers and models, no
+real camera list).
 
 ## Quickstart
 
@@ -14,7 +15,26 @@ uv tool install git+https://github.com/0xConnorRhodes/camdb-public
 camdb serve
 ```
 
-<!-- TODO(M7): full quickstart with the example spreadsheet in examples/. -->
+`camdb serve` needs zero configuration. It creates the database,
+loads the manufacturer seeds, and opens the web UI in your browser.
+
+To run the full path from the command line, use the synthetic
+example spreadsheet in `examples/`:
+
+```sh
+camdb import examples/example-inventory.xlsx
+camdb camera list
+camdb report bom examples/example-inventory.xlsx
+camdb report compatibility examples/example-inventory.xlsx
+camdb report ccq examples/example-inventory.xlsx
+camdb report equivalents examples/example-inventory.xlsx
+```
+
+No command prompts, ever. Every command works with stdin closed.
+Imported cameras start unresearched and flagged for research. Run
+`camdb research run` to research them (see "How authentication
+works"), then approve the results in the review page or with
+`camdb review approve`.
 
 ## How authentication works
 

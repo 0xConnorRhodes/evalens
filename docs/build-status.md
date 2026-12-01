@@ -159,8 +159,15 @@ The spec is the contract; this file is only the progress record.
   extension and re-running the same 5-camera subset. The trap
   inventory (428 items, 394 mapped, 34 dropped with reasons) is
   the owner review gate.
-- M6 web UI: enqueued through the dev session queue 2026-11-30
-  (entry sess-b5549670eae7, branch t3/m6-web-ui, Muse Coding).
+- M6 web UI: landed 2026-11-30 (branch t3/m6-web-ui, Muse
+  Coding). Flask + Jinja + htmx with vendored Bootstrap 5, no
+  external assets; every service operation has a web route
+  (parity test in tests/test_web.py); review dual-pane with
+  keyboard flow, research progress polling, reports, HCL,
+  config, database and doctor pages; `camdb serve` on waitress
+  (127.0.0.1:8765, busy-port probe of /healthz). 1030 tests
+  passed, ruff/format/mypy/lint-imports clean, Playwright suite
+  4 passed in a separate CI job.
 - M7 hardening and publication: not started. The repo flips
   public only on the owner's explicit word after the publication
   gate in docs/spec/quality.md.

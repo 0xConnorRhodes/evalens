@@ -113,7 +113,11 @@ The spec is the contract; this file is only the progress record.
   flags were exercised against a scratch database. One
   acceptance item remains open: the five-camera research run
   under the owner Claude login, gated on the owner go-ahead
-  because it spends Claude credits.
+  because it spends Claude credits. Disposition the same day:
+  the owner runs the Claude-route test himself after his
+  monthly limits reset (2026-12-01), and Winter tests research
+  through the Pi runner on Muse Coding, which is also the
+  build model for the remaining milestones.
 - M5 knowledge files, Verkada catalog function, eval set:
   enqueued through the dev session queue 2026-11-30 (entry
   sess-45b60b794035, branch t3/m5-knowledge-catalog, Muse

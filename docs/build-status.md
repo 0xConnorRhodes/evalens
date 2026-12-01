@@ -159,7 +159,28 @@ The spec is the contract; this file is only the progress record.
   the owner's correction. Re-running the same 5-camera Pi eval
   subset: field accuracy 22/28 (78.6%), cost $0.00 (AV20185DN
   4/6, AV4655DN 4/5, AV1355DN 4/4, 12.0W-H5A-FE-DC1 4/7,
-  12C-H5A-4MH 6/6), up from 4/28.
+  12C-H5A-4MH 6/6), up from 4/28. Second follow-up
+  (2026-11-30, landed on main, no new tag): the Pi runner's
+  post-completion hang is fixed. Each Pi process now starts in
+  its own process group, the driver reads the event stream with
+  select against the run deadline instead of a blocking line
+  iteration (a finished camera can go silent while its MCP
+  grandchild holds the pipe, so neither a line, EOF, nor the
+  deadline arrived), and at each camera's end the whole group
+  is terminated, TERM then KILL, leader or not. Regression
+  tests with a fake pi that leaves a lingering child and
+  grandchild pin both the settled and the silent cases. The
+  spec's two-failures rule was also checked against the test
+  pass observation: the failures count across runs (the agent
+  is invoked fresh once per camera per run), so one failed run
+  leaves the camera in research with its request intact, and
+  the second failed run lands it in review with the failure
+  note; the orchestrator test now pins the status and review
+  state after each run. A live one-camera Pi run for this fix
+  was attempted but the Pi model session produced no events
+  before the external cap while other eval runs contended for
+  the same provider, so the teardown proof rests on the
+  regression tests.
   Follow-up ACCEPTED (orchestrator acceptance pass,
   2026-11-30): the full suite on main was run by the
   orchestrator (1039 passed), and the custom search backend

@@ -87,12 +87,27 @@ def test_set_fields_without_datasheet_is_refused(conn, tmp_path: Path, cam: int)
     assert len(research.queue(conn)) == 1  # still flagged after one failure
 
 
+def _camera_status(conn, cam: int) -> str:  # type: ignore[no-untyped-def]
+    row = conn.execute("SELECT status FROM camera WHERE id = ?", (cam,)).fetchone()
+    return str(row[0])
+
+
 def test_two_failures_land_in_review_with_note(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    # The spec's two failures are counted across runs, not within one:
+    # the orchestrator invokes the agent fresh once per camera per run,
+    # so a single failed run is only the first attempt.
     script = [("finish", {"outcome": "failed", "note": "datasheet is behind a login"})]
     run_orchestrator(conn, tmp_path, FakeRunner({cam: script}))
+    # First failure: item failed, camera stays in research, request
+    # intact, and nothing lands in review yet.
     assert len(research.queue(conn)) == 1
+    assert _camera_status(conn, cam) == "research"
+    assert review.pending(conn) == []
     run_orchestrator(conn, tmp_path, FakeRunner({cam: script}))
+    # Second failed run: requests cleared, camera in review with the
+    # agent's failure note and no changes.
     assert research.queue(conn) == []
+    assert _camera_status(conn, cam) == "review"
     pending = review.pending(conn)
     assert [p.camera_id for p in pending] == [cam]
     assert pending[0].failure_note == "datasheet is behind a login"

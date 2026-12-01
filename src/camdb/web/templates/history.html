@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block body %}
+<h1 class="h4">History: {{ camera.manufacturer }} {{ camera.model }}</h1>
+{% if changes %}<table class="table table-sm"><thead><tr><th>Change</th><th>Field</th><th>Old</th><th>New</th><th>Actor</th><th>Changed</th><th>Reviewed</th><th></th></tr></thead><tbody>
+{% for c in changes %}<tr><td>{{ c.id }}</td><td>{{ c.field }}</td><td>{{ c.field|display(c.old) }}</td><td>{{ c.field|display(c.new) }}</td><td>{{ c.actor }}</td><td>{{ c.changed_at }}</td><td>{{ 'yes' if c.reviewed_at else 'pending' }}</td><td><form method="post" action="{{ url_for('camera_undo', camera_id=camera.id) }}"><input type="hidden" name="change" value="{{ c.id }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Undo</button></form></td></tr>{% endfor %}</tbody></table>
+{% else %}<p>No changes recorded for this camera yet.</p>{% endif %}{% endblock %}

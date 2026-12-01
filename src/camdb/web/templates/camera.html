@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% import "_fields.html" as fh %}{% block body %}
+<h1 class="h4">{{ camera.manufacturer }} {{ camera.model }}</h1>
+<p>Status: {{ camera.status }}. Kind: {{ camera.kind }}. Pending changes: {{ camera.pending_changes }}. <a href="{{ url_for('camera_history', camera_id=camera.id) }}">History</a></p>
+<form method="post" action="{{ url_for('camera_set', camera_id=camera.id) }}">
+<table class="table table-sm"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>
+{% for f in all_fields %}<tr><td><label for="field_{{ f.name }}">{{ f.label }}</label></td><td>{{ fh.field_input(f, camera.fields.get(f.name)) }}</td></tr>{% endfor %}</tbody></table>
+<button class="btn btn-primary" type="submit">Save</button></form>
+<h2 class="h5 mt-4">Research</h2>
+<form method="post" action="{{ url_for('research_request') }}"><input type="hidden" name="camera_id" value="{{ camera.id }}"><div class="row g-2"><div class="col-auto"><input class="form-control" name="spec" placeholder="fields, comma separated"></div><div class="col-auto"><button class="btn btn-secondary" type="submit">Flag for research</button></div></div></form>
+<h2 class="h5 mt-4">Delete</h2>
+<form method="post" action="{{ url_for('camera_delete', camera_id=camera.id) }}"><label><input type="checkbox" name="confirm"> Confirm deletion</label> <button class="btn btn-danger btn-sm" type="submit">Delete camera</button></form>
+{% endblock %}

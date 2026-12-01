@@ -80,6 +80,30 @@ def changes(conn: db.Connection, camera_id: int) -> list[Change]:
     return [c for c in cameras.history(conn, camera_id) if c.reviewed_at is None]
 
 
+def undo_approval(conn: db.Connection, camera_id: int) -> int:
+    """Return a camera's last approval batch to pending (the web ``u`` key).
+
+    Only agent changes reviewed at the latest reviewed_at are un-reviewed;
+    research requests cleared by approval are not restored. Returns the
+    number of changes returned to pending.
+    """
+    with db.transaction(conn):
+        cameras.get_ref(conn, camera_id)
+        row = conn.execute(
+            "SELECT max(reviewed_at) FROM field_change WHERE camera_id = ? AND actor = 'agent'",
+            (camera_id,),
+        ).fetchone()
+        if row is None or row[0] is None:
+            return 0
+        count = conn.execute(
+            "UPDATE field_change SET reviewed_at = NULL"
+            " WHERE camera_id = ? AND actor = 'agent' AND reviewed_at = ?",
+            (camera_id, row[0]),
+        ).rowcount
+        status.refresh(conn, camera_id)
+        return int(count)
+
+
 def approve(
     conn: db.Connection, camera_id: int, edits: Mapping[str, object] | None = None
 ) -> ApproveResult:

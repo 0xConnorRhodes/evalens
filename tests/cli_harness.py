@@ -101,6 +101,8 @@ def iter_invocations() -> Iterator[tuple[str, ...]]:
     yield ()
     yield from iter_group_paths()
     for path in iter_command_paths():
+        if path == ("serve",):
+            continue  # a foreground server, not a one-shot command; it never exits
         yield path
         for extra in SMOKE_ARGS.get(path, []):
             yield (*path, *extra)

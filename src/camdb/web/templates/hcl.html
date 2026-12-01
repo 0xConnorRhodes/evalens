@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block body %}<h1 class="h4">HCL</h1>
+{% if status.synced %}<p>{{ status.entry_count }} entries from {{ status.manufacturers }} manufacturer(s). Synced {{ status.synced_at }} from {{ status.source_url }}. Stale: {{ 'yes' if status.stale else 'no' }}.</p>{% else %}<p>The HCL has never synced. Sync it to fill this page.</p>{% endif %}
+<form method="post" action="{{ url_for('hcl_sync') }}"><button class="btn btn-primary" type="submit">Sync HCL</button></form>{% endblock %}

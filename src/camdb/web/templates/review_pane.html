@@ -1,0 +1,25 @@
+<div id="review-data" data-camera-id="{{ camera.id }}" data-datasheet-id="{{ datasheet_id or '' }}" data-first-page="{{ first_page }}">
+<h1 class="h4">Review: {{ camera.manufacturer }} {{ camera.model }}</h1>
+<p id="queue-position">Queue: {{ position }} of {{ total }}</p>
+{% if entry.failure_note %}<div class="alert alert-warning">Research failed. {{ entry.failure_note }}</div>
+<h2 class="h5">Give the reviewer a datasheet</h2>
+<form method="post" action="{{ url_for('review_datasheet_url', camera_id=camera.id) }}" class="row g-2 mb-2"><div class="col-auto"><input class="form-control" name="url" placeholder="Datasheet URL" required></div><div class="col-auto"><button class="btn btn-secondary" type="submit">Use this URL</button></div></form>
+<form method="post" action="{{ url_for('review_datasheet_upload', camera_id=camera.id) }}" enctype="multipart/form-data" class="row g-2 mb-2"><div class="col-auto"><input class="form-control" type="file" name="file" accept="application/pdf" required></div><div class="col-auto"><button class="btn btn-secondary" type="submit">Upload PDF</button></div></form>
+<p>Or approve the camera as-is with the approve button below.</p>{% endif %}
+<table class="table table-sm" id="field-table"><thead><tr><th>Field</th><th>Old</th><th>New</th><th>Evidence</th><th></th></tr></thead><tbody>
+{% for c in changes %}<tr class="review-field {% if c.quote_verified == False %}table-warning unverified{% endif %}" data-field="{{ c.field }}" data-page="{{ c.source_page or '' }}" data-change-id="{{ c.id }}" tabindex="0">
+<td>{{ c.field }}</td><td>{{ c.field|display(c.old) }}</td><td>{{ c.field|display(c.new) }}
+{% if c.quote_verified == False %}<span class="badge text-bg-warning unverified-flag">unverified quote</span>{% endif %}
+<form method="post" action="{{ url_for('review_edit', camera_id=camera.id) }}" class="edit-form d-none"><input type="hidden" name="field" value="{{ c.field }}"><input class="form-control form-control-sm" name="value" value="{{ c.field|display(c.new) }}"><button class="btn btn-sm btn-primary" type="submit">Save edit</button></form></td>
+<td>{% if c.source_quote %}<blockquote class="small mb-1">{{ c.source_quote }}</blockquote>{% if c.source_page %}<a href="#" class="page-link-inline" data-page="{{ c.source_page }}">page {{ c.source_page }}</a>{% endif %}{% endif %}</td>
+<td><form method="post" action="{{ url_for('review_reject', camera_id=camera.id) }}"><input type="hidden" name="change" value="{{ c.id }}"><button class="btn btn-sm btn-outline-danger reject-btn" type="submit">Reject</button></form></td></tr>{% endfor %}
+</tbody></table>
+<div class="d-flex gap-2 flex-wrap">
+<form id="approve-form" method="post" action="{{ url_for('review_approve', camera_id=camera.id) }}" hx-post="{{ url_for('review_approve', camera_id=camera.id) }}" hx-target="#review-pane" hx-swap="innerHTML"><button class="btn btn-primary" id="approve-btn" type="submit">Approve (a)</button></form>
+<form method="post" action="{{ url_for('review_verify', camera_id=camera.id) }}"><button class="btn btn-secondary" type="submit" id="verify-btn">Verify channels (v)</button></form>
+<a class="btn btn-outline-secondary" id="skip-btn" href="{{ url_for('review_skip', camera_id=camera.id) }}">Skip (s)</a>
+<form method="post" action="{{ url_for('review_undo') }}"><button class="btn btn-outline-secondary" type="submit">Undo approval (u)</button></form></div>
+<form method="post" action="{{ url_for('review_requeue', camera_id=camera.id) }}" class="mt-3"><label class="form-label">Requeue for research (r)</label><div class="row g-2"><div class="col-auto"><input class="form-control" name="note" id="requeue-note" placeholder="optional note"></div><div class="col-auto"><button class="btn btn-secondary" type="submit">Requeue</button></div></div></form>
+<form method="post" action="{{ url_for('review_wrong_datasheet', camera_id=camera.id) }}" class="mt-2"><button class="btn btn-outline-danger" type="submit" id="wrong-ds-btn">Wrong datasheet (d)</button></form>
+<div id="key-help" class="d-none mt-3"><h2 class="h5">Keys</h2><ul><li>a approve and advance</li><li>j/k move between fields</li><li>e edit field</li><li>x reject field</li><li>v verify channel count</li><li>r requeue for research</li><li>d wrong datasheet</li><li>s skip</li><li>u undo last approval</li><li>? this list</li></ul></div>
+</div>

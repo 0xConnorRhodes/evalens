@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<h1 class="h4">Research</h1>{% if message %}<div class="alert alert-info">{{ message }}</div>{% endif %}
+<div hx-get="{{ url_for('research_fragment') }}" hx-trigger="load, every 1s" hx-swap="innerHTML">{% include "research_fragment.html" %}</div>
+<h2 class="h5 mt-3">Start a run</h2><form method="post" action="{{ url_for('research_run') }}" class="row g-2"><div class="col-auto"><input class="form-control" name="limit" placeholder="limit"></div><div class="col-auto"><input class="form-control" name="max_cost" placeholder="max cost USD"></div><div class="col-auto"><input class="form-control" name="manufacturer" placeholder="manufacturer"></div><div class="col-auto"><input class="form-control" name="spec" value="{{ spec }}"></div><div class="col-auto"><button class="btn btn-primary" type="submit">Run research</button></div></form>
+<form method="post" action="{{ url_for('research_stop') }}" class="mt-2"><button class="btn btn-outline-danger" type="submit">Stop run</button></form>
+<h2 class="h5 mt-3">Queue</h2>
+{% if queue %}<table class="table table-sm"><thead><tr><th>Manufacturer</th><th>Model</th><th>Status</th><th>Fields</th><th>Notes</th><th>Requested</th></tr></thead><tbody>{% for e in queue %}<tr><td>{{ e.manufacturer }}</td><td>{{ e.model }}</td><td>{{ e.status }}</td><td>{{ e.fields|join(', ') }}</td><td>{{ e.notes|join('; ') }}</td><td>{{ e.requested_at }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>The research queue is empty. Flag a camera from its page to fill it.</p>{% endif %}
+<form method="post" action="{{ url_for('research_request') }}" class="row g-2"><div class="col-auto"><input class="form-control" name="camera_id" placeholder="camera id"></div><div class="col-auto"><input class="form-control" name="spec" placeholder="fields"></div><div class="col-auto"><input class="form-control" name="note" placeholder="note"></div><div class="col-auto"><button class="btn btn-secondary" type="submit">Flag camera</button></div></form>
+<form method="post" action="{{ url_for('research_clear') }}" class="mt-2"><label><input type="checkbox" name="dry_run"> Dry run</label> <button class="btn btn-outline-danger" type="submit">Clear queue</button></form>
+<h2 class="h5 mt-3">Verkada catalog</h2><form method="post" action="{{ url_for('research_verkada') }}"><button class="btn btn-secondary" type="submit">Sync Verkada catalog</button></form>
+<p class="mt-2"><a href="{{ url_for('research_eval') }}">Eval set</a></p>
+{% endblock %}

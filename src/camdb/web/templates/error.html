@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}
+<div class="alert alert-danger" role="alert"><strong>Error:</strong> {{ summary }}
+{% if fix %}<div>Fix: {{ fix }}</div>{% endif %}
+<details class="mt-2"><summary>Raw error</summary><pre id="raw-error">{{ raw }}</pre></details>
+<button type="button" class="btn btn-sm btn-outline-danger" onclick="navigator.clipboard.writeText(document.getElementById('raw-error').textContent)">Copy error</button></div>
+{% endblock %}

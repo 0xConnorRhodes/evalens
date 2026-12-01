@@ -1,0 +1,6 @@
+<div id="research-status">
+{% if run %}<p>Run {{ run.id }}: {{ run.status }}{% if run.cancel_requested %} (stop requested){% endif %}, started {{ run.started_at }}{% if run.finished_at %}, finished {{ run.finished_at }}{% endif %}{% if run.model %}, model {{ run.model }}{% endif %}{% if run.auth_route %}, route {{ run.auth_route }}{% endif %}</p>
+{% if run.error %}<div class="alert alert-danger">{{ run.error }}</div>{% endif %}
+{% if run.items %}<table class="table table-sm"><thead><tr><th>Manufacturer</th><th>Model</th><th>State</th><th>Activity</th><th>Turns</th><th>Cost (USD)</th></tr></thead><tbody>{% for i in run.items %}<tr><td>{{ i.manufacturer }}</td><td>{{ i.model }}</td><td>{{ i.state }}</td><td>{{ i.activity or i.message or '' }}</td><td>{{ i.turns if i.turns is not none else '' }}</td><td>{{ i.cost_usd if i.cost_usd is not none else '' }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% else %}<p>No research runs yet. Start one from the form on this page.</p>{% endif %}
+<p>{{ queue|length }} camera(s) flagged for research.</p></div>

@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block body %}<h1 class="h4">Database</h1><p>Path: {{ db_path }}</p>
+<table class="table table-sm"><thead><tr><th>Check</th><th>Level</th><th>Detail</th></tr></thead><tbody>{% for f in findings %}<tr><td>{{ f.check }}</td><td>{{ f.level }}</td><td>{{ f.detail }}</td></tr>{% endfor %}</tbody></table>
+<form method="post" action="{{ url_for('db_backup') }}"><button class="btn btn-primary" type="submit">Backup</button></form>
+<h2 class="h5 mt-3">Datasheet cache</h2><form method="post" action="{{ url_for('datasheet_prune') }}"><label><input type="checkbox" name="dry_run"> Dry run</label> <button class="btn btn-outline-danger" type="submit">Prune unreferenced datasheets</button></form>{% endblock %}

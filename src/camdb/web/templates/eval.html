@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block body %}<h1 class="h4">Eval set</h1>
+{% if cameras %}<table class="table table-sm"><thead><tr><th>Manufacturer</th><th>Model</th><th>Expected fields</th></tr></thead><tbody>{% for c in cameras %}<tr><td>{{ c.manufacturer }}</td><td>{{ c.model }}</td><td>{{ c.expected|length }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>The eval set is empty.</p>{% endif %}
+<form method="post" action="{{ url_for('research_eval_run') }}" class="row g-2"><div class="col-auto"><input class="form-control" name="limit" placeholder="limit"></div><div class="col-auto"><button class="btn btn-primary" type="submit">Run eval</button></div></form>{% endblock %}

@@ -184,7 +184,10 @@ The spec is the contract; this file is only the progress record.
   `camdb serve`; 1033 tests passed.
 - M7 hardening and publication: enqueued through the dev
   session queue 2026-11-30 (entry sess-ab45fe84746f, branch
-  t3/m7-hardening-publication, Muse Coding). Preparation and
+  t3/m7-hardening-publication, Muse Coding; the first launch
+  failed instantly at provider start on the model bridge's
+  canned first reply, and the queue retry re-enqueued the
+  milestone as sess-2dba61fa750b). Preparation and
   verification only: the brief forbids flipping the repo public
   and forbids rewriting git history. The repo flips public
   only on the owner's explicit word after the publication

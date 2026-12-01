@@ -389,7 +389,9 @@ def eval_cmd(
         str | None,
         typer.Option("--set", help="Eval set JSON (default: the packaged eval set)."),
     ] = None,
-    limit: Annotated[int | None, typer.Option("--limit", help="Score only the first N cameras.")] = None,
+    limit: Annotated[
+        int | None, typer.Option("--limit", help="Score only the first N cameras.")
+    ] = None,
     max_cost: Annotated[
         float | None,
         typer.Option("--max-cost", metavar="USD", help="Stop when run cost reaches USD."),
@@ -473,9 +475,7 @@ def eval_cmd(
             max_cost=max_cost,
             camera_ids=ids,
         ).run()
-        report = evalset.EvalReport(
-            evalset.score(conn, cameras_), summary.cost_usd, summary.status
-        )
+        report = evalset.EvalReport(evalset.score(conn, cameras_), summary.cost_usd, summary.status)
     finally:
         conn.close()
     if pick_format(fmt, as_json) == "json":

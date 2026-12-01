@@ -62,7 +62,9 @@ def test_sync_is_idempotent_and_clears_latest_for_delisted(conn) -> None:  # typ
     assert again.created == []
     assert again.prices == {}
     assert again.requests_added == 0
-    smaller = [e for e in verkada.parse_pricing(FIXTURE.read_text(encoding="utf-8")) if e.model != "CD22"]
+    smaller = [
+        e for e in verkada.parse_pricing(FIXTURE.read_text(encoding="utf-8")) if e.model != "CD22"
+    ]
     result = verkada.sync_catalog(conn, smaller, URL, FIXTURE.read_text(encoding="utf-8"))
     assert result.no_longer_listed == ["CD22"]
     cd22 = cameras.resolve(conn, "Verkada", "CD22")

@@ -3,8 +3,7 @@
 ## What this is
 
 A from-scratch reimplementation of the CamDB camera database tool as a
-public-ready open source project. The old implementation lives at
-`/home/connor/code/camdb` (CouchDB-backed). It is a read-only behavior
+public-ready open source project. The old implementation (CouchDB-backed) is a read-only behavior
 reference: nothing is copied from it, it is never edited, and no code,
 test, fixture, or text moves from it into this repo. Where this spec and
 the old tool's behavior disagree, this spec wins; the disagreements are

@@ -153,5 +153,5 @@ def doctor(conn: db.Connection | None, inputs: DoctorInputs) -> Report:
         count = sum(1 for p in ds.rglob("*.pdf"))
         report.add("datasheets", "ok", f"{ds} ({count} PDF file(s))")
     else:
-        report.add("datasheets", "ok", f"{ds} (not created yet; the cache lands in M4)")
+        report.add("datasheets", "ok", f"{ds} (not created yet)")
     return report

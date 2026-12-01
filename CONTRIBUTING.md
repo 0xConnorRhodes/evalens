@@ -36,8 +36,44 @@ the `spec_field` rows, and the camera columns/satellites all agree.
 
 ## How to add a manufacturer file
 
-<!-- TODO(M5): camdb/agent/manufacturers/<name>.md format. -->
+Knowledge files live at `src/camdb/agent/manufacturers/<slug>.md`,
+one per manufacturer, where `<slug>` is the manufacturer's slug (see
+`camdb manufacturer list`). The file opens with YAML front matter:
+
+```yaml
+---
+domains: [example.com, docs.example.com]
+datasheet_url_templates: []
+search_hints:
+  - "Maker MODEL datasheet pdf"
+---
+```
+
+`domains` lists the manufacturer's own hosts (the Fetcher and the
+agent treat these as first-party sources). `datasheet_url_templates`
+holds URL patterns with a `MODEL` placeholder when datasheets live at
+predictable addresses; leave it empty when they do not.
+`search_hints` are search query templates, also with a `MODEL`
+placeholder. The body is plain markdown for the research agent: where
+datasheets live, how model numbers decode, how each spec field is
+derived for this maker, and known traps. Keep it to facts the agent
+cannot get from a datasheet alone. `tests/test_knowledge.py` checks
+that every seeded manufacturer has a knowledge file whose front
+matter parses.
 
 ## How to run the eval
 
-<!-- TODO(M5): eval set command and how to read its report. -->
+```sh
+uv run camdb research eval                 # full set, Claude runner
+uv run camdb research eval --limit 5       # first 5 cameras only
+uv run camdb research eval --runner pi --pi-model muse/muse-coding
+```
+
+The eval runs research against the packaged eval set
+(`src/camdb/eval_set.json`: 30 audited cameras with expected field
+values) in a scratch database, so it never touches your real data.
+It prints field accuracy overall and per field, plus total cost and
+cost per camera. Read accuracy per field, not just the headline: a
+field that drops usually means a knowledge file or the procedure
+prompt regressed. The Claude runner spends real Claude credits or
+API budget; the Pi runner is the cheap pipeline check.

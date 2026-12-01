@@ -42,7 +42,7 @@ The spec is the contract; this file is only the progress record.
   landing, leaving the implementation committed at b0f1a55
   (worktree suite 940 tests passing, verified by Winter) and the
   parity tools uncommitted (backed up at
-  /home/connor/m3-parity-tools/ on mainframe). The owner directed
+  a backup directory on the build host). The owner directed
   continuing on GLM 5.4. Two relaunches onto the existing
   t3/m3-reports branch failed instantly at provider start (not a
   quota problem: the Z.ai window read 18-29% used; a probe
@@ -61,7 +61,7 @@ The spec is the contract; this file is only the progress record.
   docs/parity.md, the landing merge, and the `m3` tag. The owner
   then switched the remainder to Muse Wonder (2026-11-30): the
   GLM thread is settled, its uncommitted files are salvaged at
-  /home/connor/m3-salvage/, and the Wonder continuation is
+  a salvage directory on the build host, and the Wonder continuation is
   running (thread mcp:96697c7a-bdb8-4ff5-8e33-902b05c7b180,
   branch t3/m3-wonder-finish) with instructions to merge
   t3/m3-parity-finish, copy in the salvage, finish the parity

@@ -148,7 +148,19 @@ The spec is the contract; this file is only the progress record.
   guessed datasheet URLs returned 404/403, which the items
   record in their failure notes. The Claude-runner eval baseline
   stays gated on the owner.
-- M6 web UI: not started.
+  ACCEPTED (orchestrator acceptance pass, 2026-11-30): the full
+  suite on main was run by the orchestrator (1009 passed) and
+  the CI blocking jobs are green (the windows py3.12 failure is
+  the pre-existing best-effort job; macos py3.13 was still
+  running at check time). One follow-up went back the same day:
+  the Pi-runner eval proof scored 4 of 28 because the headless
+  Pi tool set has no web search or fetch, so the agent could
+  not reach sources; the session is adding both tools to the Pi
+  extension and re-running the same 5-camera subset. The trap
+  inventory (428 items, 394 mapped, 34 dropped with reasons) is
+  the owner review gate.
+- M6 web UI: enqueued through the dev session queue 2026-11-30
+  (entry sess-b5549670eae7, branch t3/m6-web-ui, Muse Coding).
 - M7 hardening and publication: not started. The repo flips
   public only on the owner's explicit word after the publication
   gate in docs/spec/quality.md.

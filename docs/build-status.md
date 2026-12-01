@@ -179,8 +179,14 @@ The spec is the contract; this file is only the progress record.
   state after each run. A live one-camera Pi run for this fix
   was attempted but the Pi model session produced no events
   before the external cap while other eval runs contended for
-  the same provider, so the teardown proof rests on the
-  regression tests.
+  the same provider, so the teardown proof then rested on the
+  regression tests. Live proof followed in the teardown-fix
+  session (2026-12-01): a scratch-database run for Verkada
+  CD22 (resolution_mp, --runner pi --pi-model muse/muse-coding,
+  --limit 1) completed in the database at 02:04:47Z, 27 seconds
+  after it started, and the `camdb research run` command itself
+  exited rc=0 in 29 seconds total with no lingering Pi or
+  open-websearch process; the full suite then read 1045 passed.
   Follow-up ACCEPTED (orchestrator acceptance pass,
   2026-11-30): the full suite on main was run by the
   orchestrator (1039 passed), and the custom search backend

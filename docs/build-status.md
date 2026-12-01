@@ -147,7 +147,19 @@ The spec is the contract; this file is only the progress record.
   four scored 0 because the Pi tool set has no web search and
   guessed datasheet URLs returned 404/403, which the items
   record in their failure notes. The Claude-runner eval baseline
-  stays gated on the owner.
+  stays gated on the owner. Follow-up (2026-11-30, landed on
+  main, no new tag): the Pi runner now bridges the owner's
+  open-websearch MCP server (stdio, MODE=stdio) into the
+  headless run with the same spawn-and-register extension
+  mechanism the old research agent used, registering its tools
+  as open_websearch_<name> alongside the five camdb tools; the
+  runner probes the server for the --tools allowlist and
+  records the full tool list in each run transcript. A custom
+  in-tree search backend was built first and removed again on
+  the owner's correction. Re-running the same 5-camera Pi eval
+  subset: field accuracy 22/28 (78.6%), cost $0.00 (AV20185DN
+  4/6, AV4655DN 4/5, AV1355DN 4/4, 12.0W-H5A-FE-DC1 4/7,
+  12C-H5A-4MH 6/6), up from 4/28.
   ACCEPTED (orchestrator acceptance pass, 2026-11-30): the full
   suite on main was run by the orchestrator (1009 passed) and
   the CI blocking jobs are green (the windows py3.12 failure is

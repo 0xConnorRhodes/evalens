@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% import "_fields.html" as fh %}{% block body %}
+<h1 class="h4">Add camera</h1>
+<form method="post" action="{{ url_for('camera_add') }}"><div class="row g-2 mb-3"><div class="col-auto"><input class="form-control" name="manufacturer" placeholder="Manufacturer" required></div><div class="col-auto"><input class="form-control" name="model" placeholder="Model" required></div></div>
+<table class="table table-sm"><tbody>{% for f in all_fields %}<tr><td><label for="field_{{ f.name }}">{{ f.label }}</label></td><td>{{ fh.field_input(f, values.get(f.name)) }}</td></tr>{% endfor %}</tbody></table>
+<button class="btn btn-primary" type="submit">Add</button></form>{% endblock %}

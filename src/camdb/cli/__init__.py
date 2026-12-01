@@ -27,6 +27,9 @@ from camdb.cli import (
     review,
     transfer,
 )
+from camdb.cli import (
+    serve as serve_mod,
+)
 from camdb.cli._core import STATE
 from camdb.services import system
 
@@ -66,6 +69,7 @@ def version(as_json: bool = typer.Option(False, "--json", help="Print JSON.")) -
 app.command("import")(transfer.import_cmd)
 app.command("export")(transfer.export_cmd)
 app.command("doctor")(doctor.doctor_cmd)
+app.command("serve")(serve_mod.serve_cmd)
 app.command("list", help="Alias of `camdb camera list`.")(camera.list_cmd)
 app.add_typer(camera.app, name="camera")
 app.add_typer(manufacturer.app, name="manufacturer")

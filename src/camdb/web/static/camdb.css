@@ -1,0 +1,7 @@
+:root { --camdb-accent: #0b5cad; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+a { color: var(--camdb-accent); }
+.btn-primary { background-color: var(--camdb-accent); border-color: var(--camdb-accent); }
+.navbar-brand { color: var(--camdb-accent); font-weight: 600; }
+#drop-zone.dragover { outline: 2px solid var(--camdb-accent); }
+tr.review-field:focus { outline: 2px solid var(--camdb-accent); }

@@ -38,30 +38,23 @@ works"), then approve the results in the review page or with
 
 ## How authentication works
 
-CamDB never handles, stores, or asks for Claude credentials. Research
-runs the unmodified Claude Code CLI through the Claude Agent SDK, and
-that CLI owns authentication: either your own Claude Code login (run
-`claude` once and sign in) or your own `ANTHROPIC_API_KEY`. The
-`research.auth` setting picks the route explicitly.
+CamDB never handles, stores, or asks for credentials. Research runs
+through one of two agent runners, and each runner's own tooling owns
+authentication. Set `research.runner` to pick one:
 
-Before a run starts, `camdb research run` prints the route it will
-take. Detection runs `claude auth status` through the CLI itself;
-CamDB never reads credential or keychain files. With
-`research.auth = auto` (the default) or `login`, the child
-environment scrubs `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and
-the cloud provider variables, so a stray key cannot silently outrank
-a login and bill the wrong account. `api_key` requires the key
-route; `inherit` scrubs nothing, for Bedrock, Vertex, and other
-managed setups. The route actually taken is confirmed per run from
-the Agent SDK init message. Costs on the login route are labeled as
-list-price estimates; no per-seat charge exists there to report.
+- `claude` (the default) runs the Claude Code CLI through the Claude
+  Agent SDK. Sign in once with `claude`, or set your own
+  `ANTHROPIC_API_KEY`; the `research.auth` setting picks the route
+  (login, api_key, or inherit, for Bedrock, Vertex, and other managed
+  setups). On the login route the child environment scrubs stray API
+  key variables, so a login cannot be silently outranked by a key.
+- `pi` drives the same tools and task package through a headless Pi
+  process, with any model from your local Pi catalog
+  (`research.pi_model`, in the form `provider/model`). Pi's own
+  configuration owns its credentials.
 
-The second option is the Pi runner: setting `research.runner = pi`
-and `research.pi_model` to a model in your local Pi catalog (for
-example `provider/model`) drives the same tools and task package
-through a headless Pi process instead. Pi's own configuration owns
-its credentials. The command prints a line naming the runner and
-model before a run starts.
+Before a run starts, `camdb research run` prints the runner and route
+it will take.
 
 ## What the fetcher does
 

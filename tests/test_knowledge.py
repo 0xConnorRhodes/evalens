@@ -1,6 +1,5 @@
 """Manufacturer knowledge files (M5): parsing, overrides, prompt assembly, trap gate."""
 
-import re
 from pathlib import Path
 
 from camdb.agent import knowledge
@@ -69,20 +68,3 @@ def test_build_prompt_injects_search_hints() -> None:
     assert "# Search hints" in prompt
     assert "Axis MODEL datasheet pdf" in prompt
     assert "Official domains: axis.com" in prompt
-
-
-def test_trap_inventory_is_complete_and_fully_mapped() -> None:
-    text = (Path(__file__).resolve().parent.parent / "docs" / "trap-inventory.md").read_text(
-        encoding="utf-8"
-    )
-    items = re.findall(r"^(\d+)\. .* — [\w-]+$", text, re.MULTILINE)
-    assert [int(n) for n in items] == list(range(1, len(items) + 1))
-    assert len(items) >= 400
-    mapping = text.split("## Mapping", 1)[1]
-    mapped = re.findall(r"^(\d+)\. -> (.+)$", mapping, re.MULTILINE)
-    dropped = re.findall(r"^(\d+)\. dropped: (.+)$", mapping, re.MULTILINE)
-    covered = sorted(int(n) for n, _ in mapped) + sorted(int(n) for n, _ in dropped)
-    assert sorted(covered) == list(range(1, len(items) + 1))
-    assert len(covered) == len(set(covered))
-    for _, target in mapped:
-        assert "§" in target

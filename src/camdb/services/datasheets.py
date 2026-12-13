@@ -8,7 +8,8 @@ always wins. Page text is extracted once, at download time, into
 
 Extraction uses pypdfium2. Why: it is a single self-contained wheel (no
 system ``pdftotext`` binary, which would break the one-command install),
-its PDFium engine is BSD/Apache licensed (PyMuPDF is AGPL and is banned), and page text comes from one call per page.
+its PDFium engine is BSD/Apache licensed (PyMuPDF is AGPL and is
+banned), and page text comes from one call per page.
 """
 
 import hashlib

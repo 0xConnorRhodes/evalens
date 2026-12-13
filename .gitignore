@@ -34,10 +34,3 @@ spike/out/
 .DS_Store
 .idea/
 .vscode/
-
-# Project records live outside the repo; only the README
-# screenshot is tracked.
-/docs/*
-!/docs/images/
-/docs/images/*
-!/assets/review.png

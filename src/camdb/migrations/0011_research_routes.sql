@@ -1,5 +1,5 @@
--- M4: research runs record the Pi route and non-login Claude routes
---, and a camera that failed research
+-- M4: research runs record the Pi route and non-login Claude routes,
+-- and a camera that failed research
 -- twice gets a review home with the agent's failure note.
 CREATE TABLE research_run_new (
     id               INTEGER PRIMARY KEY,

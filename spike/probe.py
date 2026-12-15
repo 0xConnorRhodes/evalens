@@ -57,8 +57,8 @@ async def main(cfg: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"sdk_version": sdk_version, "parent_pid": os.getpid(), "messages": [], "stderr": []}
     opts: dict[str, Any] = dict(cfg.get("options", {}))
     if cfg.get("custom_tool"):
-        server = create_sdk_mcp_server("camdb", version="0.0.0", tools=[lookup_camera])
-        opts["mcp_servers"] = {"camdb": server}
+        server = create_sdk_mcp_server("evalens", version="0.0.0", tools=[lookup_camera])
+        opts["mcp_servers"] = {"evalens": server}
     opts["stderr"] = lambda line: out["stderr"].append(line)
     options = ClaudeAgentOptions(**opts)
     try:

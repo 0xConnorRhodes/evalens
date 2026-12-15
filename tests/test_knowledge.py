@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from camdb.agent import knowledge
+from evalens.agent import knowledge
 
 MANUFACTURERS = [
     "arecont",
@@ -51,7 +51,7 @@ def test_parse_knowledge_accepts_spec_keys_block_lists_and_legacy_templates() ->
 
 
 def test_user_override_wins_over_packaged_file(tmp_path: Path) -> None:
-    override = tmp_path / "camdb" / "manufacturers" / "axis.md"
+    override = tmp_path / "evalens" / "manufacturers" / "axis.md"
     override.parent.mkdir(parents=True)
     override.write_text(
         "---\ndomains: [override.example]\n---\n\n# Axis override\n\nCustom guidance.\n",

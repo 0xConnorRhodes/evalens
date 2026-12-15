@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from camdb.services import classify
-from camdb.services.classify import CcqValue, Compatibility, Facts
+from evalens.services import classify
+from evalens.services.classify import CcqValue, Compatibility, Facts
 
 L = Compatibility
 
@@ -71,7 +71,7 @@ def test_ccq_values_are_the_form_options_in_order() -> None:
     assert set(classify.CCQ_OF.values()) <= set(CcqValue)
 
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "camdb"
+SRC = Path(__file__).resolve().parents[1] / "src" / "evalens"
 LADDER_TEXT = {v.value for v in Compatibility} | {v.value for v in CcqValue}
 
 

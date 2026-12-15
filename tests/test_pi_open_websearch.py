@@ -5,8 +5,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from camdb.agent import AgentTask
-from camdb.agent.pi_runner import (
+from evalens.agent import AgentTask
+from evalens.agent.pi_runner import (
     EXTENSION_TS,
     TOOL_NAMES,
     PiRunner,
@@ -64,7 +64,7 @@ def _runner(tmp_path: Path) -> PiRunner:
     )
 
 
-def test_allowlist_is_camdb_tools_plus_bridged_tools(tmp_path: Path) -> None:
+def test_allowlist_is_evalens_tools_plus_bridged_tools(tmp_path: Path) -> None:
     runner = _runner(tmp_path)
     assert runner.tool_names() == TOOL_NAMES + tuple(WEB_TOOLS)
     cmd = runner.command(tmp_path / "ext.ts", "prompt")
@@ -78,7 +78,7 @@ def test_extension_bridges_open_websearch() -> None:
     assert '"tools/call"' in EXTENSION_TS
     assert "session_start" in EXTENSION_TS
     assert "sanitizeMcpName" in EXTENSION_TS
-    assert "web_search" not in TOOL_NAMES  # no camdb-built search backend
+    assert "web_search" not in TOOL_NAMES  # no evalens-built search backend
     # The MCP writes are newline-delimited JSON: the extension source must
     # carry the two-character escape, not a literal newline in the string.
     assert 'params }) + "' + chr(92) + 'n"' in EXTENSION_TS

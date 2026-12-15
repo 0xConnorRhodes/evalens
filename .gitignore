@@ -22,7 +22,7 @@ htmlcov/
 *.sqlite3
 *.db-wal
 *.db-shm
-camdb.toml
+evalens.toml
 logs/
 .env
 .env.*

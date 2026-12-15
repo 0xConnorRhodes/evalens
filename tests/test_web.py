@@ -8,8 +8,8 @@ import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
-from camdb.services import cameras, datasheets, store
-from camdb.web import SERVICE_OPERATIONS, create_app
+from evalens.services import cameras, datasheets, store
+from evalens.web import SERVICE_OPERATIONS, create_app
 from tests.conftest import write_csv
 from tests.pdf_fixtures import make_pdf
 
@@ -70,7 +70,7 @@ def seed_review(data: Path, *, verified: bool = True) -> tuple[int, int]:
 def test_healthz_shape(client: FlaskClient) -> None:
     data = client.get("/healthz").get_json()
     assert data["status"] == "ok"
-    assert "camdb" in data and data["db"].endswith("camdb.db")
+    assert "evalens" in data and data["db"].endswith("evalens.db")
 
 
 def test_host_header_rejected(client: FlaskClient) -> None:
@@ -245,7 +245,7 @@ def test_failed_research_review_actions(client: FlaskClient, web: tuple[Flask, P
 def test_research_pages_and_spawn(client: FlaskClient, web: tuple[Flask, Path]) -> None:
     app, _data = web
     spawned: list[list[str]] = []
-    app.config["CAMDB_SPAWNER"] = spawned.append
+    app.config["EVALENS_SPAWNER"] = spawned.append
     assert (
         client.post("/cameras/new", data={"manufacturer": "Axis", "model": "P1"}).status_code == 302
     )
@@ -266,7 +266,7 @@ def test_reports_download(
     import tests.conftest as conftest
 
     fixture = Path(conftest.__file__).parent / "fixtures" / "hcl_page.html"
-    monkeypatch.setenv("CAMDB_HCL_URL", fixture.as_uri())
+    monkeypatch.setenv("EVALENS_HCL_URL", fixture.as_uri())
     # The app was already created; reports read settings captured at creation,
     # so rebuild with the env in place.
     app = create_app(data_dir=web[1], datasheets_dir=web[1] / "datasheets")
@@ -286,7 +286,7 @@ def test_config_db_doctor_pages(client: FlaskClient) -> None:
     assert "data_dir" in client.get("/config").get_data(as_text=True)
     assert client.post("/db/backup").status_code == 302
     db_page = client.get("/db").get_data(as_text=True)
-    assert "camdb.db" in db_page
+    assert "evalens.db" in db_page
     assert client.get("/doctor").status_code == 200
     assert client.get("/hcl").status_code == 200
     assert client.get("/export").status_code == 200

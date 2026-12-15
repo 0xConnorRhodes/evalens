@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from camdb.services import cameras, hcl
+from evalens.services import cameras, hcl
 from tests.conftest import HCL_FIXTURE, HCL_URL, CliRun, dump_tables
 
 PAGE = HCL_FIXTURE.read_text()
@@ -166,7 +166,7 @@ def test_cli_sync_strict_failure_exits_1_and_changes_nothing(cli: CliRun, tmp_pa
     assert cli("hcl", "sync").exit_code == 0
     bad = tmp_path / "bad.html"
     bad.write_text(BROKEN["no list"])
-    result = cli("hcl", "sync", env={"CAMDB_HCL_URL": bad.as_uri()})
+    result = cli("hcl", "sync", env={"EVALENS_HCL_URL": bad.as_uri()})
     assert result.exit_code == 1
     assert "the page has no compatibilityList data; nothing changed" in result.stderr
     assert cli.json("hcl", "status", "--json")["entry_count"] == 4

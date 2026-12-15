@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from camdb.services import cameras, fetching, verkada
+from evalens.services import cameras, fetching, verkada
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "verkada_pricing.html"
 URL = "https://www.verkada.com/pricing/"

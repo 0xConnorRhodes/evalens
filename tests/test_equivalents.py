@@ -1,11 +1,11 @@
-"""Verkada equivalents: the old matcher's behavior checklist, rewritten against camdb."""
+"""Verkada equivalents: the old matcher's behavior checklist, rewritten against evalens."""
 
 import sqlite3
 
 import pytest
 
-from camdb.services import cameras, equivalents
-from camdb.services.equivalents import Candidate, Spec
+from evalens.services import cameras, equivalents
+from evalens.services.equivalents import Candidate, Spec
 
 
 def C(model: str, ff: str, mp: float | None, env: str = "outdoor", **kw: object) -> Candidate:

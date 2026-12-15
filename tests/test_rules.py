@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "camdb"
+SRC = Path(__file__).resolve().parents[1] / "src" / "evalens"
 
 
 def _py_files(sub: str = "") -> list[Path]:

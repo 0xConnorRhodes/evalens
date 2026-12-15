@@ -18,7 +18,7 @@ BUNDLED_CLI = str(Path(__import__("claude_agent_sdk").__file__).parent / "_bundl
 BASE_ENV = {k: os.environ[k] for k in ("HOME", "PATH", "USER", "LANG") if k in os.environ}
 BASE_ENV["TERM"] = "dumb"
 
-TMP = Path(tempfile.mkdtemp(prefix="camdb-spike-"))
+TMP = Path(tempfile.mkdtemp(prefix="evalens-spike-"))
 EMPTY_HOME = TMP / "empty-home"
 EMPTY_HOME.mkdir()
 CANARY = TMP / "canary-project"
@@ -116,12 +116,12 @@ def experiments() -> dict[str, callable]:
             {"prompt": CANARY_PROMPT, "custom_tool": True,
              "options": {"model": MODEL, "max_turns": 1, "cwd": str(CANARY), "setting_sources": [],
                          "tools": ["WebSearch", "WebFetch"],
-                         "allowed_tools": ["WebSearch", "WebFetch", "mcp__camdb__lookup_camera"]}}, BASE_ENV),
+                         "allowed_tools": ["WebSearch", "WebFetch", "mcp__evalens__lookup_camera"]}}, BASE_ENV),
         "iso_none_strict_mcp": lambda: probe(
             {"prompt": CANARY_PROMPT, "custom_tool": True,
              "options": {"model": MODEL, "max_turns": 1, "cwd": str(CANARY), "setting_sources": [],
                          "strict_mcp_config": True, "tools": ["WebSearch", "WebFetch"],
-                         "allowed_tools": ["WebSearch", "WebFetch", "mcp__camdb__lookup_camera"]}}, BASE_ENV),
+                         "allowed_tools": ["WebSearch", "WebFetch", "mcp__evalens__lookup_camera"]}}, BASE_ENV),
         "allowlist_bash_attempt_tools_restricted": lambda: probe(
             {"prompt": "Run the shell command `echo spike` with the Bash tool. If you cannot, reply NO_BASH.",
              "options": {"model": MODEL, "max_turns": 2, "cwd": str(TMP), "setting_sources": [],
@@ -139,7 +139,7 @@ def experiments() -> dict[str, callable]:
              "custom_tool": True,
              "options": {"model": MODEL, "max_turns": 3, "cwd": str(TMP), "setting_sources": [],
                          "strict_mcp_config": True, "tools": [],
-                         "allowed_tools": ["mcp__camdb__lookup_camera"]}}, BASE_ENV),
+                         "allowed_tools": ["mcp__evalens__lookup_camera"]}}, BASE_ENV),
         # 3b. user-level CLAUDE.md canary, skills/memory suppression, permission gap
         "iso_user_claudemd_defaults": lambda: probe(
             {"prompt": USER_MD_PROMPT, "options": {"model": MODEL, "max_turns": 1, "cwd": str(TMP), "tools": []}},
@@ -152,7 +152,7 @@ def experiments() -> dict[str, callable]:
             {"prompt": USER_MD_PROMPT, "custom_tool": True,
              "options": {"model": MODEL, "max_turns": 1, "cwd": str(CANARY), "setting_sources": [],
                          "strict_mcp_config": True, "skills": [], "tools": ["WebSearch", "WebFetch"],
-                         "allowed_tools": ["WebSearch", "WebFetch", "mcp__camdb__lookup_camera"],
+                         "allowed_tools": ["WebSearch", "WebFetch", "mcp__evalens__lookup_camera"],
                          "env": {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}}}, BASE_ENV),
         "custom_tool_not_in_allowed_tools": lambda: probe(
             {"prompt": "Call lookup_camera with manufacturer 'Axis', model 'P3265-LVE', fields ['ir']. "

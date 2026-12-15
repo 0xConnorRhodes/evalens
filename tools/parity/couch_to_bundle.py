@@ -1,4 +1,4 @@
-"""Dev-only: convert the old tool's CouchDB collections into a camdb export bundle.
+"""Dev-only: convert the old tool's CouchDB collections into a evalens export bundle.
 
 Not part of the shipped package (it lives outside ``src/`` and the sdist
 excludes ``tools/``). It reads the old CouchDB data through the old tool's
@@ -8,7 +8,7 @@ tool's interpreter::
     /path/to/old/camdb/.venv/bin/python tools/parity/couch_to_bundle.py \
         --old-repo /path/to/old/camdb --out /tmp/old.bundle.ndjson
 
-The bundle is then loaded with ``camdb import --bundle``. Never commit a
+The bundle is then loaded with ``evalens import --bundle``. Never commit a
 bundle: the old data includes customer notes.
 """
 
@@ -17,7 +17,7 @@ import json
 import sys
 from pathlib import Path
 
-FORMAT = "camdb-bundle"
+FORMAT = "evalens-bundle"
 VERSION = 1
 
 # Old free-text form factors -> (form_factor lookup value, lens count implied).
@@ -237,7 +237,7 @@ class Converter:
                 "type": "header",
                 "format": FORMAT,
                 "version": VERSION,
-                "camdb": "parity-converter",
+                "evalens": "parity-converter",
                 "cameras": len(self.cameras),
             }
         ]

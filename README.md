@@ -1,4 +1,4 @@
-# CamDB
+# Evalens
 
 Custom agent harness for research and comparing security cameras.
 
@@ -11,34 +11,34 @@ real camera list).
 ## Quickstart
 
 ```sh
-uv tool install git+https://github.com/0xConnorRhodes/camdb-public
-camdb serve
+uv tool install git+https://github.com/0xConnorRhodes/evalens
+evalens serve
 ```
 
-`camdb serve` needs zero configuration. It creates the database,
+`evalens serve` needs zero configuration. It creates the database,
 loads the manufacturer seeds, and opens the web UI in your browser.
 
 To run the full path from the command line, use the synthetic
 example spreadsheet in `examples/`:
 
 ```sh
-camdb import examples/example-inventory.xlsx
-camdb camera list
-camdb report bom examples/example-inventory.xlsx
-camdb report compatibility examples/example-inventory.xlsx
-camdb report ccq examples/example-inventory.xlsx
-camdb report equivalents examples/example-inventory.xlsx
+evalens import examples/example-inventory.xlsx
+evalens camera list
+evalens report bom examples/example-inventory.xlsx
+evalens report compatibility examples/example-inventory.xlsx
+evalens report ccq examples/example-inventory.xlsx
+evalens report equivalents examples/example-inventory.xlsx
 ```
 
 No command prompts, ever. Every command works with stdin closed.
 Imported cameras start unresearched and flagged for research. Run
-`camdb research run` to research them (see "How authentication
+`evalens research run` to research them (see "How authentication
 works"), then approve the results in the review page or with
-`camdb review approve`.
+`evalens review approve`.
 
 ## How authentication works
 
-CamDB never handles, stores, or asks for credentials. Research runs
+Evalens never handles, stores, or asks for credentials. Research runs
 through one of two agent runners, and each runner's own tooling owns
 authentication. Set `research.runner` to pick one:
 
@@ -53,7 +53,7 @@ authentication. Set `research.runner` to pick one:
   (`research.pi_model`, in the form `provider/model`). Pi's own
   configuration owns its credentials.
 
-Before a run starts, `camdb research run` prints the runner and route
+Before a run starts, `evalens research run` prints the runner and route
 it will take.
 
 ## What the fetcher does
@@ -74,7 +74,7 @@ content hash, verified as real PDFs with at least one parseable
 page before they count, and never downloaded twice: the cache
 always wins and there is no automatic refetch. Page text is
 extracted once at download time, so research and review work from
-the cache, not the network. `camdb datasheet prune` removes cached
+the cache, not the network. `evalens datasheet prune` removes cached
 datasheets no camera references.
 
 ## License

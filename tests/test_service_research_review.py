@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from camdb.services import cameras, research, review
-from camdb.services.errors import NotFoundError, UsageError
+from evalens.services import cameras, research, review
+from evalens.services.errors import NotFoundError, UsageError
 
 
 @pytest.fixture

@@ -8,15 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from camdb import db
-from camdb.services import bundle, cameras, manufacturers, research, review
-from camdb.services.bundle import BundleError
+from evalens import db
+from evalens.services import bundle, cameras, manufacturers, research, review
+from evalens.services.bundle import BundleError
 from tests.conftest import dump_tables
 
 
 @pytest.fixture
 def other(head_db_template: Path, tmp_path: Path) -> Iterator[sqlite3.Connection]:
-    path = tmp_path / "other" / "camdb.db"
+    path = tmp_path / "other" / "evalens.db"
     path.parent.mkdir()
     shutil.copy(head_db_template, path)
     c = db.open_database(path, notify=None)
@@ -53,7 +53,7 @@ def _records(conn: sqlite3.Connection, ids: list[int] | None = None) -> list[dic
 
 def test_export_shape(source: sqlite3.Connection) -> None:
     recs = _records(source)
-    assert recs[0]["type"] == "header" and recs[0]["format"] == "camdb-bundle"
+    assert recs[0]["type"] == "header" and recs[0]["format"] == "evalens-bundle"
     types = [r["type"] for r in recs]
     assert types.index("manufacturer") < types.index("datasheet") < types.index("camera")
     cams = {r["model"]: r for r in recs if r["type"] == "camera"}
@@ -66,6 +66,16 @@ def test_export_shape(source: sqlite3.Connection) -> None:
     assert [c["field"] for c in changes] == ["resolution_mp", "mounts", "datasheet", "form_factor"]
     assert changes[-1]["source_quote"] == "dome housing"
     assert [r["note"] for r in recs if r["type"] == "research_request"] == ["new sheet"]
+
+
+def test_import_accepts_legacy_format_header(
+    source: sqlite3.Connection, other: sqlite3.Connection
+) -> None:
+    """Bundles written before the rename (format camdb-bundle) still import."""
+    lines = list(bundle.export(source))
+    lines[0] = lines[0].replace('"evalens-bundle"', '"camdb-bundle"')
+    result = bundle.load(other, lines)
+    assert sorted(result.cameras_added) == ["Axis P1", "Zenith Cam Z1"]
 
 
 def test_export_filtered(source: sqlite3.Connection) -> None:
@@ -143,7 +153,7 @@ def test_merge_fills_unset_fields_and_keeps_local_conflicts(
 
 def test_values_without_history_get_an_import_change(other: sqlite3.Connection) -> None:
     lines = [
-        json.dumps({"type": "header", "format": "camdb-bundle", "version": 1}),
+        json.dumps({"type": "header", "format": "evalens-bundle", "version": 1}),
         json.dumps({"type": "manufacturer", "name": "Axis", "kind": "third_party"}),
         json.dumps(
             {
@@ -171,22 +181,25 @@ def test_values_without_history_get_an_import_change(other: sqlite3.Connection) 
         ([], "first line is not a header"),
         (["not json"], "not JSON"),
         (['{"type": "header", "format": "other"}'], "format 'other'"),
-        (['{"type": "header", "format": "camdb-bundle", "version": 99}'], "newer than"),
-        (['{"type": "header", "format": "camdb-bundle", "version": 1}', '{"x": 1}'], 'no "type"'),
+        (['{"type": "header", "format": "evalens-bundle", "version": 99}'], "newer than"),
+        (['{"type": "header", "format": "evalens-bundle", "version": 1}', '{"x": 1}'], 'no "type"'),
         (
-            ['{"type": "header", "format": "camdb-bundle", "version": 1}', '{"type": "spaceship"}'],
+            [
+                '{"type": "header", "format": "evalens-bundle", "version": 1}',
+                '{"type": "spaceship"}',
+            ],
             "unknown record type",
         ),
         (
             [
-                '{"type": "header", "format": "camdb-bundle", "version": 1}',
+                '{"type": "header", "format": "evalens-bundle", "version": 1}',
                 '{"type": "camera", "manufacturer": "Nobody", "model": "X"}',
             ],
             "has no record",
         ),
         (
             [
-                '{"type": "header", "format": "camdb-bundle", "version": 1}',
+                '{"type": "header", "format": "evalens-bundle", "version": 1}',
                 '{"type": "camera", "manufacturer": "Axis", "model": "X",'
                 ' "fields": {"resolution_mp": -1}}',
             ],
@@ -194,7 +207,7 @@ def test_values_without_history_get_an_import_change(other: sqlite3.Connection) 
         ),
         (
             [
-                '{"type": "header", "format": "camdb-bundle", "version": 1}',
+                '{"type": "header", "format": "evalens-bundle", "version": 1}',
                 '{"type": "camera", "manufacturer": "Axis", "model": "X", "fields": {"warp": 9}}',
             ],
             "unknown field 'warp'",
@@ -210,7 +223,7 @@ def test_invalid_bundles(other: sqlite3.Connection, lines: list[str], message: s
 
 def test_agent_rule_violations_are_rejected(other: sqlite3.Connection) -> None:
     lines = [
-        json.dumps({"type": "header", "format": "camdb-bundle", "version": 1}),
+        json.dumps({"type": "header", "format": "evalens-bundle", "version": 1}),
         json.dumps(
             {
                 "type": "camera",

@@ -9,10 +9,10 @@ within a week.
 
 ## Design notes
 
-- CamDB holds no credentials. Claude authentication belongs to the
-  Claude Code CLI; CamDB never reads credential or keychain files.
+- Evalens holds no credentials. Claude authentication belongs to the
+  Claude Code CLI; Evalens never reads credential or keychain files.
 - The database is a local SQLite file; there is no hosted component.
-- `camdb serve` binds to 127.0.0.1 by default and has no
+- `evalens serve` binds to 127.0.0.1 by default and has no
   authentication. It rejects non-localhost Host headers and
   cross-site Origin on non-GET requests.
 - Web pages and PDFs fetched during research are untrusted input.

@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from camdb.services import fields
-from camdb.services.fields import FIELDS, FieldType, FieldValueError
+from evalens.services import fields
+from evalens.services.fields import FIELDS, FieldType, FieldValueError
 
 # SQLite declared type each registry type is stored as.
 STORAGE = {

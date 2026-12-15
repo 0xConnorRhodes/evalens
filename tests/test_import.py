@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from camdb.services import cameras, importer, manufacturers, research
-from camdb.services.errors import UsageError
+from evalens.services import cameras, importer, manufacturers, research
+from evalens.services.errors import UsageError
 from tests.conftest import dump_tables, write_csv, write_xlsx
 
 SPEC = ["form_factor", "resolution_mp"]

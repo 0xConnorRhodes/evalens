@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from camdb import db
+from evalens import db
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 #: Tests never touch the network: the HCL page comes from a saved synthetic fixture.
@@ -20,7 +20,7 @@ def isolated_env(home: Path) -> dict[str, str]:
     env = {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith(("CAMDB_", "ANTHROPIC_", "CLAUDE", "XDG_"))
+        if not k.startswith(("EVALENS_", "ANTHROPIC_", "CLAUDE", "XDG_"))
     }
     env.update(
         HOME=str(home),
@@ -32,8 +32,8 @@ def isolated_env(home: Path) -> dict[str, str]:
         NO_COLOR="1",
         COLUMNS="120",
         # Explicit on every platform: platformdirs ignores XDG on Windows.
-        CAMDB_DATA_DIR=str(home / ".local" / "share" / "camdb"),
-        CAMDB_HCL_URL=HCL_URL,
+        EVALENS_DATA_DIR=str(home / ".local" / "share" / "evalens"),
+        EVALENS_HCL_URL=HCL_URL,
     )
     return env
 
@@ -50,7 +50,7 @@ def isolated_home(tmp_path: Path) -> Iterator[dict[str, str]]:
 @pytest.fixture(scope="session")
 def head_db_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A database built once per session by the real migrations and seeds."""
-    path = tmp_path_factory.mktemp("template") / "camdb.db"
+    path = tmp_path_factory.mktemp("template") / "evalens.db"
     db.open_database(path, notify=None).close()
     return path
 
@@ -58,7 +58,7 @@ def head_db_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def db_path(head_db_template: Path, tmp_path: Path) -> Path:
     """A per-test copy of the head template (a file, not :memory:, for WAL)."""
-    path = tmp_path / "data" / "camdb.db"
+    path = tmp_path / "data" / "evalens.db"
     path.parent.mkdir()
     shutil.copy(head_db_template, path)
     return path
@@ -75,7 +75,7 @@ def conn(db_path: Path) -> Iterator[sqlite3.Connection]:
 
 
 class CliRun:
-    """In-process ``camdb`` invocations against an isolated home and working directory."""
+    """In-process ``evalens`` invocations against an isolated home and working directory."""
 
     def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from typer.testing import CliRunner
@@ -86,7 +86,7 @@ class CliRun:
         self.home.mkdir()
         self.cwd.mkdir()
         for key in list(os.environ):
-            if key.startswith(("CAMDB_", "XDG_")):
+            if key.startswith(("EVALENS_", "XDG_")):
                 monkeypatch.delenv(key)
         monkeypatch.setenv("HOME", str(self.home))
         monkeypatch.setenv("USERPROFILE", str(self.home))
@@ -94,10 +94,10 @@ class CliRun:
         monkeypatch.setenv("XDG_DATA_HOME", str(self.home / ".local" / "share"))
         monkeypatch.setenv("NO_COLOR", "1")
         monkeypatch.setenv("COLUMNS", "200")
-        monkeypatch.setenv("CAMDB_HCL_URL", HCL_URL)
+        monkeypatch.setenv("EVALENS_HCL_URL", HCL_URL)
         monkeypatch.chdir(self.cwd)
         # platformdirs ignores HOME/XDG on Windows (it asks the shell API), so pin
-        # the two directories camdb uses to this test's tree on every platform.
+        # the two directories evalens uses to this test's tree on every platform.
         import platformdirs
 
         def _dir(kind: str):  # type: ignore[no-untyped-def]
@@ -112,18 +112,18 @@ class CliRun:
 
     @property
     def data_dir(self) -> Path:
-        from camdb.cli._core import default_data_dir
+        from evalens.cli._core import default_data_dir
 
         return default_data_dir()
 
     @property
     def user_config(self) -> Path:
-        from camdb.cli._core import user_config_path
+        from evalens.cli._core import user_config_path
 
         return user_config_path()
 
     def __call__(self, *argv: str, env: dict[str, str] | None = None):  # type: ignore[no-untyped-def]
-        from camdb.cli import app
+        from evalens.cli import app
 
         return self.runner.invoke(app, list(argv), env=env, catch_exceptions=False)
 

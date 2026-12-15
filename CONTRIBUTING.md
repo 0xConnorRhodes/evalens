@@ -8,22 +8,22 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
 uv sync                      # create .venv with dev tools
 uv run pytest                # test suite (no network, under 30 s)
 uv run ruff check . && uv run ruff format --check .
-uv run mypy                  # strict on camdb.services and camdb.db
+uv run mypy                  # strict on evalens.services and evalens.db
 uv run lint-imports          # layering contract
 uvx pre-commit install       # ruff + gitleaks on every commit
 ```
 
 ## How to add a spec field
 
-`src/camdb/migrations/0009_msrp_usd.sql` is the worked example.
+`src/evalens/migrations/0009_msrp_usd.sql` is the worked example.
 
-1. Add one migration, `src/camdb/migrations/NNNN_<field>.sql`, with the
+1. Add one migration, `src/evalens/migrations/NNNN_<field>.sql`, with the
    next free number: `ALTER TABLE camera ADD COLUMN <field> <TYPE> CHECK (...)`
    (or a `camera_<field>` satellite table for a multi-valued field) plus
    `INSERT INTO spec_field (name) VALUES ('<field>');`. Released
    migration files are never edited; a data fix-up that SQL cannot
    express goes in a matching `NNNN_<field>.py` defining `migrate(conn)`.
-2. Add one `Field` entry to `src/camdb/services/fields.py`: type,
+2. Add one `Field` entry to `src/evalens/services/fields.py`: type,
    validator, label, filter operators, whether the agent may write it,
    and its research hint.
 3. Add a sample value to `SAMPLES` in `tests/test_field_registry.py`.
@@ -33,9 +33,9 @@ the `spec_field` rows, and the camera columns/satellites all agree.
 
 ## How to add a manufacturer file
 
-Knowledge files live at `src/camdb/agent/manufacturers/<slug>.md`,
+Knowledge files live at `src/evalens/agent/manufacturers/<slug>.md`,
 one per manufacturer, where `<slug>` is the manufacturer's slug (see
-`camdb manufacturer list`). The file opens with YAML front matter:
+`evalens manufacturer list`). The file opens with YAML front matter:
 
 ```yaml
 ---
@@ -61,13 +61,13 @@ matter parses.
 ## How to run the eval
 
 ```sh
-uv run camdb research eval                 # full set, Claude runner
-uv run camdb research eval --limit 5       # first 5 cameras only
-uv run camdb research eval --runner pi --pi-model provider/model
+uv run evalens research eval                 # full set, Claude runner
+uv run evalens research eval --limit 5       # first 5 cameras only
+uv run evalens research eval --runner pi --pi-model provider/model
 ```
 
 The eval runs research against the packaged eval set
-(`src/camdb/eval_set.json`: 30 audited cameras with expected field
+(`src/evalens/eval_set.json`: 30 audited cameras with expected field
 values) in a scratch database, so it never touches your real data.
 It prints field accuracy overall and per field, plus total cost and
 cost per camera. Read accuracy per field, not just the headline: a

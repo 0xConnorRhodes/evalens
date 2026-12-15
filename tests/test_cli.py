@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from camdb.services import cameras as cameras_service
+from evalens.services import cameras as cameras_service
 from tests.conftest import CliRun, write_csv
 
 CAMERA_KEYS = {
@@ -55,7 +55,7 @@ def _err_lines(result) -> list[str]:  # type: ignore[no-untyped-def]
     return [
         line
         for line in result.stderr.splitlines()
-        if line.startswith("camdb:") and not line.startswith("camdb: created database")
+        if line.startswith("evalens:") and not line.startswith("evalens: created database")
     ]
 
 
@@ -68,7 +68,7 @@ def test_import_summary_and_idempotence(cli: CliRun, sheet: Path) -> None:
     assert "added 3 camera(s)" in first.stdout
     assert "new manufacturer(s): Zenith Cam" in first.stdout
     assert "'Hikvisoin' looks like a typo of 'Hikvision'" in first.stdout
-    assert "camdb: next: camdb research run" in first.stderr
+    assert "evalens: next: evalens research run" in first.stderr
     second = cli.json("import", str(sheet), "--json")
     assert second["changed"] is False and second["added"] == 0 and second["flagged"] == 0
     assert {
@@ -95,7 +95,7 @@ def test_import_dry_run_and_spec(cli: CliRun, sheet: Path) -> None:
 
 
 def test_import_spec_from_config_and_no_research(cli: CliRun, sheet: Path) -> None:
-    (cli.cwd / "camdb.toml").write_text('[research]\nspec = ["varifocal"]\n')
+    (cli.cwd / "evalens.toml").write_text('[research]\nspec = ["varifocal"]\n')
     cli("import", str(sheet))
     assert {tuple(q["fields"]) for q in cli.json("research", "queue", "--json")} == {("varifocal",)}
     other = write_csv(cli.cwd / "b.csv", [["Manufacturer", "Model"], ["Sony", "S1"]])
@@ -125,7 +125,7 @@ def test_import_missing_column_names_flag_and_config_key(cli: CliRun) -> None:
     result = cli("import", str(f))
     assert result.exit_code == 2
     error, fix = _err_lines(result)
-    assert error.startswith("camdb: error: odd.csv: cannot find the model column")
+    assert error.startswith("evalens: error: odd.csv: cannot find the model column")
     assert "--model-column" in fix and "import.model_column" in fix
     assert cli.json("list", "--json") == []  # nothing happened
 
@@ -229,8 +229,8 @@ def test_destructive_commands_need_yes_before_any_work(cli: CliRun) -> None:
     result = cli("camera", "rm", "Nobody", "Nothing")
     assert result.exit_code == 2
     assert _err_lines(result) == [
-        "camdb: error: camera rm is destructive and needs confirmation",
-        "camdb: fix: add -y (camdb never asks)",
+        "evalens: error: camera rm is destructive and needs confirmation",
+        "evalens: fix: add -y (evalens never asks)",
     ]
 
 
@@ -238,8 +238,8 @@ def test_not_found_is_exit_1_with_fix(cli: CliRun) -> None:
     result = cli("camera", "show", "Axis", "Nope")
     assert result.exit_code == 1
     assert _err_lines(result) == [
-        "camdb: error: no camera Axis 'Nope'",
-        'camdb: fix: camdb camera add "Axis" "Nope"',
+        "evalens: error: no camera Axis 'Nope'",
+        'evalens: fix: evalens camera add "Axis" "Nope"',
     ]
     typo = cli("camera", "add", "Axsi", "P1")
     assert typo.exit_code == 1 and "did you mean 'Axis'" in typo.stderr
@@ -308,7 +308,7 @@ def test_manufacturer_commands(cli: CliRun) -> None:
 def test_research_commands(cli: CliRun) -> None:
     cli("camera", "add", "Axis", "P1", "--set", "resolution_mp=4")
     cli("camera", "add", "Hanwha", "X1")
-    assert cli("research", "queue").stderr.strip() == "camdb: research queue is empty"
+    assert cli("research", "queue").stderr.strip() == "evalens: research queue is empty"
     one = cli.json(
         "research", "request", "Axis", "P1", "--spec", "rtsp", "--note", "hint", "--json"
     )
@@ -343,7 +343,7 @@ def test_research_commands(cli: CliRun) -> None:
 
 def test_review_commands(cli: CliRun) -> None:
     cam = cli.json("camera", "add", "Axis", "P1", "--json")
-    from camdb.services import store
+    from evalens.services import store
 
     conn = store.open_store(store.db_path(cli.data_dir))
     try:
@@ -360,7 +360,7 @@ def test_review_commands(cli: CliRun) -> None:
     assert "resolution_mp" in cli("review", "show", "Axis", "P1").stdout
     approved = cli.json("review", "approve", "Axis", "P1", "--set", "environment=indoor", "--json")
     assert approved["approved"] == 2 and approved["status"] == "audited"
-    assert cli("review", "list").stderr.strip() == "camdb: nothing pending review"
+    assert cli("review", "list").stderr.strip() == "evalens: nothing pending review"
     assert cli("review", "approve").exit_code == 2
 
 
@@ -370,7 +370,7 @@ def test_review_commands(cli: CliRun) -> None:
 def test_config_show_attributes_every_value(cli: CliRun, tmp_path: Path) -> None:
     cli.user_config.parent.mkdir(parents=True)
     cli.user_config.write_text('[report]\nopen = true\n[research]\nauth = "login"\n')
-    (cli.cwd / "camdb.toml").write_text('[research]\nauth = "api_key"\nmodel = "haiku"\n')
+    (cli.cwd / "evalens.toml").write_text('[research]\nauth = "api_key"\nmodel = "haiku"\n')
     data = tmp_path / "flagged-data"
     rows = cli.json(
         "--data-dir",
@@ -405,7 +405,7 @@ def test_config_show_attributes_every_value(cli: CliRun, tmp_path: Path) -> None
     }
     assert all(r["source"] for r in rows)
     assert by_key["data_dir"] == {"key": "data_dir", "value": str(data), "source": "flag"}
-    assert by_key["research.auth"]["source"] == str(cli.cwd / "camdb.toml")
+    assert by_key["research.auth"]["source"] == str(cli.cwd / "evalens.toml")
     assert by_key["research.model"]["value"] == "haiku"
     assert by_key["report.open"] == {
         "key": "report.open",
@@ -413,26 +413,26 @@ def test_config_show_attributes_every_value(cli: CliRun, tmp_path: Path) -> None
         "source": str(cli.user_config),
     }
     assert by_key["hcl.max_age_days"]["source"] == "default"
-    with_env = cli("config", "show", "--json", env={"CAMDB_RESEARCH_AUTH": "inherit"})
+    with_env = cli("config", "show", "--json", env={"EVALENS_RESEARCH_AUTH": "inherit"})
     env_row = next(r for r in json.loads(with_env.stdout) if r["key"] == "research.auth")
     assert env_row == {
         "key": "research.auth",
         "value": "inherit",
-        "source": "env CAMDB_RESEARCH_AUTH",
+        "source": "env EVALENS_RESEARCH_AUTH",
     }
     table = cli("config", "show")
     assert "source" in table.stdout.splitlines()[0]
 
 
 def test_config_set_writes_only_the_user_file(cli: CliRun) -> None:
-    local = cli.cwd / "camdb.toml"
+    local = cli.cwd / "evalens.toml"
     local.write_text('[research]\nauth = "api_key"\n')
     before = local.read_text()
     result = cli("config", "set", "research.auth", "login")
     assert result.exit_code == 0
     assert local.read_text() == before
     assert 'auth = "login"' in cli.user_config.read_text()
-    assert "still taken from" in result.stderr  # ./camdb.toml outranks the user config
+    assert "still taken from" in result.stderr  # ./evalens.toml outranks the user config
     cli("config", "set", "research.spec", "rtsp,varifocal")
     local.unlink()
     rows = {r["key"]: r for r in cli.json("config", "show", "--json")}
@@ -444,30 +444,59 @@ def test_config_set_writes_only_the_user_file(cli: CliRun) -> None:
     assert cli("config", "set", "nope", "1").exit_code == 2
     assert cli("config", "set", "research.auth", "magic").exit_code == 2
     assert cli("config", "set", "research.auth").exit_code == 2
-    assert not (cli.cwd / "camdb.toml").exists()
+    assert not (cli.cwd / "evalens.toml").exists()
 
 
 def test_config_path_and_bad_files(cli: CliRun) -> None:
     assert cli("config", "path").stdout.strip() == str(cli.user_config)
     assert cli.json("config", "path", "--json") == {"user": str(cli.user_config), "local": None}
-    (cli.cwd / "camdb.toml").write_text("not = [valid")
+    (cli.cwd / "evalens.toml").write_text("not = [valid")
     result = cli("config", "show")
     assert result.exit_code == 2 and "invalid TOML" in result.stderr
-    (cli.cwd / "camdb.toml").write_text('[research]\nauth = "magic"\n')
+    (cli.cwd / "evalens.toml").write_text('[research]\nauth = "magic"\n')
     assert cli("list").exit_code == 2
-    (cli.cwd / "camdb.toml").write_text("typo_key = 1\n")
+    (cli.cwd / "evalens.toml").write_text("typo_key = 1\n")
     warned = cli("config", "show")
     assert warned.exit_code == 0 and "unknown setting ignored" in warned.stderr
 
 
 def test_env_data_dir(cli: CliRun, tmp_path: Path) -> None:
     target = tmp_path / "env-data"
+    path = cli("db", "path", env={"EVALENS_DATA_DIR": str(target)}).stdout.strip()
+    assert path == str(target / "evalens.db")
+
+
+def test_legacy_env_data_dir(cli: CliRun, tmp_path: Path) -> None:
+    """A CAMDB_DATA_DIR export still counts when EVALENS_DATA_DIR is unset."""
+    target = tmp_path / "legacy-env-data"
     path = cli("db", "path", env={"CAMDB_DATA_DIR": str(target)}).stdout.strip()
-    assert path == str(target / "camdb.db")
+    assert path == str(target / "evalens.db")
+
+
+def test_legacy_default_dirs_migrate_on_first_run(cli: CliRun) -> None:
+    """The pre-rename data dir (with its camdb.db) moves to the evalens dir."""
+    from evalens import db as evalens_db
+    from evalens.services import manufacturers
+
+    legacy_dir = cli.home / "data" / "camdb"
+    legacy_dir.mkdir(parents=True)
+    conn = evalens_db.open_database(legacy_dir / "camdb.db", notify=None)
+    manufacturers.add(conn, "Zenith Cam")
+    conn.close()
+    listed = cli.json("manufacturer", "list", "--json")
+    assert "Zenith Cam" in [m["name"] for m in listed]
+    assert (cli.home / "data" / "evalens" / "evalens.db").is_file()
+    assert not legacy_dir.exists()
+
+
+def test_legacy_local_config_file_is_read(cli: CliRun) -> None:
+    """A ./camdb.toml still counts when no ./evalens.toml is present."""
+    (cli.cwd / "camdb.toml").write_text('[research]\nauth = "magic"\n')
+    assert cli("list").exit_code == 2  # same invalid-value error as evalens.toml
 
 
 def test_db_commands(cli: CliRun, tmp_path: Path) -> None:
-    assert cli("db", "path").stdout.strip() == str(cli.data_dir / "camdb.db")
+    assert cli("db", "path").stdout.strip() == str(cli.data_dir / "evalens.db")
     cli("camera", "add", "Axis", "P1")
     backup = Path(cli("db", "backup").stdout.strip())
     assert backup.parent == cli.data_dir / "backups" and backup.is_file()
@@ -481,7 +510,7 @@ def test_db_commands(cli: CliRun, tmp_path: Path) -> None:
 
 def test_db_check_flags_bad_datasheet_file(cli: CliRun) -> None:
     cli("db", "path")
-    from camdb.services import store
+    from evalens.services import store
 
     pdf = cli.root / "a.pdf"
     pdf.write_bytes(b"%PDF-1.4 x")
@@ -502,7 +531,7 @@ def test_doctor(cli: CliRun) -> None:
     rows = cli.json("doctor", "--json")
     checks = {r["check"]: r for r in rows}
     assert {
-        "camdb",
+        "evalens",
         "sqlite",
         "data_dir",
         "database",
@@ -527,10 +556,10 @@ def test_unexpected_error_format(cli: CliRun, monkeypatch: pytest.MonkeyPatch) -
     result = cli("list")
     assert result.exit_code == 1
     lines = result.stderr.splitlines()
-    assert lines[0].startswith("camdb: unexpected error")
+    assert lines[0].startswith("evalens: unexpected error")
     assert lines[1] == "RuntimeError: disk on fire"
-    assert lines[-1] == f"full traceback: {cli.data_dir / 'logs' / 'camdb.log'}"
-    assert "Traceback" in (cli.data_dir / "logs" / "camdb.log").read_text()
+    assert lines[-1] == f"full traceback: {cli.data_dir / 'logs' / 'evalens.log'}"
+    assert "Traceback" in (cli.data_dir / "logs" / "evalens.log").read_text()
     assert "Traceback" not in result.stderr
     verbose = cli("-v", "list")
     assert "Traceback (most recent call last)" in verbose.stderr

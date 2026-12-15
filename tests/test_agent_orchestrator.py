@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from camdb.agent.fake import FakeRunner
-from camdb.agent.orchestrator import Orchestrator
-from camdb.services import cameras, fetching, research, review
+from evalens.agent.fake import FakeRunner
+from evalens.agent.orchestrator import Orchestrator
+from evalens.services import cameras, fetching, research, review
 from tests.pdf_fixtures import make_pdf
 
 URL = "https://example.com/c100.pdf"
@@ -28,7 +28,7 @@ FINISH_OK = ("finish", {"outcome": "success", "note": "done"})
 
 @pytest.fixture
 def cam(conn: sqlite3.Connection) -> int:
-    from camdb.services import manufacturers
+    from evalens.services import manufacturers
 
     manufacturers.add(conn, "Acme")
     camera_id = cameras.add(conn, "Acme", "C100", {}).id
@@ -115,7 +115,7 @@ def test_two_failures_land_in_review_with_note(conn, tmp_path: Path, cam: int) -
 
 
 def test_limit_bounds_the_run(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
-    from camdb.services import manufacturers  # noqa: F401
+    from evalens.services import manufacturers  # noqa: F401
 
     other = cameras.add(conn, "Acme", "C200", {}).id
     research.request(conn, [other], ["resolution_mp"])
@@ -125,7 +125,7 @@ def test_limit_bounds_the_run(conn, tmp_path: Path, cam: int) -> None:  # type: 
 
 
 def test_rate_limit_stops_the_run(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
-    from camdb.agent import AgentResult
+    from evalens.agent import AgentResult
 
     class Limited:
         model = "fake"

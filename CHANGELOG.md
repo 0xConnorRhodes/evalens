@@ -5,6 +5,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The project is renamed: CamDB is now Evalens. The Python package, the
+  CLI command, and the GitHub repository are all `evalens`, and the
+  project description is "Custom agent harness for research and
+  comparing security cameras." Existing local state carries over on the
+  first run after the rename: the platform config and data directories
+  move from their camdb locations to the evalens ones, a database file
+  named camdb.db is renamed to evalens.db in place, CAMDB_* environment
+  variables are still honored when the matching EVALENS_* variable is
+  unset, a ./camdb.toml local config file is still read when no
+  ./evalens.toml is present, and bundles and eval sets written before
+  the rename (format ids camdb-bundle and camdb-eval-set) still import.
+
 ### Added
 
 - M0: repository skeleton (package layers, tooling, CI) and the Claude
@@ -37,11 +51,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   carries a datasheet quote that is verified against the page text
   before it can be approved.
 - M5: manufacturer knowledge files for ten manufacturers, the
-  research procedure prompt, `camdb research verkada` (syncs the
+  research procedure prompt, `evalens research verkada` (syncs the
   published Verkada lineup and MSRP prices from verbatim page
-  evidence), and the eval set with `camdb research eval` (30 audited
+  evidence), and the eval set with `evalens research eval` (30 audited
   cameras, field accuracy and cost per camera). Schema is now v12.
-- M6: the web UI. `camdb serve` (and bare `camdb review`) opens a
+- M6: the web UI. `evalens serve` (and bare `evalens review`) opens a
   local UI with the review queue (dual pane, keyboard flow,
   page-quote jump), research progress, reports, HCL, config,
   database, and doctor pages. Every service operation has a CLI

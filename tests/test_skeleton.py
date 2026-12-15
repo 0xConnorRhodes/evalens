@@ -4,21 +4,21 @@ import importlib
 
 import pytest
 
-import camdb
-from camdb.services import system
-from camdb.web import create_app
+import evalens
+from evalens.services import system
+from evalens.web import create_app
 
 
 @pytest.mark.parametrize(
     "module",
     [
-        "camdb",
-        "camdb.db",
-        "camdb.services",
-        "camdb.cli",
-        "camdb.web",
-        "camdb.agent",
-        "camdb.platform",
+        "evalens",
+        "evalens.db",
+        "evalens.services",
+        "evalens.cli",
+        "evalens.web",
+        "evalens.agent",
+        "evalens.platform",
     ],
 )
 def test_layer_imports(module: str) -> None:
@@ -27,7 +27,7 @@ def test_layer_imports(module: str) -> None:
 
 def test_version_info() -> None:
     info = system.version_info()
-    assert info.camdb == camdb.__version__
+    assert info.evalens == evalens.__version__
     assert info.sqlite.count(".") == 2
 
 

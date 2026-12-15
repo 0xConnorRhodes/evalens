@@ -12,7 +12,7 @@ repos:
   - repo: local
     hooks:
       - id: no-input-call
-        name: no input() in camdb (no-prompt rule)
+        name: no input() in evalens (no-prompt rule)
         language: pygrep
         entry: '(^|[^\w.])input\('
-        files: ^src/camdb/.*\.py$
+        files: ^src/evalens/.*\.py$

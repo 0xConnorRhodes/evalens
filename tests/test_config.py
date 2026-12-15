@@ -1,17 +1,17 @@
-"""Settings precedence and attribution: flags > env > ./camdb.toml > user config > defaults."""
+"""Settings precedence and attribution: flags > env > ./evalens.toml > user config > defaults."""
 
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from camdb.services import config
-from camdb.services.config import ConfigFile
-from camdb.services.errors import UsageError
+from evalens.services import config
+from evalens.services.config import ConfigFile
+from evalens.services.errors import UsageError
 
-LOCAL = Path("/work/camdb.toml")
-USER = Path("/home/u/.config/camdb/config.toml")
-DEFAULTS = {"data_dir": Path("/home/u/.local/share/camdb")}
+LOCAL = Path("/work/evalens.toml")
+USER = Path("/home/u/.config/evalens/config.toml")
+DEFAULTS = {"data_dir": Path("/home/u/.local/share/evalens")}
 
 
 def _resolve(**kw: object) -> config.Settings:
@@ -29,12 +29,15 @@ def _resolve(**kw: object) -> config.Settings:
             str(LOCAL),
         ),
         (
-            {"local": {"research": {"auth": "api_key"}}, "env": {"CAMDB_RESEARCH_AUTH": "inherit"}},
+            {
+                "local": {"research": {"auth": "api_key"}},
+                "env": {"EVALENS_RESEARCH_AUTH": "inherit"},
+            },
             "inherit",
-            "env CAMDB_RESEARCH_AUTH",
+            "env EVALENS_RESEARCH_AUTH",
         ),
         (
-            {"env": {"CAMDB_RESEARCH_AUTH": "inherit"}, "flags": {"research.auth": "login"}},
+            {"env": {"EVALENS_RESEARCH_AUTH": "inherit"}, "flags": {"research.auth": "login"}},
             "login",
             "flag",
         ),
@@ -53,20 +56,20 @@ def test_precedence(layers: dict[str, dict[str, object]], value: str, source: st
 
 def test_every_value_has_a_source() -> None:
     s = _resolve(
-        env={"CAMDB_HCL_MAX_AGE_DAYS": "3"},
+        env={"EVALENS_HCL_MAX_AGE_DAYS": "3"},
         user=ConfigFile(USER, {"report": {"open": True}}),
     )
     assert set(s.values) == set(config.SETTINGS)
     sources = {k: v.source for k, v in s.values.items()}
-    assert sources["hcl.max_age_days"] == "env CAMDB_HCL_MAX_AGE_DAYS"
+    assert sources["hcl.max_age_days"] == "env EVALENS_HCL_MAX_AGE_DAYS"
     assert sources["report.open"] == str(USER)
     assert sources["data_dir"] == "default"
     assert s["hcl.max_age_days"] == 3 and s["report.open"] is True
 
 
 def test_datasheets_dir_follows_data_dir() -> None:
-    s = _resolve(flags={"data_dir": "/srv/camdb"})
-    assert s["datasheets_dir"] == Path("/srv/camdb/datasheets")
+    s = _resolve(flags={"data_dir": "/srv/evalens"})
+    assert s["datasheets_dir"] == Path("/srv/evalens/datasheets")
     shared = _resolve(local=ConfigFile(LOCAL, {"datasheets_dir": "shared/pdfs"}))
     assert shared["datasheets_dir"] == Path("/work/shared/pdfs")  # relative to the file
 
@@ -74,11 +77,11 @@ def test_datasheets_dir_follows_data_dir() -> None:
 @pytest.mark.parametrize(
     ("env", "key", "value"),
     [
-        ({"CAMDB_RESEARCH_SPEC": "form_factor, rtsp"}, "research.spec", ["form_factor", "rtsp"]),
-        ({"CAMDB_REPORT_OPEN": "yes"}, "report.open", True),
-        ({"CAMDB_REPORT_OPEN": "0"}, "report.open", False),
-        ({"CAMDB_HCL_MAX_AGE_DAYS": "14"}, "hcl.max_age_days", 14),
-        ({"CAMDB_DATA_DIR": "~/x"}, "data_dir", Path("~/x").expanduser()),
+        ({"EVALENS_RESEARCH_SPEC": "form_factor, rtsp"}, "research.spec", ["form_factor", "rtsp"]),
+        ({"EVALENS_REPORT_OPEN": "yes"}, "report.open", True),
+        ({"EVALENS_REPORT_OPEN": "0"}, "report.open", False),
+        ({"EVALENS_HCL_MAX_AGE_DAYS": "14"}, "hcl.max_age_days", 14),
+        ({"EVALENS_DATA_DIR": "~/x"}, "data_dir", Path("~/x").expanduser()),
     ],
 )
 def test_env_coercion(env: dict[str, str], key: str, value: object) -> None:
@@ -88,8 +91,8 @@ def test_env_coercion(env: dict[str, str], key: str, value: object) -> None:
 @pytest.mark.parametrize(
     ("kw", "message"),
     [
-        ({"env": {"CAMDB_RESEARCH_AUTH": "magic"}}, "env CAMDB_RESEARCH_AUTH: research.auth"),
-        ({"env": {"CAMDB_REPORT_OPEN": "perhaps"}}, "true or false"),
+        ({"env": {"EVALENS_RESEARCH_AUTH": "magic"}}, "env EVALENS_RESEARCH_AUTH: research.auth"),
+        ({"env": {"EVALENS_REPORT_OPEN": "perhaps"}}, "true or false"),
         ({"user": ConfigFile(USER, {"hcl": {"max_age_days": "soon"}})}, "a whole number"),
         ({"local": ConfigFile(LOCAL, {"research": {"spec": [1, 2]}})}, "a list of names"),
     ],
@@ -101,9 +104,9 @@ def test_bad_values_name_their_source(kw: dict[str, object], message: str) -> No
 
 def test_env_values_are_not_echoed_in_errors() -> None:
     with pytest.raises(UsageError) as exc:
-        _resolve(env={"CAMDB_HCL_MAX_AGE_DAYS": "s3cr3t-looking"})
+        _resolve(env={"EVALENS_HCL_MAX_AGE_DAYS": "s3cr3t-looking"})
     assert "s3cr3t" not in str(exc.value)
-    assert "env CAMDB_HCL_MAX_AGE_DAYS" in str(exc.value)
+    assert "env EVALENS_HCL_MAX_AGE_DAYS" in str(exc.value)
 
 
 def test_unknown_keys_reported() -> None:

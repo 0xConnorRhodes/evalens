@@ -6,10 +6,10 @@ from pathlib import Path
 import openpyxl
 import pytest
 
-from camdb.services import cameras, reports, research
-from camdb.services.classify import CcqValue
-from camdb.services.classify import Compatibility as L
-from camdb.services.errors import UsageError
+from evalens.services import cameras, reports, research
+from evalens.services.classify import CcqValue
+from evalens.services.classify import Compatibility as L
+from evalens.services.errors import UsageError
 from tests.conftest import CliRun, write_csv
 from tests.report_fixtures import INVENTORY, inventory, populate, report
 
@@ -57,7 +57,7 @@ def test_compatibility_rows_and_ladder(world: sqlite3.Connection, tmp_path: Path
     ]
     assert [x.research for x in rows][:3] == ["", "", "unresearched"]  # type: ignore[attr-defined]
     assert rows[0].resolution == 2 and rows[2].resolution == "NOT FOUND"  # type: ignore[attr-defined]
-    assert r.unresearched == 1 and r.follow_up == "camdb research run"
+    assert r.unresearched == 1 and r.follow_up == "evalens research run"
     assert r.unmatched_rows == 1
 
 
@@ -327,7 +327,7 @@ def test_cli_report_prints_only_the_output_path(cli: CliRun) -> None:
     assert result.exit_code == 0, result.stderr
     assert result.stdout.splitlines() == [str((cli.cwd / "site.compatibility.xlsx").resolve())]
     assert "synced HCL (4 entries)" in result.stderr  # never synced: the report synced first
-    assert "next: camdb research run" in result.stderr
+    assert "next: evalens research run" in result.stderr
     assert (cli.cwd / "site.compatibility.xlsx").is_file()
 
 
@@ -340,7 +340,7 @@ def test_cli_report_strict_exits_3_on_unmatched_rows(cli: CliRun) -> None:
 
 def test_cli_report_offline_warns_and_proceeds(cli: CliRun, tmp_path: Path) -> None:
     write_csv(cli.cwd / "site.csv", INVENTORY)
-    offline = {"CAMDB_HCL_URL": (tmp_path / "unreachable.html").as_uri()}
+    offline = {"EVALENS_HCL_URL": (tmp_path / "unreachable.html").as_uri()}
     result = cli("report", "equivalents", "site.csv", env=offline)
     assert result.exit_code == 0
     assert "warning: HCL sync failed, proceeding with no HCL data" in result.stderr
@@ -355,12 +355,12 @@ def test_cli_report_usage_errors(cli: CliRun) -> None:
     assert cli("report", "bom", "site.csv", "--missing-mp", "0").exit_code == 2
 
 
-def test_cli_report_settings_come_from_camdb_toml(cli: CliRun) -> None:
+def test_cli_report_settings_come_from_evalens_toml(cli: CliRun) -> None:
     write_csv(cli.cwd / "site.csv", INVENTORY)
-    (cli.cwd / "camdb.toml").write_text('[report]\ncount_column = "Qty"\nmissing_mp = 3\n')
+    (cli.cwd / "evalens.toml").write_text('[report]\ncount_column = "Qty"\nmissing_mp = 3\n')
     result = cli("report", "bom", "site.csv")
     assert result.exit_code == 0, result.stderr
     wb = openpyxl.load_workbook(cli.cwd / "site.bom.xlsx")
     rows = {row[0]: row[1:] for row in wb["Assumptions"].iter_rows(values_only=True)}
-    assert rows["report.count_column"] == ("Qty", str(cli.cwd / "camdb.toml"))
-    assert rows["report.missing_mp"] == ("3", str(cli.cwd / "camdb.toml"))
+    assert rows["report.count_column"] == ("Qty", str(cli.cwd / "evalens.toml"))
+    assert rows["report.missing_mp"] == ("3", str(cli.cwd / "evalens.toml"))

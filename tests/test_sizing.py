@@ -4,7 +4,7 @@ import itertools
 
 import pytest
 
-from camdb.services import sizing
+from evalens.services import sizing
 
 
 @pytest.mark.parametrize(

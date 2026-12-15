@@ -3,7 +3,7 @@
 import sqlite3
 from pathlib import Path
 
-from camdb.services import cameras, hcl, reports
+from evalens.services import cameras, hcl, reports
 from tests.conftest import HCL_FIXTURE, HCL_URL, write_csv
 
 SPEC = ["form_factor", "resolution_mp"]

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from camdb import db
-from camdb.db import seed
+from evalens import db
+from evalens.db import seed
 
 THIRD_PARTY = [
     "Axis",

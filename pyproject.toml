@@ -1,5 +1,5 @@
 [project]
-name = "camdb"
+name = "evalens"
 version = "0.0.0"
 description = "Custom agent harness for research and comparing security cameras."
 readme = "README.md"
@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.scripts]
-camdb = "camdb.cli:main"
+evalens = "evalens.cli:main"
 
 [dependency-groups]
 dev = [
@@ -43,7 +43,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/camdb"]
+packages = ["src/evalens"]
 
 [tool.hatch.build.targets.sdist]
 # Dev-only tooling (the CouchDB-to-bundle parity converter) never ships.
@@ -66,17 +66,17 @@ ban-relative-imports = "all"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 # No-prompt rule. Ruff cannot ban the input() builtin; the pre-commit
 # "no-input-call" hook and tests/test_rules.py cover it.
-"getpass".msg = "camdb never prompts and never handles credentials."
-# One platform module: OS viewer calls live only in camdb.platform.
-"webbrowser".msg = "Use camdb.platform; OS calls live in exactly one module."
-"os.startfile".msg = "Use camdb.platform; OS calls live in exactly one module."
-# Only camdb.db touches SQLite (also enforced by import-linter).
-"sqlite3".msg = "Only camdb.db imports sqlite3."
+"getpass".msg = "evalens never prompts and never handles credentials."
+# One platform module: OS viewer calls live only in evalens.platform.
+"webbrowser".msg = "Use evalens.platform; OS calls live in exactly one module."
+"os.startfile".msg = "Use evalens.platform; OS calls live in exactly one module."
+# Only evalens.db touches SQLite (also enforced by import-linter).
+"sqlite3".msg = "Only evalens.db imports sqlite3."
 
 [tool.ruff.lint.per-file-ignores]
-"src/camdb/platform.py" = ["TID251"]
-"src/camdb/db/**" = ["TID251"]
-"src/camdb/cli/**" = ["T20"]
+"src/evalens/platform.py" = ["TID251"]
+"src/evalens/db/**" = ["TID251"]
+"src/evalens/cli/**" = ["T20"]
 "tests/**" = ["S101", "S603", "TID251"]
 # Dev-only scripts (the parity check) print their report and run both tools.
 "tools/**" = ["T20", "S603"]
@@ -84,13 +84,13 @@ ban-relative-imports = "all"
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.12"
-files = ["src/camdb"]
+files = ["src/evalens"]
 warn_redundant_casts = true
 warn_unused_ignores = true
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["camdb.services", "camdb.services.*", "camdb.db", "camdb.db.*"]
+module = ["evalens.services", "evalens.services.*", "evalens.db", "evalens.db.*"]
 strict = true
 
 [[tool.mypy.overrides]]
@@ -107,48 +107,48 @@ ignore_missing_imports = true
 
 # ---------------------------------------------------------------- import-linter
 [tool.importlinter]
-root_package = "camdb"
+root_package = "evalens"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Layers: front ends over agent over services over db"
 type = "layers"
 layers = [
-    "camdb.cli | camdb.web",
-    "camdb.agent",
-    "camdb.services",
-    "camdb.db",
+    "evalens.cli | evalens.web",
+    "evalens.agent",
+    "evalens.services",
+    "evalens.db",
 ]
 
 [[tool.importlinter.contracts]]
 name = "CLI and web import only the service layer"
 type = "forbidden"
-source_modules = ["camdb.cli", "camdb.web"]
-forbidden_modules = ["camdb.db", "sqlite3", "claude_agent_sdk"]
+source_modules = ["evalens.cli", "evalens.web"]
+forbidden_modules = ["evalens.db", "sqlite3", "claude_agent_sdk"]
 # Direct imports only: cli -> services -> db is the intended path.
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "Only camdb.db imports sqlite3"
+name = "Only evalens.db imports sqlite3"
 type = "forbidden"
-source_modules = ["camdb.services", "camdb.cli", "camdb.web", "camdb.agent", "camdb.platform"]
+source_modules = ["evalens.services", "evalens.cli", "evalens.web", "evalens.agent", "evalens.platform"]
 forbidden_modules = ["sqlite3"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "The compatibility classification is one leaf module"
-# The ladder and its CCQ view live only in camdb.services.classify,
-# which depends on nothing else in camdb; tests/test_classify.py asserts no other
+# The ladder and its CCQ view live only in evalens.services.classify,
+# which depends on nothing else in evalens; tests/test_classify.py asserts no other
 # module spells the ladder's values.
 type = "forbidden"
-source_modules = ["camdb.services.classify"]
-forbidden_modules = ["camdb.db", "camdb.cli", "camdb.web", "camdb.agent", "camdb.services.reports", "camdb.services.cameras"]
+source_modules = ["evalens.services.classify"]
+forbidden_modules = ["evalens.db", "evalens.cli", "evalens.web", "evalens.agent", "evalens.services.reports", "evalens.services.cameras"]
 
 [[tool.importlinter.contracts]]
 name = "Services stay free of front-end and SDK imports"
 type = "forbidden"
-source_modules = ["camdb.services", "camdb.db"]
-forbidden_modules = ["typer", "click", "flask", "claude_agent_sdk", "camdb.platform"]
+source_modules = ["evalens.services", "evalens.db"]
+forbidden_modules = ["typer", "click", "flask", "claude_agent_sdk", "evalens.platform"]
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
@@ -157,5 +157,5 @@ addopts = ["-ra", "--strict-markers", "-m", "not live"]
 markers = ["live: needs a real Claude login or network; excluded from CI"]
 
 [tool.coverage.run]
-source = ["camdb"]
+source = ["evalens"]
 branch = true

@@ -1,0 +1,59 @@
+# Spreadsheet import cleanup rules (packaged data, read by evalens.services.importer).
+#
+# suffixes: trailing product-description phrases that VMS exports append to a
+# model ("P3265-LVE Dome Camera"). Matched case-insensitively at a word
+# boundary at the end of the model text, longest first, repeatedly.
+#
+# generic_names: values that name a driver or a placeholder rather than a
+# camera model. A row whose model is one of these is skipped and reported.
+
+suffixes = [
+    "Camera",
+    "IP Camera",
+    "Network Camera",
+    "Network Dome Camera",
+    "Network Bullet Camera",
+    "Network PTZ Camera",
+    "Fixed Dome Network Camera",
+    "Dome Camera",
+    "Bullet Camera",
+    "Box Camera",
+    "Turret Camera",
+    "Fisheye Camera",
+    "Panoramic Camera",
+    "Multisensor Camera",
+    "PTZ Camera",
+    "PTZ Dome Camera",
+    "Video Encoder",
+    "Encoder",
+    "ONVIF",
+    "(ONVIF)",
+    "IR",
+    "(Custom)",
+    "[Custom]",
+    "(16:9)",
+    "(4:3)",
+    "(CH1)",
+    "(CH2)",
+    "(CH3)",
+    "(CH4)",
+    "(Channel 1)",
+    "(Channel 2)",
+    "(Channel 3)",
+    "(Channel 4)",
+]
+
+generic_names = [
+    "Default",
+    "Generic",
+    "Generic Camera",
+    "Generic ONVIF",
+    "ONVIF Camera",
+    "Universal Driver",
+    "Universal 1 channel driver",
+    "Universal 4 channel driver",
+    "Unknown",
+    "Unknown Camera",
+    "Other",
+    "N/A",
+]

@@ -1,7 +1,7 @@
-"""`camdb serve` and bare `camdb review` reach the web server entry point.
+"""`evalens serve` and bare `evalens review` reach the web server entry point.
 
 Both are foreground servers, so the tests patch the child-process call the
-CLI makes (`python -m camdb.web`) and assert the argv instead of serving.
+CLI makes (`python -m evalens.web`) and assert the argv instead of serving.
 """
 
 import subprocess
@@ -28,7 +28,7 @@ def test_serve_launches_web_process_at_root(cli: CliRun, spawned: list[list[str]
     assert result.exit_code == 0, result.stdout + result.stderr
     assert len(spawned) == 1
     argv = spawned[0]
-    assert argv[1:3] == ["-m", "camdb.web"]
+    assert argv[1:3] == ["-m", "evalens.web"]
     assert argv[argv.index("--start-path") + 1] == "/"
     assert argv[argv.index("--port") + 1] == "8799"
     assert "--no-open" in argv
@@ -41,7 +41,7 @@ def test_bare_review_launches_web_process_at_review_queue(
     assert result.exit_code == 0, result.stdout + result.stderr
     assert len(spawned) == 1
     argv = spawned[0]
-    assert argv[1:3] == ["-m", "camdb.web"]
+    assert argv[1:3] == ["-m", "evalens.web"]
     assert argv[argv.index("--start-path") + 1] == "/review"
     assert "--no-open" not in argv
 

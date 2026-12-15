@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from camdb.agent import AgentTask
-from camdb.agent.pi_runner import PiRunner
+from evalens.agent import AgentTask
+from evalens.agent.pi_runner import PiRunner
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX")
 

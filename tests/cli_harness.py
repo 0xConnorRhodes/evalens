@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import typer
 
-from camdb.cli import app
+from evalens.cli import app
 
 #: Argv suffixes per command. Every command also runs bare. All must succeed or
 #: exit 2. They run against one shared data dir after SETUP, concurrently, so
@@ -101,7 +101,7 @@ def iter_invocations() -> Iterator[tuple[str, ...]]:
     yield ()
     for path in iter_group_paths():
         if path == ("review",):
-            continue  # bare `camdb review` starts the web UI server; it never exits
+            continue  # bare `evalens review` starts the web UI server; it never exits
         yield path
     for path in iter_command_paths():
         if path == ("serve",):
@@ -147,6 +147,6 @@ def run_cli(
     timeout: float = 30.0,
     cwd: os.PathLike[str] | str | None = None,
 ) -> CliResult:
-    """Run ``camdb *argv`` as a child with stdin closed."""
-    result = run_python(["-m", "camdb", *argv], env, timeout, cwd)
+    """Run ``evalens *argv`` as a child with stdin closed."""
+    result = run_python(["-m", "evalens", *argv], env, timeout, cwd)
     return CliResult(tuple(argv), result.returncode, result.stdout, result.stderr)

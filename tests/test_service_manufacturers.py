@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from camdb.services import cameras, manufacturers
-from camdb.services.errors import ConflictError, NotFoundError, UsageError
+from evalens.services import cameras, manufacturers
+from evalens.services.errors import ConflictError, NotFoundError, UsageError
 
 
 @pytest.mark.parametrize(
@@ -86,7 +86,7 @@ def test_alias(conn: sqlite3.Connection) -> None:
     manufacturers.add_alias(conn, "Hikvision", "Hik")  # repeat is a no-op
     with pytest.raises(ConflictError, match="already resolves to 'Hikvision'") as exc:
         manufacturers.add_alias(conn, "Axis", "hik")
-    assert exc.value.fix == 'camdb manufacturer merge "Hikvision" "Axis" -y'
+    assert exc.value.fix == 'evalens manufacturer merge "Hikvision" "Axis" -y'
     with pytest.raises(NotFoundError):
         manufacturers.add_alias(conn, "Nobody", "x")
 

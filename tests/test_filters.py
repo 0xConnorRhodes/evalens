@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from camdb.services import cameras, filters, manufacturers
-from camdb.services.filters import FilterError, Term
+from evalens.services import cameras, filters, manufacturers
+from evalens.services.filters import FilterError, Term
 
 
 @pytest.mark.parametrize(

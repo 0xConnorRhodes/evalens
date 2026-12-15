@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from tests.pdf_fixtures import make_pdf
 
-from camdb.services import cameras, datasheets, store
-from camdb.web import create_app
+from evalens.services import cameras, datasheets, store
+from evalens.web import create_app
 
 
 @pytest.fixture(scope="session")
@@ -83,7 +83,7 @@ def page() -> Iterator[object]:
 
     from playwright.sync_api import sync_playwright
 
-    chrome = os.environ.get("CAMDB_PW_CHROME") or shutil.which("google-chrome")
+    chrome = os.environ.get("EVALENS_PW_CHROME") or shutil.which("google-chrome")
     kwargs = {"executable_path": chrome} if chrome else {}
     with sync_playwright() as pw:
         browser = pw.chromium.launch(**kwargs)

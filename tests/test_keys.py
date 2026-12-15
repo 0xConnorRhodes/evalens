@@ -1,8 +1,8 @@
-"""Normalized matching keys (camdb.db.keys)."""
+"""Normalized matching keys (evalens.db.keys)."""
 
 import pytest
 
-from camdb.db import manufacturer_key, model_key
+from evalens.db import manufacturer_key, model_key
 
 
 @pytest.mark.parametrize(

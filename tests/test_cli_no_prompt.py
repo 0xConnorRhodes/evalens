@@ -38,7 +38,7 @@ def shared_env(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     work.mkdir()
     with (work / SAMPLE_SHEET).open("w", newline="") as fh:
         csv.writer(fh).writerows(SAMPLE_ROWS)
-    env["CAMDB_TEST_CWD"] = str(work)
+    env["EVALENS_TEST_CWD"] = str(work)
     for argv in SETUP:
         result = run_cli(argv, env, cwd=work)
         assert result.returncode == 0, result.stderr
@@ -47,7 +47,7 @@ def shared_env(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def results(shared_env: dict[str, str]) -> dict[tuple[str, ...], CliResult]:
-    cwd = Path(shared_env["CAMDB_TEST_CWD"])
+    cwd = Path(shared_env["EVALENS_TEST_CWD"])
     workers = min(8, (os.cpu_count() or 2) * 2)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         done = pool.map(lambda argv: run_cli(argv, shared_env, cwd=cwd), INVOCATIONS)
@@ -70,7 +70,7 @@ def test_command_with_stdin_closed(
 ) -> None:
     result = results[argv]
     assert result.returncode in ALLOWED_EXIT_CODES, (
-        f"camdb {' '.join(argv)} exited {result.returncode}\n"
+        f"evalens {' '.join(argv)} exited {result.returncode}\n"
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
     assert "Traceback" not in result.stderr
@@ -100,4 +100,4 @@ def test_harness_catches_a_prompt(isolated_home: dict[str, str]) -> None:
 def test_version_json_shape(results: dict[tuple[str, ...], CliResult]) -> None:
     result = results[("version", "--json")]
     assert result.returncode == 0
-    assert set(json.loads(result.stdout)) == {"camdb", "sqlite"}
+    assert set(json.loads(result.stdout)) == {"evalens", "sqlite"}

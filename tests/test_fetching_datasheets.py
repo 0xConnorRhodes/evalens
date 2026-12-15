@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from camdb import db
-from camdb.services import cameras, datasheets, fetching, manufacturers
-from camdb.services.errors import ServiceError
+from evalens import db
+from evalens.services import cameras, datasheets, fetching, manufacturers
+from evalens.services.errors import ServiceError
 from tests.pdf_fixtures import make_pdf
 
 PUBLIC = lambda host: ["93.184.216.34"]  # noqa: E731 - example.com's public address

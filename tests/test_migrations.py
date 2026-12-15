@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from camdb import db
-from camdb.db import migrate, seed
+from evalens import db
+from evalens.db import migrate, seed
 
 ALL = migrate.discover()
 SEEDED = len(seed.parse_manufacturers(seed.MANUFACTURERS_SEED.read_bytes()))
@@ -84,7 +84,7 @@ def test_discover_pairs_sql_and_python_and_ignores_other_files(tmp_path: Path) -
 
 
 def test_fresh_database_is_at_head_with_history(tmp_path: Path) -> None:
-    conn = _open(tmp_path / "camdb.db")
+    conn = _open(tmp_path / "evalens.db")
     try:
         assert db.schema_version(conn) == HEAD
         history = conn.execute("SELECT version, name, checksum FROM schema_migration").fetchall()
@@ -94,23 +94,24 @@ def test_fresh_database_is_at_head_with_history(tmp_path: Path) -> None:
 
 
 def test_fresh_database_makes_no_backup(tmp_path: Path) -> None:
-    _open(tmp_path / "camdb.db").close()
+    _open(tmp_path / "evalens.db").close()
     assert not (tmp_path / "backups").exists()
 
 
 @pytest.mark.parametrize("version", range(HEAD))
 def test_every_historical_version_upgrades_to_head(tmp_path: Path, version: int) -> None:
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     _build_at(path, version)
     lines: list[str] = []
     db.open_database(path, notify=lines.append).close()
     assert _schema(path)[0] == (HEAD,)
     if version == 0:
-        assert lines == [f"camdb: created database {path} at schema v{HEAD}"]
+        assert lines == [f"evalens: created database {path} at schema v{HEAD}"]
     else:
-        (backup,) = (tmp_path / "backups").glob(f"camdb-v{version}-*.db")
+        (backup,) = (tmp_path / "backups").glob(f"evalens-v{version}-*.db")
         assert lines == [
-            f"camdb: migrated database {path} from schema v{version} to v{HEAD}; backup at {backup}"
+            f"evalens: migrated database {path} from schema v{version} to v{HEAD};"
+            f" backup at {backup}"
         ]
         assert _schema(backup)[0] == (version,)
 
@@ -129,17 +130,17 @@ def test_head_template_matches_a_fresh_build(head_db_template: Path, tmp_path: P
 
 
 def test_v0_database_with_content_is_backed_up(tmp_path: Path) -> None:
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE scratch (x INTEGER)")
     conn.commit()
     conn.close()
     _open(path).close()
-    assert list((tmp_path / "backups").glob("camdb-v0-*.db"))
+    assert list((tmp_path / "backups").glob("evalens-v0-*.db"))
 
 
 def test_data_survives_migration_and_backup_holds_old_state(tmp_path: Path) -> None:
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     # Build at head-3: migration 0010 adds camera.latest, 0011 (M4) rebuilds
     # research_run, 0012 (M5) adds verkada_sync; backup must hold pre-0010 state.
     conn = _open(path, ALL[:-3])
@@ -164,16 +165,16 @@ def test_data_survives_migration_and_backup_holds_old_state(tmp_path: Path) -> N
 
 
 def test_backup_dir_is_configurable(tmp_path: Path) -> None:
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     _build_at(path, 1)
     db.open_database(path, notify=None, backup_dir=tmp_path / "elsewhere").close()
-    assert list((tmp_path / "elsewhere").glob("camdb-v1-*.db"))
+    assert list((tmp_path / "elsewhere").glob("evalens-v1-*.db"))
 
 
 def test_migration_is_announced_on_stderr_by_default(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    db.open_database(tmp_path / "camdb.db").close()
+    db.open_database(tmp_path / "evalens.db").close()
     err = capsys.readouterr().err
     assert err.count("\n") == 1
     assert f"at schema v{HEAD}" in err
@@ -198,7 +199,7 @@ def test_database_newer_than_code_is_refused(db_path: Path) -> None:
     message = str(info.value)
     assert f"schema v{HEAD + 1}" in message
     assert f"(v{HEAD})" in message
-    assert "uv tool upgrade camdb" in message
+    assert "uv tool upgrade evalens" in message
     assert _schema(db_path) == before
     assert not (db_path.parent / "backups").exists()
 
@@ -216,14 +217,14 @@ def test_failed_migration_rolls_back_everything(tmp_path: Path) -> None:
     (migrations_dir / f"{HEAD + 1:04d}_broken.sql").write_text(
         "CREATE TABLE half_done (x INTEGER) STRICT;\nTHIS IS NOT SQL;\n"
     )
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     _build_at(path, HEAD)
     with pytest.raises(sqlite3.OperationalError):
         _open(path, migrate.discover(migrations_dir))
     schema = _schema(path)
     assert schema[0] == (HEAD,)
     assert not any(row[1] == "half_done" for row in schema[1:])
-    assert list((tmp_path / "backups").glob(f"camdb-v{HEAD}-*.db"))
+    assert list((tmp_path / "backups").glob(f"evalens-v{HEAD}-*.db"))
 
 
 def test_foreign_key_violation_aborts_migration(tmp_path: Path) -> None:
@@ -231,7 +232,7 @@ def test_foreign_key_violation_aborts_migration(tmp_path: Path) -> None:
     (migrations_dir / f"{HEAD + 1:04d}_orphan.sql").write_text(
         "INSERT INTO camera (manufacturer_id, model, model_key) VALUES (999, 'X', 'x');"
     )
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     _build_at(path, HEAD)
     with pytest.raises(db.MigrationError, match="foreign key"):
         _open(path, migrate.discover(migrations_dir))
@@ -252,7 +253,7 @@ def test_python_data_migration_runs_after_its_sql(tmp_path: Path) -> None:
         "    conn.execute(\"INSERT INTO note_tmp VALUES ('ran')\")\n"
         "    conn.execute(\"INSERT INTO form_factor (name) VALUES ('cube')\")\n"
     )
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     conn = _open(path, migrate.discover(migrations_dir))
     try:
         assert db.schema_version(conn) == HEAD + 1
@@ -267,7 +268,7 @@ def test_python_data_migration_runs_after_its_sql(tmp_path: Path) -> None:
 def test_python_migration_without_migrate_function_fails(tmp_path: Path) -> None:
     migrations_dir = _copy_migrations(tmp_path)
     (migrations_dir / f"{HEAD + 1:04d}_empty.py").write_text("X = 1\n")
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     _build_at(path, HEAD)
     with pytest.raises(db.MigrationError, match="migrate"):
         _open(path, migrate.discover(migrations_dir))
@@ -279,7 +280,7 @@ def test_python_migration_without_migrate_function_fails(tmp_path: Path) -> None
 
 @pytest.mark.parametrize("start", [0, 1])
 def test_concurrent_openers_migrate_once(tmp_path: Path, start: int) -> None:
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     _build_at(path, start)
     barrier = threading.Barrier(4)
     errors: list[BaseException] = []
@@ -308,13 +309,13 @@ def test_concurrent_openers_migrate_once(tmp_path: Path, start: int) -> None:
 
 
 def test_two_processes_migrating_at_once(tmp_path: Path) -> None:
-    path = tmp_path / "camdb.db"
+    path = tmp_path / "evalens.db"
     _build_at(path, 1)
     go = tmp_path / "go"
     script = (
         "import sys, time\n"
         "from pathlib import Path\n"
-        "from camdb import db\n"
+        "from evalens import db\n"
         "go = Path(sys.argv[2])\n"
         "while not go.exists(): time.sleep(0.005)\n"
         "db.open_database(Path(sys.argv[1])).close()\n"

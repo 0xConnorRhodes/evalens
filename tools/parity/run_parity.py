@@ -1,13 +1,13 @@
-"""Dev-only parity check: old tool vs camdb on the same inputs.
+"""Dev-only parity check: old tool vs evalens on the same inputs.
 
 1. Convert the old CouchDB data to a bundle (couch_to_bundle.py, under the
-   old tool's interpreter) and load it into a fresh camdb data dir with
-   ``camdb import --bundle``; sync the HCL.
+   old tool's interpreter) and load it into a fresh evalens data dir with
+   ``evalens import --bundle``; sync the HCL.
 2. Build input spreadsheets from the converted cameras (model names only)
    plus a few hand-written edge rows (no model, a misspelled manufacturer,
    an unknown one, a generic "model" both tools skip, an alternate spelling
    that is only an alias).
-3. Run every old report and the matching camdb report on the same inputs.
+3. Run every old report and the matching evalens report on the same inputs.
 4. Diff row data, classification, and the CCQ layout, and sort every
    difference into a named category (CATS below). Anything the rules cannot
    explain is reported as UNEXPLAINED and fails the run.
@@ -355,10 +355,10 @@ def main() -> None:
         (work / d).mkdir(parents=True, exist_ok=True)
     bundle = work / "old.bundle.ndjson"
 
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CAMDB_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CAMDB_", "EVALENS_"))}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    new_env = dict(env, CAMDB_DATA_DIR=str(work / "data"), XDG_CONFIG_HOME=str(work / "cfg"))
-    camdb = [sys.executable, "-m", "camdb"]
+    new_env = dict(env, EVALENS_DATA_DIR=str(work / "data"), XDG_CONFIG_HOME=str(work / "cfg"))
+    evalens = [sys.executable, "-m", "evalens"]
 
     if not args.skip_convert:
         conv = sh(
@@ -377,8 +377,8 @@ def main() -> None:
         if (work / "data").exists():
             for p in sorted((work / "data").rglob("*"), reverse=True):
                 p.unlink() if p.is_file() else p.rmdir()
-        sh([*camdb, "import", "--bundle", str(bundle)], work, new_env)
-        sh([*camdb, "hcl", "sync"], work, new_env)
+        sh([*evalens, "import", "--bundle", str(bundle)], work, new_env)
+        sh([*evalens, "hcl", "sync"], work, new_env)
 
     # Inputs: every converted third-party camera the old name table recognizes,
     # one row per model, plus the edge rows below.
@@ -426,7 +426,7 @@ def main() -> None:
         "[column_mapping]\ncombined = false\nmanufacturer_column = 2\nmodel_column = 3\n"
         'ip_column = "none"\nmac_column = "none"\ninput_mode = "per-camera"\n'
     )
-    (work / "new" / "camdb.toml").write_text(
+    (work / "new" / "evalens.toml").write_text(
         '[import]\nmanufacturer_column = "Manufacturer"\nmodel_column = "Model"\n'
         '[report]\nencoder_equivalent = "CD53-E"\n'
     )
@@ -539,7 +539,7 @@ def main() -> None:
         old_argv = [*old_argv, "--no-open"]
         logs[name] = {
             "old": sh([*old_main, *old_argv], o, env, answers=True).stdout,
-            "new": sh([*camdb, *new_argv], n, new_env).stderr,
+            "new": sh([*evalens, *new_argv], n, new_env).stderr,
         }
 
     results: list[dict[str, object]] = []

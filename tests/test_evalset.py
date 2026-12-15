@@ -1,10 +1,11 @@
 """The eval set and its scoring harness (M5)."""
 
+import json
 from pathlib import Path
 
-from camdb.agent.fake import FakeRunner
-from camdb.agent.orchestrator import Orchestrator
-from camdb.services import cameras, evalset, fetching
+from evalens.agent.fake import FakeRunner
+from evalens.agent.orchestrator import Orchestrator
+from evalens.services import cameras, evalset, fetching
 
 
 def test_packaged_eval_set_spans_all_nine_manufacturers() -> None:
@@ -26,6 +27,27 @@ def test_packaged_eval_set_spans_all_nine_manufacturers() -> None:
         assert cam.expected["form_factor"]
         assert "notes" not in cam.expected
         assert "channel_status" not in cam.expected
+
+
+def test_load_set_accepts_legacy_format(tmp_path: Path) -> None:
+    """Eval sets written before the rename (format camdb-eval-set) still load."""
+    path = tmp_path / "set.json"
+    path.write_text(
+        json.dumps(
+            {
+                "format": "camdb-eval-set",
+                "cameras": [
+                    {
+                        "manufacturer": "Axis",
+                        "model": "P1",
+                        "expected": {"resolution_mp": 2.07},
+                    }
+                ],
+            }
+        )
+    )
+    (cam,) = evalset.load_set(path)
+    assert cam.manufacturer == "Axis" and cam.expected["resolution_mp"] == 2.07
 
 
 def test_seed_and_flag_then_score_perfect_and_missing(conn, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]

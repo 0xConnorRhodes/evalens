@@ -5,8 +5,8 @@ import sqlite3
 
 import pytest
 
-from camdb.services import cameras, manufacturers, research, review, status
-from camdb.services.errors import ConflictError, NotFoundError, UsageError
+from evalens.services import cameras, manufacturers, research, review, status
+from evalens.services.errors import ConflictError, NotFoundError, UsageError
 
 
 @pytest.fixture
@@ -61,7 +61,7 @@ def test_add_duplicate_and_unknown_manufacturer(conn: sqlite3.Connection, cam: i
         cameras.add(conn, "Axis Communications", "p3245-lve", {})
     with pytest.raises(NotFoundError, match="unknown manufacturer") as exc:
         cameras.add(conn, "Totally New Brand", "X1", {})
-    assert exc.value.fix == 'camdb manufacturer add "Totally New Brand" --kind third_party'
+    assert exc.value.fix == 'evalens manufacturer add "Totally New Brand" --kind third_party'
 
 
 def test_kind_comes_from_manufacturer(conn: sqlite3.Connection) -> None:

@@ -3,7 +3,7 @@
 The signature is structure, not styling: sheet order and names, every
 header and side-summary label with its cell, merged ranges, dropdowns, and
 which columns hold links. Regenerate after an intended change with
-``CAMDB_UPDATE_GOLDEN=1 uv run pytest tests/test_report_layout.py``.
+``EVALENS_UPDATE_GOLDEN=1 uv run pytest tests/test_report_layout.py``.
 """
 
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 import openpyxl
 import pytest
 
-from camdb.services import reports
+from evalens.services import reports
 from tests.report_fixtures import populate, report
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
@@ -82,6 +82,6 @@ def test_layout_matches_golden(conn: sqlite3.Connection, tmp_path: Path, case: s
     result = report(conn, tmp_path, kind, **kw)
     got = signature(result.output)
     golden = GOLDEN / f"{case}.json"
-    if os.environ.get("CAMDB_UPDATE_GOLDEN") or not golden.exists():
+    if os.environ.get("EVALENS_UPDATE_GOLDEN") or not golden.exists():
         golden.write_text(json.dumps(got, indent=2, ensure_ascii=False) + "\n")
     assert got == json.loads(golden.read_text())

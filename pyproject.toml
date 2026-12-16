@@ -15,7 +15,7 @@ classifiers = [
     "Operating System :: MacOS",
 ]
 dependencies = [
-    "claude-agent-sdk==0.2.189",
+    "claude-agent-sdk==0.2.193",
     "flask>=3.1",
     "pypdfium2>=4.30",
     "openpyxl>=3.1.5",

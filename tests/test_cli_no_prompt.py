@@ -1,4 +1,7 @@
-"""No-prompt rule: every CLI command, run with stdin closed, succeeds or exits 2.
+"""Agent contract: every CLI command, run with stdin closed, succeeds or exits 2.
+
+Only spec selection and its confirmation may prompt, and only on a TTY,
+so stdin-closed runs must never hang or prompt.
 
 The invocations run as real child processes (stdin closed, not empty) against
 one shared, seeded data dir, concurrently, once per module; each parametrized

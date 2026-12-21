@@ -31,7 +31,7 @@ def test_example_contents_are_exactly_the_invented_rows() -> None:
 
 
 def test_example_imports_and_lists(cli) -> None:  # type: ignore[no-untyped-def]
-    result = cli("import", str(EXAMPLE))
+    result = cli("import", str(EXAMPLE), "--spec", "rtsp")
     assert result.exit_code == 0, result.stdout
     cameras = cli.json("camera", "list", "--json")
     got = sorted((c["manufacturer"], c["model"]) for c in cameras)
@@ -47,6 +47,6 @@ def test_example_imports_and_lists(cli) -> None:  # type: ignore[no-untyped-def]
 def test_example_runs_every_report(cli, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     for kind in ("bom", "compatibility", "ccq", "equivalents"):
         out = tmp_path / f"example.{kind}.xlsx"
-        result = cli("report", kind, str(EXAMPLE), "-o", str(out), "--no-open")
+        result = cli("report", kind, str(EXAMPLE), "--spec", "rtsp", "-o", str(out), "--no-open")
         assert result.exit_code == 0, (kind, result.stdout)
         assert out.is_file()

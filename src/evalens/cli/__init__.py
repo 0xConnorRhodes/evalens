@@ -1,6 +1,7 @@
 """Typer CLI. Imports the service layer, plus evalens.agent for `research run`.
 
-Never prompts.
+Prompts only for research spec selection and its confirmation, and only
+on a real terminal. Non-TTY and --json runs never prompt.
 
 stdout carries data; stderr carries progress and logs. Exit codes: 0 ok,
 1 runtime failure, 2 usage or config error, 3 completed with unmatched rows

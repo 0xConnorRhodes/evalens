@@ -48,7 +48,7 @@ SETTINGS: dict[str, Setting] = {
             "research.spec",
             "list",
             DEFAULT_RESEARCH_SPEC,
-            "Fields import and `research request` flag for research (--spec).",
+            "Suggested fields marked in the interactive --spec menu; never used silently.",
         ),
         Setting(
             "research.auth",

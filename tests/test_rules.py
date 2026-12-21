@@ -26,9 +26,12 @@ def _attrs(tree: ast.AST) -> Iterator[str]:
 
 
 @pytest.mark.parametrize("path", _py_files(), ids=lambda p: str(p.relative_to(SRC)))
-def test_no_input_anywhere(path: Path) -> None:
+def test_input_only_for_spec_confirmation(path: Path) -> None:
+    """input() lives only in cli/spec_select.py (the yes/no confirmation)."""
     calls = set(_calls(ast.parse(path.read_text())))
-    assert not calls & {"input", "builtins.input", "getpass.getpass", "getpass"}
+    assert not calls & {"getpass.getpass", "getpass"}
+    if path != SRC / "cli" / "spec_select.py":
+        assert not calls & {"input", "builtins.input"}
 
 
 @pytest.mark.parametrize("path", _py_files("services"), ids=lambda p: p.name)

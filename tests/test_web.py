@@ -166,7 +166,7 @@ def test_review_page_shows_evidence_and_pdf(client: FlaskClient, web: tuple[Flas
     assert "1 of 2" in text
     assert "4 MP outdoor camera" in text
     assert "page 2" in text
-    assert "/datasheets/" in text and "#page=2" in text
+    assert "datasheet-viewer" in text and "ds-page-img" in text and "iframe" not in text
     pdf = client.get("/datasheets/1")
     assert pdf.status_code == 200 and pdf.mimetype == "application/pdf"
 

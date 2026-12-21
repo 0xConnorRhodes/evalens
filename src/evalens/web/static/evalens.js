@@ -49,9 +49,17 @@
   document.body.addEventListener('htmx:afterSwap', function () {
     var d = document.getElementById('review-data');
     var pane = document.getElementById('pdf-pane');
-    if (!d || !d.dataset.datasheetId) { if (pane) pane.classList.add('d-none'); return; }
-    if (pane) pane.classList.remove('d-none');
     var v = viewer();
+    var none = document.getElementById('ds-none');
+    if (!d || !d.dataset.datasheetId) {
+      if (pane) pane.classList.remove('d-none');
+      if (v) v.classList.add('d-none');
+      if (none) none.classList.remove('d-none');
+      return;
+    }
+    if (pane) pane.classList.remove('d-none');
+    if (v) v.classList.remove('d-none');
+    if (none) none.classList.add('d-none');
     if (v && v.dataset.datasheetId !== d.dataset.datasheetId) {
       v.dataset.datasheetId = d.dataset.datasheetId;
       document.getElementById('ds-raw').href = '/datasheets/' + d.dataset.datasheetId;
@@ -60,7 +68,7 @@
     var first = document.querySelector('tr.review-field[data-page]:not([data-page=""])');
     if (first) selectRow(first); else showPage(d.dataset.firstPage || 1, '');
   });
-  if (viewer()) {
+  if (viewer() && viewer().dataset.datasheetId) {
     var firstRow = document.querySelector('tr.review-field[data-page]:not([data-page=""])');
     if (firstRow) selectRow(firstRow); else showPage(viewer().dataset.page || 1, '');
   }

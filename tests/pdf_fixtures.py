@@ -21,8 +21,12 @@ def make_pdf(pages: list[str]) -> bytes:
                 f" /Resources << /Font << /F1 {font_id} 0 R >> >> >>"
             ).encode()
         )
-        esc = text.replace("\\", "").replace("(", "\\(").replace(")", "\\)")
-        stream = f"BT /F1 12 Tf 72 720 Td ({esc}) Tj ET".encode()
+        lines = [
+            line.replace("\\", "").replace("(", "\\(").replace(")", "\\)")
+            for line in text.split("\n")
+        ]
+        ops = " 0 -18 Td ".join(f"({line}) Tj" for line in lines)
+        stream = f"BT /F1 12 Tf 72 720 Td {ops} ET".encode()
         objs.append(
             b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream"
         )

@@ -19,6 +19,7 @@ from flask import (
     abort,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -39,6 +40,7 @@ from evalens.services import (
     importer,
     maintenance,
     manufacturers,
+    pdfview,
     reports,
     research,
     review,
@@ -86,6 +88,8 @@ SERVICE_OPERATIONS: dict[str, tuple[str, str]] = {
     "hcl_status": ("GET", "/hcl"),
     "hcl_sync": ("POST", "/hcl/sync"),
     "datasheet_show": ("GET", "/datasheets/<int:datasheet_id>"),
+    "datasheet_page": ("GET", "/datasheets/<int:datasheet_id>/page/<int:page_number>"),
+    "datasheet_highlight": ("GET", "/datasheets/<int:datasheet_id>/highlight"),
     "datasheet_prune": ("POST", "/datasheets/prune"),
     "config_show": ("GET", "/config"),
     "config_path": ("GET", "/config"),
@@ -643,6 +647,40 @@ def create_app(
         if not path.is_file():
             abort(404)
         return send_file(path, mimetype="application/pdf", as_attachment=False)
+
+    def datasheet_path(datasheet_id: int) -> Path:
+        ds = datasheets.get(get_conn(), datasheet_id)
+        if not ds.local_path:
+            abort(404)
+        path = Path(ds.local_path)
+        if not path.is_absolute():
+            path = app.config["EVALENS_DATASHEETS_DIR"] / path
+        if not path.is_file():
+            abort(404)
+        return path
+
+    @app.get("/datasheets/<int:datasheet_id>/page/<int:page_number>")
+    def datasheet_page(datasheet_id: int, page_number: int) -> Response:
+        try:
+            png = pdfview.render_page_png(datasheet_path(datasheet_id), page_number)
+        except IndexError:
+            abort(404)
+        return Response(png, mimetype="image/png")
+
+    @app.get("/datasheets/<int:datasheet_id>/highlight")
+    def datasheet_highlight(datasheet_id: int) -> Response:
+        path = datasheet_path(datasheet_id)
+        page_number = request.args.get("page", type=int) or 1
+        quote = request.args.get("quote", "")
+        rects = pdfview.find_quote_rects(path, page_number, quote)
+        return jsonify(
+            {
+                "found": bool(rects),
+                "page": page_number,
+                "page_count": pdfview.page_count(path),
+                "rects": [{"x": r.x, "y": r.y, "w": r.w, "h": r.h} for r in rects],
+            }
+        )
 
     @app.post("/datasheets/prune")
     def datasheet_prune() -> Response:

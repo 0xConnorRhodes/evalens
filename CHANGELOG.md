@@ -7,6 +7,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The review datasheet pane renders pages as images that fill the
+  pane width, with zoom and page navigation and a link to the raw
+  PDF. Selecting a spec row shows its evidence page with the quoted
+  text highlighted, or says plainly when the quote is not found on
+  that page.
+
+### Changed
+
 - Research spec selection is explicit. `import`, `research request`,
   `research run`, and the reports require `--spec a,b` or `--spec all`
   (every researchable field except the datasheet, which the agent

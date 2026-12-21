@@ -7,6 +7,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Research spec selection is explicit. `import`, `research request`,
+  `research run`, and the reports require `--spec a,b` or `--spec all`
+  (every researchable field except the datasheet, which the agent
+  always records). On a terminal, omitting `--spec` opens an fzf
+  multi-select menu with the `research.spec` setting marked as
+  suggested, followed by a summary and a yes/no confirmation
+  (`--yes` skips it). Off a terminal or with `--json`, nothing
+  prompts and a missing `--spec` is an error. `research.spec` no
+  longer silently supplies fields. `research run --spec` now adds
+  the selected fields as research requests for the cameras it will
+  work. `--max-cost` counts model cost plus external search and
+  fetch fees, checked before each camera starts.
+
+### Changed
+
 - The project is renamed: CamDB is now Evalens. The Python package, the
   CLI command, and the GitHub repository are all `evalens`, and the
   project description is "Custom agent harness for research and

@@ -13,6 +13,7 @@ import typer
 
 from evalens import platform
 from evalens.cli._core import connect, err, handle_errors, out, settings, split_csv, usage
+from evalens.cli.spec_select import confirm, resolve_spec
 from evalens.services import hcl, reports
 
 app = typer.Typer(
@@ -44,7 +45,11 @@ StrictOpt = Annotated[
 ]
 SpecOpt = Annotated[
     list[str] | None,
-    typer.Option("--spec", metavar="a,b", help="Fields to flag for research (research.spec)."),
+    typer.Option(
+        "--spec",
+        metavar="a,b|all",
+        help="Fields to flag for research. Required: omit on a terminal for the fzf menu.",
+    ),
 ]
 MfrColOpt = Annotated[
     str | None,
@@ -97,6 +102,7 @@ def _run(
     mfr_column: str | None,
     model_column: str | None,
     flags: dict[str, object] | None = None,
+    yes: bool = False,
 ) -> None:
     if not input_file.is_file():
         usage(f"no such file: {input_file}", fix="evalens report KIND INPUT")
@@ -104,18 +110,35 @@ def _run(
         {
             "report.open": open_,
             "report.count_column": count_column,
-            "research.spec": split_csv(spec) or None,
             "import.manufacturer_column": mfr_column,
             "import.model_column": model_column,
             **(flags or {}),
         }
     )
-    assumptions = [reports.Assumption(k, _show(s[k]), s.values[k].source) for k in _ASSUMED]
+    chosen = resolve_spec(
+        spec, defaults=s.str_list("research.spec"), as_json=False, command=f"report {kind}"
+    )
+    confirm(
+        [
+            f"Write the {kind} report for {input_file}.",
+            f"New cameras found will be added and flagged for research on: {', '.join(chosen)}.",
+        ],
+        yes=yes,
+        as_json=False,
+    )
+    assumptions = [
+        reports.Assumption(
+            k,
+            ", ".join(chosen) if k == "research.spec" else _show(s[k]),
+            "flag" if k == "research.spec" else s.values[k].source,
+        )
+        for k in _ASSUMED
+    ]
     req = reports.ReportRequest(
         kind=kind,
         input=input_file,
         output=(output or reports.default_output(input_file, kind)).resolve(),
-        spec=s.str_list("research.spec"),
+        spec=chosen,
         manufacturer_column=str(s["import.manufacturer_column"]) or None,
         model_column=str(s["import.model_column"]) or None,
         count_column=str(s["report.count_column"]) or None,
@@ -192,6 +215,7 @@ def bom_cmd(
     strict: StrictOpt = False,
     open_: OpenOpt = None,
     spec: SpecOpt = None,
+    yes: Annotated[bool, typer.Option("-y", "--yes", help="Skip the confirmation.")] = False,
     mfr_column: MfrColOpt = None,
     model_column: ModelColOpt = None,
 ) -> None:
@@ -212,6 +236,7 @@ def bom_cmd(
             "report.replace": split_csv(replace) or None,
             "report.msrp": msrp,
         },
+        yes=yes,
     )
 
 
@@ -224,6 +249,7 @@ def compatibility_cmd(
     strict: StrictOpt = False,
     open_: OpenOpt = None,
     spec: SpecOpt = None,
+    yes: Annotated[bool, typer.Option("-y", "--yes", help="Skip the confirmation.")] = False,
     mfr_column: MfrColOpt = None,
     model_column: ModelColOpt = None,
 ) -> None:
@@ -238,6 +264,7 @@ def compatibility_cmd(
         spec,
         mfr_column,
         model_column,
+        yes=yes,
     )
 
 
@@ -250,11 +277,23 @@ def ccq_cmd(
     strict: StrictOpt = False,
     open_: OpenOpt = None,
     spec: SpecOpt = None,
+    yes: Annotated[bool, typer.Option("-y", "--yes", help="Skip the confirmation.")] = False,
     mfr_column: MfrColOpt = None,
     model_column: ModelColOpt = None,
 ) -> None:
     """The CCQ form's inventory section, laid out to paste into the form."""
-    _run("ccq", input_file, output, open_, count_column, strict, spec, mfr_column, model_column)
+    _run(
+        "ccq",
+        input_file,
+        output,
+        open_,
+        count_column,
+        strict,
+        spec,
+        mfr_column,
+        model_column,
+        yes=yes,
+    )
 
 
 @app.command("equivalents")
@@ -267,6 +306,7 @@ def equivalents_cmd(
     strict: StrictOpt = False,
     open_: OpenOpt = None,
     spec: SpecOpt = None,
+    yes: Annotated[bool, typer.Option("-y", "--yes", help="Skip the confirmation.")] = False,
     mfr_column: MfrColOpt = None,
     model_column: ModelColOpt = None,
 ) -> None:
@@ -282,4 +322,5 @@ def equivalents_cmd(
         mfr_column,
         model_column,
         {"report.msrp": msrp},
+        yes=yes,
     )

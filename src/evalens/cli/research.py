@@ -16,18 +16,22 @@ from evalens.cli._core import (
     pick_format,
     require_yes,
     settings,
-    split_csv,
     table_text,
     usage,
 )
 from evalens.cli.camera import IdOpt, MfrArg, MfrOpt, ModelArg, WhereOpt
+from evalens.cli.spec_select import confirm, resolve_spec
 from evalens.services import cameras, research
 
 app = typer.Typer(help="The research queue and research runs.", no_args_is_help=True)
 
 SpecOpt = Annotated[
     list[str] | None,
-    typer.Option("--spec", metavar="a,b", help="Fields to research (default: research.spec)."),
+    typer.Option(
+        "--spec",
+        metavar="a,b|all",
+        help="Fields to research. Required: omit on a terminal for the fzf menu.",
+    ),
 ]
 
 
@@ -91,6 +95,7 @@ def request_cmd(
     manufacturer: MfrOpt = None,
     spec: SpecOpt = None,
     note: Annotated[str | None, typer.Option("--note", help="Hint shown to the agent.")] = None,
+    yes: Annotated[bool, typer.Option("-y", "--yes", help="Skip the confirmation.")] = False,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Flag one camera (MFR MODEL) or a filtered set (-w/-m) for research."""
@@ -101,10 +106,20 @@ def request_cmd(
         usage("nothing to flag", fix="give MFR MODEL, --id N, or -w EXPR / -m NAME")
     if one and camera_id is None and not (mfr and model):
         usage("missing MODEL", fix="evalens research request MFR MODEL")
-    s = settings({"research.spec": split_csv(spec) or None})
+    s = settings()
+    chosen = resolve_spec(
+        spec, defaults=s.str_list("research.spec"), as_json=as_json, command="research request"
+    )
     with connect(s) as conn:
         ids = _targets(conn, mfr, model, camera_id, where, manufacturer)
-        result = research.request(conn, ids, s.str_list("research.spec"), note)
+        confirm(
+            [
+                f"Flag {len(ids)} camera(s) for research on: {', '.join(chosen)}.",
+            ],
+            yes=yes,
+            as_json=as_json,
+        )
+        result = research.request(conn, ids, chosen, note)
     if as_json:
         out(dump_json(result))
     else:
@@ -221,6 +236,7 @@ def run_cmd(
     pi_model: Annotated[
         str | None, typer.Option("--pi-model", help="Pi model id (research.pi_model).")
     ] = None,
+    yes: Annotated[bool, typer.Option("-y", "--yes", help="Skip the confirmation.")] = False,
     fmt: Annotated[Fmt, typer.Option("--format")] = Fmt.table,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
@@ -263,6 +279,39 @@ def run_cmd(
             camera_ids = [cameras.resolve(conn, parts[0], parts[1], None).id]
         elif manufacturer:
             camera_ids = cameras.query_ids(conn, cameras.ListQuery(manufacturers=manufacturer))
+        queue = research.queue(conn, camera_ids)
+        if limit is not None:
+            queue = queue[:limit]
+        if not queue:
+            raise UsageError(
+                "research queue is empty", fix="flag cameras first: evalens research request"
+            )
+        chosen = resolve_spec(
+            spec,
+            defaults=s.str_list("research.spec"),
+            as_json=ndjson,
+            command="research run",
+        )
+        model_label = (
+            str(s["research.pi_model"]) if runner_kind == "pi" else str(s["research.model"])
+        )
+        confirm(
+            [
+                f"Research {len(queue)} camera(s) with runner {runner_kind}, model {model_label}.",
+                f"Fields added as research requests for those cameras"
+                f" (existing flags kept): {', '.join(chosen)}.",
+                "Max cost: "
+                + (
+                    f"${max_cost:.2f} counting model cost plus external search/fetch fees;"
+                    " checked before each camera, so a camera in progress can overshoot."
+                    if max_cost is not None
+                    else "none set."
+                ),
+            ],
+            yes=yes,
+            as_json=ndjson,
+        )
+        research.request(conn, [e.camera_id for e in queue], chosen, None)
         data_dir = s.path("data_dir")
         datasheets_dir = s.path("datasheets_dir")
         if runner_kind == "pi":

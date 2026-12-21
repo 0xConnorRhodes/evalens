@@ -201,7 +201,7 @@ def handle_errors[**P, R](func: Callable[P, R]) -> Callable[P, R]:
 
 def require_yes(yes: bool, what: str) -> None:
     if not yes:
-        usage(f"{what} is destructive and needs confirmation", fix="add -y (evalens never asks)")
+        usage(f"{what} is destructive and needs confirmation", fix="add -y to confirm")
 
 
 # ------------------------------------------------------------------ output

@@ -13,10 +13,10 @@ from evalens.cli._core import (
     handle_errors,
     out,
     settings,
-    split_csv,
     usage,
 )
 from evalens.cli.camera import MfrOpt, WhereOpt
+from evalens.cli.spec_select import confirm, resolve_spec
 from evalens.services import bundle, cameras, importer
 
 
@@ -79,12 +79,17 @@ def import_cmd(
     ] = None,
     spec: Annotated[
         list[str] | None,
-        typer.Option("--spec", metavar="a,b", help="Fields to flag for research (research.spec)."),
+        typer.Option(
+            "--spec",
+            metavar="a,b|all",
+            help="Fields to flag for research. Required: omit on a terminal for the fzf menu.",
+        ),
     ] = None,
     no_research: Annotated[
         bool, typer.Option("--no-research", help="Add cameras without flagging them.")
     ] = False,
     dry_run: Annotated[bool, typer.Option("-n", "--dry-run", help="Change nothing.")] = False,
+    yes: Annotated[bool, typer.Option("-y", "--yes", help="Skip the confirmation.")] = False,
     mfr_column: Annotated[
         str | None,
         typer.Option("--manufacturer-column", metavar="NAME|N", help="import.manufacturer_column"),
@@ -119,20 +124,40 @@ def import_cmd(
             usage(f"no such file: {f}")
     s = settings(
         {
-            "research.spec": split_csv(spec) or None,
             "import.manufacturer_column": mfr_column,
             "import.model_column": model_column,
         }
     )
+    chosen = (
+        []
+        if no_research
+        else resolve_spec(
+            spec, defaults=s.str_list("research.spec"), as_json=as_json, command="import"
+        )
+    )
     req = importer.ImportRequest(
         files=files,
-        spec=s.str_list("research.spec"),
+        spec=chosen,
         research=not no_research,
         dry_run=dry_run,
         manufacturer_column=str(s["import.manufacturer_column"]) or None,
         model_column=str(s["import.model_column"]) or None,
     )
     prepared = importer.prepare(req)  # usage errors surface before the database is touched
+    if not dry_run:
+        confirm(
+            [
+                "Import will read: " + ", ".join(str(f) for f in files),
+                "Cameras found will be added or updated"
+                + (
+                    f" and flagged for research on: {', '.join(chosen)}."
+                    if chosen
+                    else " without research flags."
+                ),
+            ],
+            yes=yes,
+            as_json=as_json,
+        )
     with connect(s) as conn:
         result = importer.run(conn, prepared)
     if as_json:
@@ -149,7 +174,7 @@ def import_cmd(
     else:
         _summary(result)
         if result.flagged and not result.dry_run:
-            err("evalens: next: evalens research run")
+            err("evalens: next: evalens research run --spec all")
 
 
 def dump_dict(obj: object) -> dict[str, object]:

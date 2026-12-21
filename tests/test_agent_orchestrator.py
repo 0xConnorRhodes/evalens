@@ -138,3 +138,25 @@ def test_rate_limit_stops_the_run(conn, tmp_path: Path, cam: int) -> None:  # ty
     assert summary.status == "failed"
     assert summary.error is not None and "rate limit" in summary.error
     assert len(research.queue(conn)) == 1  # a rate limit is not the camera's failure
+
+
+def test_max_cost_counts_external_fees(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    from evalens.agent import AgentResult
+
+    other = cameras.add(conn, "Acme", "C200", {}).id
+    research.request(conn, [other], ["resolution_mp"])
+
+    class ExternalOnly:
+        model = "fake"
+        auth_route = "login"
+
+        def run(self, task, tools):  # type: ignore[no-untyped-def]
+            return AgentResult("success", "done", cost_usd=0.0, external_cost_usd=2.0)
+
+    summary = run_orchestrator(conn, tmp_path, ExternalOnly(), max_cost=1.0)
+    assert summary.done == 1
+    assert summary.skipped == 1
+    assert summary.model_cost_usd == 0.0
+    assert summary.external_cost_usd == 2.0
+    event = next(e for e in summary.events if e["event"] == "max_cost")
+    assert event["external_cost_usd"] == 2.0

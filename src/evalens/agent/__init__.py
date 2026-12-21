@@ -27,6 +27,7 @@ class AgentResult:
     note: str = ""
     turns: int | None = None
     cost_usd: float | None = None
+    external_cost_usd: float | None = None  # search/fetch fees, counted by --max-cost
     duration_s: float | None = None
     error: str | None = None  # machine-readable kind, e.g. 'rate_limit', 'auth'
 

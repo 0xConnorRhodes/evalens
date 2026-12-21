@@ -323,7 +323,7 @@ def test_rerunning_a_report_changes_no_cameras(world: sqlite3.Connection, tmp_pa
 
 def test_cli_report_prints_only_the_output_path(cli: CliRun) -> None:
     write_csv(cli.cwd / "site.csv", INVENTORY)
-    result = cli("report", "compatibility", "site.csv", "--count-column", "Qty")
+    result = cli("report", "compatibility", "site.csv", "--spec", "rtsp", "--count-column", "Qty")
     assert result.exit_code == 0, result.stderr
     assert result.stdout.splitlines() == [str((cli.cwd / "site.compatibility.xlsx").resolve())]
     assert "synced HCL (4 entries)" in result.stderr  # never synced: the report synced first
@@ -333,7 +333,7 @@ def test_cli_report_prints_only_the_output_path(cli: CliRun) -> None:
 
 def test_cli_report_strict_exits_3_on_unmatched_rows(cli: CliRun) -> None:
     write_csv(cli.cwd / "site.csv", INVENTORY)
-    result = cli("report", "ccq", "site.csv", "--strict", "-o", "form.xlsx")
+    result = cli("report", "ccq", "site.csv", "--spec", "rtsp", "--strict", "-o", "form.xlsx")
     assert result.exit_code == 3
     assert (cli.cwd / "form.xlsx").is_file()
 
@@ -341,7 +341,7 @@ def test_cli_report_strict_exits_3_on_unmatched_rows(cli: CliRun) -> None:
 def test_cli_report_offline_warns_and_proceeds(cli: CliRun, tmp_path: Path) -> None:
     write_csv(cli.cwd / "site.csv", INVENTORY)
     offline = {"EVALENS_HCL_URL": (tmp_path / "unreachable.html").as_uri()}
-    result = cli("report", "equivalents", "site.csv", env=offline)
+    result = cli("report", "equivalents", "site.csv", "--spec", "rtsp", env=offline)
     assert result.exit_code == 0
     assert "warning: HCL sync failed, proceeding with no HCL data" in result.stderr
 
@@ -349,16 +349,18 @@ def test_cli_report_offline_warns_and_proceeds(cli: CliRun, tmp_path: Path) -> N
 def test_cli_report_usage_errors(cli: CliRun) -> None:
     write_csv(cli.cwd / "site.csv", INVENTORY)
     assert cli("report", "bom", "missing.csv").exit_code == 2
-    result = cli("report", "bom", "site.csv", "--replace", "axsi")
+    result = cli("report", "bom", "site.csv", "--spec", "rtsp", "--replace", "axsi")
     assert result.exit_code == 2 and "did you mean 'Axis'" in result.stderr
-    assert cli("report", "bom", "site.csv", "--count-column", "Name").exit_code == 2
-    assert cli("report", "bom", "site.csv", "--missing-mp", "0").exit_code == 2
+    assert (
+        cli("report", "bom", "site.csv", "--spec", "rtsp", "--count-column", "Name").exit_code == 2
+    )
+    assert cli("report", "bom", "site.csv", "--spec", "rtsp", "--missing-mp", "0").exit_code == 2
 
 
 def test_cli_report_settings_come_from_evalens_toml(cli: CliRun) -> None:
     write_csv(cli.cwd / "site.csv", INVENTORY)
     (cli.cwd / "evalens.toml").write_text('[report]\ncount_column = "Qty"\nmissing_mp = 3\n')
-    result = cli("report", "bom", "site.csv")
+    result = cli("report", "bom", "site.csv", "--spec", "rtsp")
     assert result.exit_code == 0, result.stderr
     wb = openpyxl.load_workbook(cli.cwd / "site.bom.xlsx")
     rows = {row[0]: row[1:] for row in wb["Assumptions"].iter_rows(values_only=True)}

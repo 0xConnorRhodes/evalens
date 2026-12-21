@@ -64,9 +64,10 @@ ignore = []
 ban-relative-imports = "all"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-# No-prompt rule. Ruff cannot ban the input() builtin; the pre-commit
-# "no-input-call" hook and tests/test_rules.py cover it.
-"getpass".msg = "evalens never prompts and never handles credentials."
+# Prompt rule: only the spec menu and its yes/no confirmation may prompt,
+# only on a terminal, and never for credentials. Ruff cannot ban the
+# input() builtin; tests/test_rules.py confines it to cli/spec_select.py.
+"getpass".msg = "evalens never handles credentials."
 # One platform module: OS viewer calls live only in evalens.platform.
 "webbrowser".msg = "Use evalens.platform; OS calls live in exactly one module."
 "os.startfile".msg = "Use evalens.platform; OS calls live in exactly one module."

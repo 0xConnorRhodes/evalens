@@ -11,6 +11,7 @@ Ctrl-C end the run after the current camera. Transcripts land in
 ``<data dir>/logs/runs/<run id>/`` and are pruned after 30 days.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -21,8 +22,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from evalens import db
+from evalens import __version__, db
 from evalens.agent import AgentResult, AgentRunner, AgentTask, knowledge
+from evalens.agent.providers import ProviderConfig, ProviderTools
 from evalens.agent.tools import AgentTools
 from evalens.services import cameras, datasheets, fetching, research, status
 
@@ -39,6 +41,7 @@ class RunSummary:
     cost_usd: float
     error: str | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
+    external_cost_usd: float = 0.0
 
 
 class Orchestrator:
@@ -55,6 +58,9 @@ class Orchestrator:
         max_cost: float | None = None,
         camera_ids: list[int] | None = None,
         progress: Callable[[dict[str, Any]], None] | None = None,
+        providers: ProviderConfig | None = None,
+        prompt_options: knowledge.PromptOptions | None = None,
+        runner_name: str = "",
     ) -> None:
         self.conn = conn
         self.data_dir = data_dir
@@ -66,6 +72,10 @@ class Orchestrator:
         self.max_cost = max_cost
         self.camera_ids = camera_ids
         self.progress = progress or (lambda event: None)
+        self.providers = providers
+        self.prompt_options = prompt_options or knowledge.PromptOptions()
+        self.prompt_options.validate()
+        self.runner_name = runner_name
         self._events: list[dict[str, Any]] = []
 
     # ------------------------------------------------------------ recording
@@ -99,11 +109,30 @@ class Orchestrator:
         if self.limit is not None:
             queue = queue[: self.limit]
         with db.transaction(conn):
+            procedure, source = self.prompt_options.procedure()
+            cfg = self.providers
             cur = conn.execute(
                 "INSERT INTO research_run (status, pid, model, auth_route, max_cost_usd,"
-                " heartbeat_at) VALUES ('running', ?, ?, ?, ?,"
-                " strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
-                (os.getpid(), self.runner.model, self.runner.auth_route, self.max_cost),
+                " heartbeat_at, runner, search_provider, fetch_provider, provider_options,"
+                " tool_names, procedure_prompt_hash, procedure_prompt_source,"
+                " manufacturer_prompt_mode, evalens_version)"
+                " VALUES ('running', ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),"
+                " ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    os.getpid(),
+                    self.runner.model,
+                    self.runner.auth_route,
+                    self.max_cost,
+                    self.runner_name or None,
+                    cfg.search if cfg else None,
+                    cfg.fetch if cfg else None,
+                    json.dumps(cfg.options()) if cfg else None,
+                    json.dumps(cfg.tool_names(self.runner_name)) if cfg else None,
+                    hashlib.sha256(procedure.encode()).hexdigest(),
+                    source,
+                    self.prompt_options.manufacturer_mode,
+                    __version__,
+                ),
             )
             run_id = int(cur.lastrowid or 0)
             for entry in queue:
@@ -182,7 +211,7 @@ class Orchestrator:
                     self._finish_item(run_id, rest.camera_id, "skipped", outcome.fatal)
                 break
         with db.transaction(conn):
-            conn.execute(
+            self.conn.execute(
                 "UPDATE research_run SET status = ?, error = ?,"
                 " finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),"
                 " heartbeat_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
@@ -246,12 +275,13 @@ class Orchestrator:
                 )
 
         with db.transaction(conn):
-            conn.execute(
+            self.conn.execute(
                 "UPDATE research_run_item SET state = 'running',"
                 " started_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
                 " WHERE run_id = ? AND camera_id = ?",
                 (run_id, entry.camera_id),
             )
+        provider_tools = ProviderTools(self.providers) if self.providers else None
         tools = AgentTools(
             conn,
             entry.camera_id,
@@ -260,9 +290,13 @@ class Orchestrator:
             self.fetcher,
             entry.manufacturer,
             record=record,
+            provider_tools=provider_tools,
         )
+        self._provider_tools = provider_tools
         # Deterministic pre-steps, before any model call.
-        know = knowledge.manufacturer_knowledge(entry.manufacturer, self.config_dir)
+        know = knowledge.manufacturer_knowledge(
+            entry.manufacturer, self.config_dir, self.prompt_options
+        )
         values = cameras.read_values(conn, entry.camera_id)
         if values.get("datasheet") is None:
             for template in know.templates:
@@ -278,7 +312,10 @@ class Orchestrator:
             entry.fields,
             know,
             [(c.id, c.url) for c in candidates],
+            options=self.prompt_options,
+            extra=self.providers.guidance() if self.providers else "",
         )
+        self._prompt_hash = hashlib.sha256(prompt.encode()).hexdigest()
         task = AgentTask(
             entry.camera_id,
             entry.manufacturer,
@@ -364,9 +401,23 @@ class Orchestrator:
         duration: float,
     ) -> None:
         with db.transaction(self.conn):
+            pt = getattr(self, "_provider_tools", None)
+            summary = pt.summary() if pt and pt.records else None
+            if summary is None:
+                row = self.conn.execute(
+                    "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
+                    " WHERE run_id = ? AND camera_id = ?",
+                    (run_id, camera_id),
+                ).fetchone()
+                summary = {
+                    "counts": json.loads(row[0]) if row and row[0] else {},
+                    "external_cost_usd": row[1] if row and row[1] is not None else 0.0,
+                }
             self.conn.execute(
                 "UPDATE research_run_item SET state = ?, message = ?, turns = ?, cost_usd = ?,"
-                " duration_s = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
+                " duration_s = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),"
+                " external_tool_counts = ?, external_cost_usd = ?, prompt_hash = ?,"
+                " input_tokens = ?, output_tokens = ?"
                 " WHERE run_id = ? AND camera_id = ?",
                 (
                     state,
@@ -374,6 +425,11 @@ class Orchestrator:
                     result.turns,
                     result.cost_usd,
                     round(duration, 3),
+                    json.dumps(summary["counts"]),
+                    summary["external_cost_usd"],
+                    getattr(self, "_prompt_hash", None),
+                    result.input_tokens,
+                    result.output_tokens,
                     run_id,
                     camera_id,
                 ),

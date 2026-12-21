@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from evalens.agent import AgentResult, AgentTask
+from evalens.agent.providers import ProviderConfig
 from evalens.agent.tools import AgentTools
 from evalens.services.errors import UsageError
 
@@ -146,11 +147,50 @@ def route_from_api_key_source(source: str | None, fallback: str) -> str:
 class ClaudeRunner:
     """Drives one camera per SDK session, in a dedicated empty directory."""
 
-    def __init__(self, model: str, auth: AuthInfo, *, mode: str = "auto") -> None:
+    def __init__(
+        self,
+        model: str,
+        auth: AuthInfo,
+        *,
+        mode: str = "auto",
+        providers: ProviderConfig | None = None,
+    ) -> None:
         self.model = model
         self.auth_route = auth.route
         self.auth = auth
         self.mode = mode
+        self.providers = providers
+
+    def tool_names(self) -> list[str]:
+        cfg = self.providers
+        names = [f"mcp__evalens__{n}" for n in CUSTOM_TOOLS]
+        if cfg is None:
+            return [*BUILTIN_TOOLS, *names]
+        web = []
+        for n in cfg.tool_names("claude"):
+            web.append(f"mcp__evalens__{n}" if n in ("web_search", "web_fetch") else n)
+        return [*web, *names]
+
+    def _mcp_servers(self, server: Any) -> dict[str, Any]:
+        servers: dict[str, Any] = {"evalens": server}
+        cfg = self.providers
+        if cfg is not None and "open-websearch" in (cfg.search, cfg.fetch):
+            from evalens.agent.pi_runner import resolve_open_websearch_command
+
+            command = resolve_open_websearch_command()
+            if not command:
+                raise UsageError("open-websearch is not on PATH and npx was not found")
+            servers["open-websearch"] = {
+                "type": "stdio",
+                "command": command[0],
+                "args": command[1:],
+                "env": {
+                    "MODE": "stdio",
+                    "DEFAULT_SEARCH_ENGINE": cfg.open_websearch_engines[0],
+                    "SEARCH_ENGINES": ",".join(cfg.open_websearch_engines),
+                },
+            }
+        return servers
 
     def run(self, task: AgentTask, tools: AgentTools) -> AgentResult:
         return asyncio.run(self._run(task, tools))
@@ -219,17 +259,49 @@ class ClaudeRunner:
                 },
             ),
         ]
+        cfg = self.providers
+        if cfg is not None and cfg.search in ("exa", "parallel"):
+            if cfg.search == "parallel":
+                schema = {
+                    "type": "object",
+                    "properties": {
+                        "objective": {"type": "string"},
+                        "search_queries": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["objective", "search_queries"],
+                }
+                desc = "Search the web. Give an objective and 1 to 5 keyword search_queries."
+            else:
+                schema = {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}},
+                    "required": ["query"],
+                }
+                desc = "Search the web with one query string."
+            custom.append(wrap("web_search", desc, schema))
+        if cfg is not None and cfg.fetch in ("exa", "parallel"):
+            custom.append(
+                wrap(
+                    "web_fetch",
+                    "Fetch one URL as text.",
+                    {
+                        "type": "object",
+                        "properties": {"url": {"type": "string"}},
+                        "required": ["url"],
+                    },
+                )
+            )
         server = create_sdk_mcp_server("evalens", version="1", tools=custom)
-        names = [f"mcp__evalens__{name}" for name in CUSTOM_TOOLS]
+        names = self.tool_names()
         env = scrub_env(self.mode)
         env["PWD"] = ""
         with tempfile.TemporaryDirectory(prefix="evalens-research-") as workdir:
             options = ClaudeAgentOptions(
                 model=self.model,
                 system_prompt=task.prompt,
-                tools=[*BUILTIN_TOOLS, *names],
-                allowed_tools=[*BUILTIN_TOOLS, *names],
-                mcp_servers={"evalens": server},
+                tools=names,
+                allowed_tools=names,
+                mcp_servers=self._mcp_servers(server),
                 strict_mcp_config=True,
                 setting_sources=[],
                 skills=[],
@@ -266,6 +338,10 @@ class ClaudeRunner:
                     cost_usd=getattr(result_message, "total_cost_usd", None),
                     duration_s=(getattr(result_message, "duration_ms", 0) or 0) / 1000 or None,
                     error=kind,
+                    input_tokens=(getattr(result_message, "usage", None) or {}).get("input_tokens"),
+                    output_tokens=(getattr(result_message, "usage", None) or {}).get(
+                        "output_tokens"
+                    ),
                 )
             else:
                 outcome, note = "failed", "the agent ended without calling finish"
@@ -275,4 +351,6 @@ class ClaudeRunner:
                 turns=getattr(result_message, "num_turns", None),
                 cost_usd=getattr(result_message, "total_cost_usd", None),
                 duration_s=(getattr(result_message, "duration_ms", 0) or 0) / 1000 or None,
+                input_tokens=(getattr(result_message, "usage", None) or {}).get("input_tokens"),
+                output_tokens=(getattr(result_message, "usage", None) or {}).get("output_tokens"),
             )

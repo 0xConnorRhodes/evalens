@@ -29,6 +29,8 @@ class AgentResult:
     cost_usd: float | None = None
     duration_s: float | None = None
     error: str | None = None  # machine-readable kind, e.g. 'rate_limit', 'auth'
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class AgentRunner(Protocol):

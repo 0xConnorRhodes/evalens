@@ -77,6 +77,24 @@ extracted once at download time, so research and review work from
 the cache, not the network. `evalens datasheet prune` removes cached
 datasheets no camera references.
 
+## Search providers and prompt overrides
+
+Research runs can select search and fetch providers independently of the
+runner. Settings are research.search and research.fetch; per run flags are
+--search and --fetch on research run and research eval. Search providers
+are anthropic, exa, parallel, and open-websearch. Fetch providers add
+none. Defaults keep prior behavior: Claude uses anthropic, Pi uses
+open-websearch. Exa options: --exa-search-type lite, auto, deep-lite, or
+deep. Parallel options: --parallel-search-mode turbo, fast, basic, or
+advanced, and --parallel-extract-mode fast or advanced. Keys come from
+EXA_API_KEY and PARALLEL_API_KEY in the environment only.
+
+Prompt overrides for eval use: --prompt-file PATH, --no-procedure-prompt,
+--manufacturer-prompt-dir DIR, and --no-manufacturer-prompt. Runs record
+their configuration, prompt hashes, external tool call counts, and
+external cost in the database. Research eval JSON includes model cost,
+external cost, total cost, tool call counts, and run configuration.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

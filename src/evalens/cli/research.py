@@ -46,6 +46,43 @@ def _targets(
     )
 
 
+def _provider_and_prompt(
+    s: Any,
+    runner_kind: str,
+    search: str | None,
+    fetch: str | None,
+    exa_type: str | None,
+    par_search: str | None,
+    par_extract: str | None,
+    prompt_file: str | None,
+    no_procedure: bool,
+    mfr_dir: str | None,
+    no_mfr: bool,
+) -> Any:
+    from pathlib import Path as _P
+
+    from evalens.agent import knowledge as _k
+    from evalens.agent import providers as _prov
+
+    cfg = _prov.resolve(
+        runner_kind,
+        search or str(s["research.search"]),
+        fetch or str(s["research.fetch"]),
+        exa_search_type=exa_type or str(s["research.exa_search_type"]),
+        parallel_search_mode=par_search or str(s["research.parallel_search_mode"]),
+        parallel_extract_mode=par_extract or str(s["research.parallel_extract_mode"]),
+        engines=str(s["research.open_websearch_engines"]),
+    )
+    opts = _k.PromptOptions(
+        prompt_file=_P(prompt_file) if prompt_file else None,
+        no_procedure=no_procedure,
+        manufacturer_dir=_P(mfr_dir) if mfr_dir else None,
+        no_manufacturer=no_mfr,
+    )
+    opts.validate()
+    return cfg, opts
+
+
 @app.command("queue")
 @handle_errors
 def queue_cmd(
@@ -221,6 +258,46 @@ def run_cmd(
     pi_model: Annotated[
         str | None, typer.Option("--pi-model", help="Pi model id (research.pi_model).")
     ] = None,
+    search: Annotated[
+        str | None,
+        typer.Option("--search", help="Search provider: anthropic, exa, parallel, open-websearch."),
+    ] = None,
+    fetch: Annotated[
+        str | None,
+        typer.Option(
+            "--fetch", help="Fetch provider: anthropic, exa, parallel, open-websearch, none."
+        ),
+    ] = None,
+    exa_search_type: Annotated[
+        str | None,
+        typer.Option("--exa-search-type", help="Exa search type: lite, auto, deep-lite, deep."),
+    ] = None,
+    parallel_search_mode: Annotated[
+        str | None,
+        typer.Option(
+            "--parallel-search-mode", help="Parallel search mode: turbo, fast, basic, advanced."
+        ),
+    ] = None,
+    parallel_extract_mode: Annotated[
+        str | None,
+        typer.Option("--parallel-extract-mode", help="Parallel extract mode: fast, advanced."),
+    ] = None,
+    prompt_file: Annotated[
+        str | None,
+        typer.Option("--prompt-file", help="Replace the procedure prompt with this file."),
+    ] = None,
+    no_procedure_prompt: Annotated[
+        bool, typer.Option("--no-procedure-prompt", help="Run with no procedure prompt.")
+    ] = False,
+    manufacturer_prompt_dir: Annotated[
+        str | None,
+        typer.Option(
+            "--manufacturer-prompt-dir", help="Directory of per-manufacturer prompt files."
+        ),
+    ] = None,
+    no_manufacturer_prompt: Annotated[
+        bool, typer.Option("--no-manufacturer-prompt", help="Disable manufacturer prompt addenda.")
+    ] = False,
     fmt: Annotated[Fmt, typer.Option("--format")] = Fmt.table,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
@@ -240,6 +317,19 @@ def run_cmd(
     }
     s = settings(flags)
     runner_kind = str(s["research.runner"])
+    cfg, prompt_opts = _provider_and_prompt(
+        s,
+        runner_kind,
+        search,
+        fetch,
+        exa_search_type,
+        parallel_search_mode,
+        parallel_extract_mode,
+        prompt_file,
+        no_procedure_prompt,
+        manufacturer_prompt_dir,
+        no_manufacturer_prompt,
+    )
     impersonate = bool(s["fetch.impersonate"])
     fetcher = fetching.HttpFetcher(impersonate=impersonate)
     ndjson = pick_format(fmt, as_json) == "json"
@@ -284,6 +374,7 @@ def run_cmd(
                 data_dir=data_dir,
                 datasheets_dir=datasheets_dir,
                 impersonate=impersonate,
+                providers=cfg,
             )
         elif runner_kind == "claude":
             auth_mode = str(s["research.auth"])
@@ -292,7 +383,9 @@ def run_cmd(
             if auth.route == "login":
                 label += "; costs below are list-price estimates, not billed amounts"
             err(f"auth: {label}")
-            runner = claude_runner.ClaudeRunner(str(s["research.model"]), auth, mode=auth_mode)
+            runner = claude_runner.ClaudeRunner(
+                str(s["research.model"]), auth, mode=auth_mode, providers=cfg
+            )
         else:  # config validation makes this unreachable
             raise UsageError(f"unknown research.runner {runner_kind!r}")
         summary = Orchestrator(
@@ -305,6 +398,9 @@ def run_cmd(
             max_cost=max_cost,
             camera_ids=camera_ids,
             progress=progress,
+            providers=cfg,
+            prompt_options=prompt_opts,
+            runner_name=runner_kind,
         ).run()
     if ndjson:
         out(
@@ -407,6 +503,46 @@ def eval_cmd(
         str | None,
         typer.Option("--db", help="Keep the eval scratch database in this directory."),
     ] = None,
+    search: Annotated[
+        str | None,
+        typer.Option("--search", help="Search provider: anthropic, exa, parallel, open-websearch."),
+    ] = None,
+    fetch: Annotated[
+        str | None,
+        typer.Option(
+            "--fetch", help="Fetch provider: anthropic, exa, parallel, open-websearch, none."
+        ),
+    ] = None,
+    exa_search_type: Annotated[
+        str | None,
+        typer.Option("--exa-search-type", help="Exa search type: lite, auto, deep-lite, deep."),
+    ] = None,
+    parallel_search_mode: Annotated[
+        str | None,
+        typer.Option(
+            "--parallel-search-mode", help="Parallel search mode: turbo, fast, basic, advanced."
+        ),
+    ] = None,
+    parallel_extract_mode: Annotated[
+        str | None,
+        typer.Option("--parallel-extract-mode", help="Parallel extract mode: fast, advanced."),
+    ] = None,
+    prompt_file: Annotated[
+        str | None,
+        typer.Option("--prompt-file", help="Replace the procedure prompt with this file."),
+    ] = None,
+    no_procedure_prompt: Annotated[
+        bool, typer.Option("--no-procedure-prompt", help="Run with no procedure prompt.")
+    ] = False,
+    manufacturer_prompt_dir: Annotated[
+        str | None,
+        typer.Option(
+            "--manufacturer-prompt-dir", help="Directory of per-manufacturer prompt files."
+        ),
+    ] = None,
+    no_manufacturer_prompt: Annotated[
+        bool, typer.Option("--no-manufacturer-prompt", help="Disable manufacturer prompt addenda.")
+    ] = False,
     fmt: Annotated[Fmt, typer.Option("--format")] = Fmt.table,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
@@ -429,6 +565,19 @@ def eval_cmd(
     if limit is not None:
         cameras_ = cameras_[:limit]
     runner_kind = str(s["research.runner"])
+    cfg, prompt_opts = _provider_and_prompt(
+        s,
+        runner_kind,
+        search,
+        fetch,
+        exa_search_type,
+        parallel_search_mode,
+        parallel_extract_mode,
+        prompt_file,
+        no_procedure_prompt,
+        manufacturer_prompt_dir,
+        no_manufacturer_prompt,
+    )
     impersonate = bool(s["fetch.impersonate"])
     fetcher = fetching.HttpFetcher(impersonate=impersonate)
 
@@ -458,12 +607,15 @@ def eval_cmd(
                 data_dir=data_dir,
                 datasheets_dir=datasheets_dir,
                 impersonate=impersonate,
+                providers=cfg,
             )
         elif runner_kind == "claude":
             auth_mode = str(s["research.auth"])
             auth = claude_runner.preflight(auth_mode)
             err(f"auth: {auth.label}")
-            runner = claude_runner.ClaudeRunner(str(s["research.model"]), auth, mode=auth_mode)
+            runner = claude_runner.ClaudeRunner(
+                str(s["research.model"]), auth, mode=auth_mode, providers=cfg
+            )
         else:  # config validation makes this unreachable
             raise UsageError(f"unknown research.runner {runner_kind!r}")
         summary = Orchestrator(
@@ -474,8 +626,43 @@ def eval_cmd(
             runner=runner,  # type: ignore[arg-type]
             max_cost=max_cost,
             camera_ids=ids,
+            providers=cfg,
+            prompt_options=prompt_opts,
+            runner_name=runner_kind,
         ).run()
         report = evalset.EvalReport(evalset.score(conn, cameras_), summary.cost_usd, summary.status)
+        run_row = conn.execute(
+            "SELECT runner, model, auth_route, search_provider, fetch_provider,"
+            " provider_options, tool_names, procedure_prompt_hash, procedure_prompt_source,"
+            " manufacturer_prompt_mode, evalens_version FROM research_run WHERE id = ?",
+            (summary.run_id,),
+        ).fetchone()
+        item_rows = conn.execute(
+            "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
+            " WHERE run_id = ?",
+            (summary.run_id,),
+        ).fetchall()
+        import json as _json
+
+        counts: dict[str, int] = {}
+        external_cost = 0.0
+        for c_json, c_cost in item_rows:
+            for k, v in (_json.loads(c_json) if c_json else {}).items():
+                counts[k] = counts.get(k, 0) + v
+            external_cost += c_cost or 0.0
+        run_config = {
+            "runner": run_row[0],
+            "model": run_row[1],
+            "auth_route": run_row[2],
+            "search_provider": run_row[3],
+            "fetch_provider": run_row[4],
+            "provider_options": _json.loads(run_row[5]) if run_row[5] else None,
+            "tool_names": _json.loads(run_row[6]) if run_row[6] else None,
+            "procedure_prompt_hash": run_row[7],
+            "procedure_prompt_source": run_row[8],
+            "manufacturer_prompt_mode": run_row[9],
+            "evalens_version": run_row[10],
+        }
     finally:
         conn.close()
     if pick_format(fmt, as_json) == "json":
@@ -487,7 +674,11 @@ def eval_cmd(
                     "fields_correct": report.correct,
                     "fields_total": report.total,
                     "accuracy": round(report.accuracy, 4),
-                    "total_cost_usd": round(report.total_cost_usd, 4),
+                    "total_cost_usd": round(report.total_cost_usd + external_cost, 4),
+                    "model_cost_usd": round(report.total_cost_usd, 4),
+                    "external_cost_usd": round(external_cost, 4),
+                    "tool_call_counts": counts,
+                    "run_configuration": run_config,
                     "cost_per_camera_usd": round(report.cost_per_camera, 4),
                     "per_field": {
                         name: {"correct": c, "total": t}

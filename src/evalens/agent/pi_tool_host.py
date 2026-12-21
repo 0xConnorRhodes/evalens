@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from evalens import db
+from evalens.agent.providers import ProviderConfig, ProviderTools
 from evalens.agent.tools import AgentTools
 from evalens.services import fetching
 
@@ -51,6 +52,20 @@ def main() -> int:
             fetching.HttpFetcher(impersonate=bool(state.get("impersonate", True))),
             str(state["manufacturer"]),
             record=record,
+            provider_tools=(
+                ProviderTools(
+                    ProviderConfig(
+                        search=state["providers"]["search"],
+                        fetch=state["providers"]["fetch"],
+                        exa_search_type=state["providers"]["exa_search_type"],
+                        parallel_search_mode=state["providers"]["parallel_search_mode"],
+                        parallel_extract_mode=state["providers"]["parallel_extract_mode"],
+                        open_websearch_engines=tuple(state["providers"]["open_websearch_engines"]),
+                    )
+                )
+                if state.get("providers")
+                else None
+            ),
         )
         result = tools.call(str(request["tool"]), dict(request.get("args") or {}))
         print(json.dumps(result))  # noqa: T201 - stdout is the tool protocol channel

@@ -41,6 +41,7 @@ class AgentTools:
         manufacturer: str,
         *,
         record: Callable[[str, dict[str, Any], dict[str, Any]], None] | None = None,
+        provider_tools: Any = None,
     ) -> None:
         self.conn = conn
         self.camera_id = camera_id
@@ -49,6 +50,7 @@ class AgentTools:
         self.fetcher = fetcher
         self.manufacturer = manufacturer
         self._record = record or (lambda name, args, result: None)
+        self.provider_tools = provider_tools
         self.finished: tuple[str, str] | None = None
         self.calls = 0
 
@@ -66,6 +68,8 @@ class AgentTools:
             "search_datasheet": self.search_datasheet,
             "set_fields": self.set_fields,
             "finish": self.finish,
+            "web_search": self.web_search,
+            "web_fetch": self.web_fetch,
         }
         method = methods.get(name)
         if method is None:
@@ -73,6 +77,34 @@ class AgentTools:
         return method(**args)
 
     # -------------------------------------------------------------- tools
+    def _persist_provider(self) -> None:
+        import json as _json
+
+        s = self.provider_tools.summary()
+        try:
+            with db.transaction(self.conn):
+                self.conn.execute(
+                    "UPDATE research_run_item SET external_tool_counts = ?,"
+                    " external_cost_usd = ? WHERE run_id = ? AND camera_id = ?",
+                    (_json.dumps(s["counts"]), s["external_cost_usd"], self.run_id, self.camera_id),
+                )
+        except Exception:  # noqa: S110 - telemetry must not break the tool call
+            pass
+
+    def web_search(self, **args: Any) -> dict[str, Any]:
+        if self.provider_tools is None:
+            return self._done("web_search", args, {"error": "no web search provider configured"})
+        result = self.provider_tools.web_search(**args)
+        self._persist_provider()
+        return self._done("web_search", args, result)
+
+    def web_fetch(self, url: str = "", **args: Any) -> dict[str, Any]:
+        if self.provider_tools is None:
+            return self._done("web_fetch", args, {"error": "no web fetch provider configured"})
+        result = self.provider_tools.web_fetch(url)
+        self._persist_provider()
+        return self._done("web_fetch", {"url": url}, result)
+
     def fetch_datasheet(self, url: str) -> dict[str, Any]:
         args = {"url": url}
         try:

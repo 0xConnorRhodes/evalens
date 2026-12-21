@@ -21,6 +21,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Selectable Exa and Parallel search and fetch providers, prompt
+  overrides for research runs and evals, and run configuration and
+  external tool cost telemetry.
+
 - M0: repository skeleton (package layers, tooling, CI) and the Claude
   Agent SDK spike.
 - M1: the store. SQLite schema v9 as numbered migrations applied on

@@ -58,6 +58,7 @@ from pathlib import Path
 from typing import Any
 
 from evalens.agent import AgentResult, AgentTask
+from evalens.agent.providers import ProviderConfig
 from evalens.agent.tools import AgentTools
 from evalens.services.errors import UsageError
 
@@ -100,7 +101,9 @@ class McpStdioClient {
     // concurrent Pi sessions do not fight over its port.
     this.proc = spawn(this.cmd, this.args, {
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, MODE: "stdio" },
+      env: { ...process.env, MODE: "stdio",
+        DEFAULT_SEARCH_ENGINE: (process.env.EVALENS_OWS_ENGINES || "bing").split(",")[0],
+        SEARCH_ENGINES: process.env.EVALENS_OWS_ENGINES || "bing" },
     });
     this.proc.on("error", (err) => this.failAll(err));
     this.proc.on("exit", (code) =>
@@ -184,6 +187,20 @@ export default function (pi: any) {
      { type: "object", properties: { outcome: { type: "string" },
        note: { type: "string" } }, required: ["outcome"] }],
   ];
+  if (process.env.EVALENS_WEB_SEARCH === "parallel") {
+    defs.push(["web_search",
+      "Search the web. Give an objective and 1 to 5 keyword search_queries.",
+      { type: "object", properties: { objective: { type: "string" },
+        search_queries: { type: "array", items: { type: "string" } } },
+        required: ["objective", "search_queries"] }]);
+  } else if (process.env.EVALENS_WEB_SEARCH === "exa") {
+    defs.push(["web_search", "Search the web with one query string.",
+      { type: "object", properties: { query: { type: "string" } }, required: ["query"] }]);
+  }
+  if (["exa", "parallel"].includes(process.env.EVALENS_WEB_FETCH || "")) {
+    defs.push(["web_fetch", "Fetch one URL as text.",
+      { type: "object", properties: { url: { type: "string" } }, required: ["url"] }]);
+  }
   for (const [name, description, parameters] of defs) {
     pi.registerTool({
       name,
@@ -248,6 +265,7 @@ export default function (pi: any) {
     try { ctx.ui?.notify?.("open-websearch bridge failed to start", "error"); } catch {}
   }
   pi.on("session_start", async (_event: any, ctx: any) => {
+    if (process.env.EVALENS_OPEN_WEBSEARCH !== "1") return;
     if (mcpStarted) return;
     mcpStarted = true;
     await startMcp(ctx);
@@ -467,6 +485,7 @@ class PiRunner:
         binary: str | None = None,
         web_tools: list[str] | None = None,
         probe_timeout: float = 20.0,
+        providers: ProviderConfig | None = None,
     ) -> None:
         self.model = model
         self.db_path = db_path
@@ -478,9 +497,17 @@ class PiRunner:
         self._web_tools = web_tools  # None: probe the MCP server on first use
         self._probe_timeout = probe_timeout
         self.web_tools_error: str | None = None
+        self.providers = providers
 
     def tool_names(self) -> tuple[str, ...]:
-        # The full allowlist: the five evalens tools plus the bridged MCP tools.
+        cfg = self.providers
+        if cfg is not None and "open-websearch" not in (cfg.search, cfg.fetch):
+            web = []
+            if cfg.search in ("exa", "parallel"):
+                web.append("web_search")
+            if cfg.fetch in ("exa", "parallel"):
+                web.append("web_fetch")
+            return TOOL_NAMES + tuple(web)
         if self._web_tools is None:
             command = resolve_open_websearch_command()
             if command is None:
@@ -545,12 +572,29 @@ class PiRunner:
                 "manufacturer": task.manufacturer,
                 "impersonate": self.impersonate,
                 "transcript_path": str(transcript),
+                "providers": None
+                if self.providers is None
+                else {
+                    "search": self.providers.search,
+                    "fetch": self.providers.fetch,
+                    "exa_search_type": self.providers.exa_search_type,
+                    "parallel_search_mode": self.providers.parallel_search_mode,
+                    "parallel_extract_mode": self.providers.parallel_extract_mode,
+                    "open_websearch_engines": list(self.providers.open_websearch_engines),
+                },
             }
             state_path = workdir / "state.json"
             state_path.write_text(json.dumps(state), encoding="utf-8")
             env = dict(os.environ)
             env["EVALENS_PI_STATE"] = str(state_path)
             env["EVALENS_PI_PYTHON"] = sys.executable
+            cfg = self.providers
+            env["EVALENS_WEB_SEARCH"] = cfg.search if cfg else ""
+            env["EVALENS_WEB_FETCH"] = cfg.fetch if cfg else ""
+            env["EVALENS_OPEN_WEBSEARCH"] = (
+                "1" if cfg is None or "open-websearch" in (cfg.search, cfg.fetch) else "0"
+            )
+            env["EVALENS_OWS_ENGINES"] = ",".join(cfg.open_websearch_engines) if cfg else "bing"
             prompt = (
                 task.prompt + f"\n\nBegin now: research {task.manufacturer} {task.model}"
                 " and call finish when done."
@@ -566,6 +610,7 @@ class PiRunner:
             )
             turns = 0
             cost = 0.0
+            in_tok = out_tok = None
             error_text: str | None = None
             try:
                 if proc.stdout is None:  # pragma: no cover - Popen with PIPE sets it
@@ -576,7 +621,7 @@ class PiRunner:
                 settled = False
 
                 def handle_line(raw: bytes) -> None:
-                    nonlocal turns, cost, error_text, settled
+                    nonlocal turns, cost, error_text, settled, in_tok, out_tok
                     try:
                         event = json.loads(raw.decode("utf-8", errors="replace"))
                     except json.JSONDecodeError:
@@ -591,6 +636,10 @@ class PiRunner:
                             total = (usage.get("cost") or {}).get("total")
                             if isinstance(total, (int, float)):
                                 cost += float(total)
+                            if isinstance(usage.get("input"), int):
+                                in_tok = (in_tok or 0) + usage["input"]
+                            if isinstance(usage.get("output"), int):
+                                out_tok = (out_tok or 0) + usage["output"]
                             if message.get("errorMessage"):
                                 error_text = str(message["errorMessage"])
                     elif event.get("type") == "agent_settled":
@@ -643,7 +692,13 @@ class PiRunner:
                 duration_s=duration,
             )
         return AgentResult(
-            outcome, note, turns=turns or None, cost_usd=cost or None, duration_s=duration
+            outcome,
+            note,
+            turns=turns or None,
+            cost_usd=cost or None,
+            duration_s=duration,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
         )
 
     @staticmethod

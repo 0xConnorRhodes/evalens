@@ -162,3 +162,85 @@ def test_run_configuration_recorded(tmp_path):
     ).fetchone()
     assert item[0] and json.loads(item[1]) == {}
     conn.close()
+
+
+EVALENS5 = ["fetch_datasheet", "read_datasheet", "search_datasheet", "set_fields", "finish"]
+
+
+def _pi(search, fetch, env):
+    pi = PiRunner.__new__(PiRunner)
+    pi.providers = providers.resolve("pi", search, fetch, env=env)
+    pi._web_tools = ["open_websearch_search", "open_websearch_fetchwebcontent"]
+    return pi
+
+
+def test_pi_mixed_provider_allowlists_exact():
+    env = {"EXA_API_KEY": "k", "PARALLEL_API_KEY": "k"}
+    assert list(_pi("exa", "open-websearch", env).tool_names()) == [
+        *EVALENS5,
+        "web_search",
+        "open_websearch_fetchwebcontent",
+    ]
+    assert list(_pi("open-websearch", "exa", env).tool_names()) == [
+        *EVALENS5,
+        "open_websearch_search",
+        "web_fetch",
+    ]
+    assert list(_pi("open-websearch", "open-websearch", env).tool_names()) == [
+        *EVALENS5,
+        "open_websearch_search",
+        "open_websearch_fetchwebcontent",
+    ]
+    assert list(_pi("parallel", "none", env).tool_names()) == [*EVALENS5, "web_search"]
+
+
+def test_claude_mixed_provider_allowlists_exact():
+    env = {"EXA_API_KEY": "k"}
+    five = [f"mcp__evalens__{n}" for n in EVALENS5]
+    for search, fetch, web in [
+        (
+            "exa",
+            "open-websearch",
+            ["mcp__evalens__web_search", "mcp__open-websearch__fetchWebContent"],
+        ),
+        ("open-websearch", "exa", ["mcp__open-websearch__search", "mcp__evalens__web_fetch"]),
+        ("anthropic", "anthropic", ["WebSearch", "WebFetch"]),
+    ]:
+        cfg = providers.resolve("claude", search, fetch, env=env)
+        assert cfg.tool_names("claude") == [*web, *five]
+        runner = ClaudeRunner("sonnet", AuthInfo("login", "x"), providers=cfg)
+        assert runner.tool_names() == [*web, *five]
+    cfg = providers.resolve("pi", "open-websearch", "open-websearch", env={})
+    assert cfg.tool_names("pi") == [
+        *EVALENS5,
+        "open_websearch_search",
+        "open_websearch_fetchwebcontent",
+    ]
+
+
+def test_external_telemetry_accumulates_across_tool_hosts(tmp_path):
+    # Simulate Pi: fresh ProviderTools per call, same run item row.
+    from evalens.agent.tools import AgentTools
+    from evalens.services import fetching, store
+
+    conn = store.open_store(store.db_path(tmp_path), notify=lambda s: None)
+    conn.execute("INSERT INTO research_run (status) VALUES ('running')")
+    conn.execute("INSERT INTO manufacturer (name, kind) VALUES ('Acme', 'third_party')")
+    conn.execute("INSERT INTO camera (manufacturer_id, model, model_key) VALUES (1, 'M1', 'm1')")
+    conn.execute("INSERT INTO research_run_item (run_id, camera_id) VALUES (1, 1)")
+    conn.commit()
+    cfg = providers.resolve("pi", "exa", "exa", env={"EXA_API_KEY": "k"})
+    for _ in range(2):
+        pt = providers.ProviderTools(
+            cfg, env={"EXA_API_KEY": "k"}, post=fake_post_factory({"results": []}, [])
+        )
+        tools = AgentTools(
+            conn, 1, 1, tmp_path, fetching.FakeFetcher({}), "Acme", provider_tools=pt
+        )
+        tools.web_search(query="q")
+    row = conn.execute(
+        "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
+    ).fetchone()
+    assert json.loads(row[0]) == {"exa.search": 2}
+    assert row[1] == 0.014
+    conn.close()

@@ -43,7 +43,6 @@ class RunSummary:
     external_cost_usd: float = 0.0
     error: str | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
-    external_cost_usd: float = 0.0
 
 
 class Orchestrator:
@@ -439,18 +438,18 @@ class Orchestrator:
         duration: float,
     ) -> None:
         with db.transaction(self.conn):
-            pt = getattr(self, "_provider_tools", None)
-            summary = pt.summary() if pt and pt.records else None
-            if summary is None:
-                row = self.conn.execute(
-                    "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
-                    " WHERE run_id = ? AND camera_id = ?",
-                    (run_id, camera_id),
-                ).fetchone()
-                summary = {
-                    "counts": json.loads(row[0]) if row and row[0] else {},
-                    "external_cost_usd": row[1] if row and row[1] is not None else 0.0,
-                }
+            # Provider calls persist telemetry per call, accumulating into
+            # the row (the Pi tool host is one process per call), so the
+            # stored row is authoritative here.
+            row = self.conn.execute(
+                "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
+                " WHERE run_id = ? AND camera_id = ?",
+                (run_id, camera_id),
+            ).fetchone()
+            summary = {
+                "counts": json.loads(row[0]) if row and row[0] else {},
+                "external_cost_usd": row[1] if row and row[1] is not None else 0.0,
+            }
             self.conn.execute(
                 "UPDATE research_run_item SET state = ?, message = ?, turns = ?, cost_usd = ?,"
                 " duration_s = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),"

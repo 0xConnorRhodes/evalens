@@ -229,7 +229,13 @@ export default function (pi: any) {
         candidate.start();
         await candidate.initialize();
         mcpClient = candidate;
+        const wantSearch = !process.env.EVALENS_WEB_SEARCH
+          || process.env.EVALENS_WEB_SEARCH === "open-websearch";
+        const wantFetch = !process.env.EVALENS_WEB_FETCH
+          || process.env.EVALENS_WEB_FETCH === "open-websearch";
         for (const tool of candidate.tools) {
+          if (tool.name === "search" && !wantSearch) continue;
+          if (tool.name === "fetchWebContent" && !wantFetch) continue;
           pi.registerTool({
             name: sanitizeMcpName(tool.name),
             label: tool.name,
@@ -502,12 +508,7 @@ class PiRunner:
     def tool_names(self) -> tuple[str, ...]:
         cfg = self.providers
         if cfg is not None and "open-websearch" not in (cfg.search, cfg.fetch):
-            web = []
-            if cfg.search in ("exa", "parallel"):
-                web.append("web_search")
-            if cfg.fetch in ("exa", "parallel"):
-                web.append("web_fetch")
-            return TOOL_NAMES + tuple(web)
+            return tuple(cfg.tool_names("pi"))
         if self._web_tools is None:
             command = resolve_open_websearch_command()
             if command is None:
@@ -517,7 +518,20 @@ class PiRunner:
                 names, error = list_open_websearch_tools(command, timeout=self._probe_timeout)
                 self._web_tools = names
                 self.web_tools_error = error
-        return TOOL_NAMES + tuple(self._web_tools)
+        if cfg is None:
+            return TOOL_NAMES + tuple(self._web_tools)
+        # Mixed providers: keep only the bridged tool for the side that
+        # selected open-websearch; the other side gets its own tool.
+        web: list[str] = []
+        if cfg.search in ("exa", "parallel"):
+            web.append("web_search")
+        elif cfg.search == "open-websearch" and "open_websearch_search" in self._web_tools:
+            web.append("open_websearch_search")
+        if cfg.fetch in ("exa", "parallel"):
+            web.append("web_fetch")
+        elif cfg.fetch == "open-websearch" and "open_websearch_fetchwebcontent" in self._web_tools:
+            web.append("open_websearch_fetchwebcontent")
+        return TOOL_NAMES + tuple(web)
 
     def command(self, extension: Path, prompt: str) -> list[str]:
         return [

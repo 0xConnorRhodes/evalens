@@ -81,20 +81,38 @@ class ProviderConfig:
         }
 
     def tool_names(self, runner: str) -> list[str]:
+        """The actual runner allowlist: web tools plus the five evalens tools."""
         names: list[str] = []
         if self.search == "anthropic":
             names.append("WebSearch")
         elif self.search in ("exa", "parallel"):
-            names.append("web_search")
-        elif self.search == "open-websearch" and runner == "claude":
-            names.append("mcp__open-websearch__search")
+            names.append("web_search" if runner == "pi" else "mcp__evalens__web_search")
+        elif self.search == "open-websearch":
+            names.append(
+                "open_websearch_search" if runner == "pi" else "mcp__open-websearch__search"
+            )
         if self.fetch == "anthropic":
             names.append("WebFetch")
         elif self.fetch in ("exa", "parallel"):
-            names.append("web_fetch")
-        elif self.fetch == "open-websearch" and runner == "claude":
-            names.append("mcp__open-websearch__fetchWebContent")
-        return names
+            names.append("web_fetch" if runner == "pi" else "mcp__evalens__web_fetch")
+        elif self.fetch == "open-websearch":
+            names.append(
+                "open_websearch_fetchwebcontent"
+                if runner == "pi"
+                else "mcp__open-websearch__fetchWebContent"
+            )
+        prefix = "" if runner == "pi" else "mcp__evalens__"
+        five = [
+            prefix + n
+            for n in (
+                "fetch_datasheet",
+                "read_datasheet",
+                "search_datasheet",
+                "set_fields",
+                "finish",
+            )
+        ]
+        return [*five, *names] if runner == "pi" else [*names, *five]
 
     def guidance(self) -> str:
         lines = ["# Web tools", ""]

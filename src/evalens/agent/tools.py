@@ -83,10 +83,25 @@ class AgentTools:
         s = self.provider_tools.summary()
         try:
             with db.transaction(self.conn):
+                # Accumulate: the Pi tool host is one process per call, so
+                # each summary covers only that call. Merge into stored.
+                row = self.conn.execute(
+                    "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
+                    " WHERE run_id = ? AND camera_id = ?",
+                    (self.run_id, self.camera_id),
+                ).fetchone()
+                counts = _json.loads(row[0]) if row and row[0] else {}
+                for key, n in s["counts"].items():
+                    counts[key] = counts.get(key, 0) + n
+                cost = (
+                    round((row[1] or 0.0) + s["external_cost_usd"], 6)
+                    if row
+                    else s["external_cost_usd"]
+                )
                 self.conn.execute(
                     "UPDATE research_run_item SET external_tool_counts = ?,"
                     " external_cost_usd = ? WHERE run_id = ? AND camera_id = ?",
-                    (_json.dumps(s["counts"]), s["external_cost_usd"], self.run_id, self.camera_id),
+                    (_json.dumps(counts), cost, self.run_id, self.camera_id),
                 )
         except Exception:  # noqa: S110 - telemetry must not break the tool call
             pass

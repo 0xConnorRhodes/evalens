@@ -166,10 +166,7 @@ class ClaudeRunner:
         names = [f"mcp__evalens__{n}" for n in CUSTOM_TOOLS]
         if cfg is None:
             return [*BUILTIN_TOOLS, *names]
-        web = []
-        for n in cfg.tool_names("claude"):
-            web.append(f"mcp__evalens__{n}" if n in ("web_search", "web_fetch") else n)
-        return [*web, *names]
+        return cfg.tool_names("claude")
 
     def _mcp_servers(self, server: Any) -> dict[str, Any]:
         servers: dict[str, Any] = {"evalens": server}

@@ -13,8 +13,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   text highlighted, or says plainly when the quote is not found on
   that page.
 
-### Changed
-
 - Research spec selection is explicit. `import`, `research request`,
   `research run`, and the reports require `--spec a,b` or `--spec all`
   (every researchable field except the datasheet, which the agent
@@ -27,8 +25,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the selected fields as research requests for the cameras it will
   work. `--max-cost` counts model cost plus external search and
   fetch fees, checked before each camera starts.
-
-### Changed
 
 - The project is renamed: CamDB is now Evalens. The Python package, the
   CLI command, and the GitHub repository are all `evalens`, and the

@@ -308,3 +308,30 @@ def test_no_external_assets(client: FlaskClient) -> None:
             m for m in re.findall(r'(?:src|href)="(https?://[^"]+)"', text) if "127.0.0.1" not in m
         ]
         assert not externals, (url, externals)
+
+
+def test_review_pane_transitions_both_ways(client: FlaskClient, web: tuple[Flask, Path]) -> None:
+    first, _second = seed_review(web[1])
+    with_datasheet = client.get(f"/review/{first}").get_data(as_text=True)
+    assert 'id="datasheet-viewer" class=""' in with_datasheet
+    assert 'id="ds-none" class="d-none"' in with_datasheet
+    conn = store.open_store(store.db_path(web[1]))
+    try:
+        bare = cameras.add(conn, "Axis", "P3", {})
+        conn.execute(
+            "INSERT INTO research_failure (camera_id, note, run_id, failed_at)"
+            " VALUES (?, ?, NULL, ?)",
+            (bare.id, "no datasheet found", "2026-11-30T00:00:00Z"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    without = client.get(f"/review/{bare.id}").get_data(as_text=True)
+    assert 'id="datasheet-viewer" class="d-none"' in without
+    assert 'id="ds-none" class=""' in without
+    js = client.get("/static/evalens.js").get_data(as_text=True)
+    assert "getElementById('ds-none')" in js
+    assert "v.classList.add('d-none')" in js
+    assert "v.classList.remove('d-none')" in js
+    assert "none.classList.remove('d-none')" in js
+    assert "none.classList.add('d-none')" in js

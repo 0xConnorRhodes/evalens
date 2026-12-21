@@ -1,14 +1,14 @@
 {% extends "base.html" %}{% block body %}
 <div class="row"><div class="col-md-6" id="review-pane">{% include "review_pane.html" %}</div>
-<div class="col-md-6" id="pdf-pane">{% if datasheet_id %}
-<div id="datasheet-viewer" data-datasheet-id="{{ datasheet_id }}" data-page="{{ first_page }}">
+<div class="col-md-6" id="pdf-pane">
+<div id="datasheet-viewer" class="{% if not datasheet_id %}d-none{% endif %}" data-datasheet-id="{{ datasheet_id or '' }}" data-page="{{ first_page or 1 }}">
 <div class="d-flex gap-2 align-items-center mb-2 flex-wrap">
 <button class="btn btn-sm btn-outline-secondary" id="ds-prev" type="button">Previous</button>
-<span>Page <input id="ds-page-input" type="number" min="1" value="{{ first_page }}" style="width:4.5rem"> of <span id="ds-page-count">?</span></span>
+<span>Page <input id="ds-page-input" type="number" min="1" value="{{ first_page or 1 }}" style="width:4.5rem"> of <span id="ds-page-count">?</span></span>
 <button class="btn btn-sm btn-outline-secondary" id="ds-next" type="button">Next</button>
 <button class="btn btn-sm btn-outline-secondary" id="ds-zoom-out" type="button">Zoom out</button>
 <button class="btn btn-sm btn-outline-secondary" id="ds-zoom-in" type="button">Zoom in</button>
-<a class="btn btn-sm btn-outline-secondary" id="ds-raw" target="_blank" rel="noopener" href="{{ url_for('datasheet_show', datasheet_id=datasheet_id) }}">Open raw PDF</a>
+<a class="btn btn-sm btn-outline-secondary" id="ds-raw" target="_blank" rel="noopener" href="{% if datasheet_id %}{{ url_for('datasheet_show', datasheet_id=datasheet_id) }}{% else %}#{% endif %}">Open raw PDF</a>
 </div>
 <div id="ds-not-found" class="alert alert-warning d-none">The quote was not found on this page.</div>
 <div id="ds-scroll" style="overflow:auto;height:85vh;border:1px solid #ccc">
@@ -16,5 +16,5 @@
 <img id="ds-page-img" alt="Datasheet page" style="width:100%;display:block">
 <div id="ds-highlights" style="position:absolute;inset:0;pointer-events:none"></div>
 </div></div></div>
-{% else %}<p>No datasheet is recorded for this camera. Paste a URL or upload a PDF on the left, or approve as-is.</p>{% endif %}</div></div>
+<p id="ds-none" class="{% if datasheet_id %}d-none{% endif %}">No datasheet is recorded for this camera. Paste a URL or upload a PDF on the left, or approve as-is.</p></div></div>
 {% endblock %}

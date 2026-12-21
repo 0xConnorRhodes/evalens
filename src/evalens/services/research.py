@@ -87,7 +87,7 @@ def check_fields(names: Sequence[str]) -> list[str]:
             if name not in out:
                 out.append(name)
     if not out:
-        raise UsageError("no research fields given", fix="pass --spec a,b or set research.spec")
+        raise UsageError("no research fields given", fix="pass --spec a,b or --spec all")
     return out
 
 

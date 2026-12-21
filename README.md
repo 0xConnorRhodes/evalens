@@ -22,19 +22,33 @@ To run the full path from the command line, use the synthetic
 example spreadsheet in `examples/`:
 
 ```sh
-evalens import examples/example-inventory.xlsx
+evalens import examples/example-inventory.xlsx --spec all
 evalens camera list
-evalens report bom examples/example-inventory.xlsx
-evalens report compatibility examples/example-inventory.xlsx
-evalens report ccq examples/example-inventory.xlsx
-evalens report equivalents examples/example-inventory.xlsx
+evalens report bom examples/example-inventory.xlsx --spec all
+evalens report compatibility examples/example-inventory.xlsx --spec all
+evalens report ccq examples/example-inventory.xlsx --spec all
+evalens report equivalents examples/example-inventory.xlsx --spec all
 ```
 
-No command prompts, ever. Every command works with stdin closed.
+Research fields are explicit. `import`, `research request`,
+`research run`, and the reports require `--spec a,b` (or `--spec all`
+for every researchable field except the datasheet, which the agent
+always records). On a real terminal, omitting `--spec` opens an fzf
+multi-select menu (Tab toggles, Enter confirms) with the
+`research.spec` setting marked as suggested, then shows a summary
+and asks yes or no before anything changes; `--yes` skips that
+confirmation. Off a terminal, or with `--json`, nothing prompts: a
+missing `--spec` is an error, and an explicit `--spec` is the
+approval, so every command still works with stdin closed when
+`--spec` is given. That yes/no question and the spec menu are the
+only prompts, and they never read credentials.
+
 Imported cameras start unresearched and flagged for research. Run
-`evalens research run` to research them (see "How authentication
-works"), then approve the results in the review page or with
-`evalens review approve`.
+`evalens research run --spec all` to research them (see "How
+authentication works"), then approve the results in the review page
+or with `evalens review approve`. `--max-cost` counts model cost
+plus external search and fetch fees; it is checked before each
+camera starts, so a camera already in progress can overshoot.
 
 ## How authentication works
 

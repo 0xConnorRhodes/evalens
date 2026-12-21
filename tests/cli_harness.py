@@ -20,10 +20,16 @@ from evalens.cli import app
 #: they must not depend on each other's effects (each writer has its own target).
 SAMPLE_SHEET = "sample.csv"
 SAMPLE_ROWS = [["Manufacturer", "Model"], ["Axis", "P1"], ["Axis", "P2"], ["Hanwha", "X1"]]
-SETUP: list[list[str]] = [["import", SAMPLE_SHEET], ["manufacturer", "add", "Merge Me"]]
+SETUP: list[list[str]] = [
+    ["import", SAMPLE_SHEET, "--spec", "rtsp"],
+    ["manufacturer", "add", "Merge Me"],
+]
 SMOKE_ARGS: dict[tuple[str, ...], list[list[str]]] = {
     ("version",): [["--json"]],
-    ("import",): [[SAMPLE_SHEET, "-n"], [SAMPLE_SHEET, "--json"]],
+    ("import",): [
+        [SAMPLE_SHEET, "-n", "--spec", "rtsp"],
+        [SAMPLE_SHEET, "--json", "--spec", "rtsp"],
+    ],
     ("export",): [["-m", "axis"]],
     ("doctor",): [["--json"]],
     ("list",): [["--json"], ["-w", "resolution_mp>1"]],
@@ -52,10 +58,12 @@ SMOKE_ARGS: dict[tuple[str, ...], list[list[str]]] = {
     ("db", "check"): [["--json"]],
     ("hcl", "sync"): [["--json"]],
     ("hcl", "status"): [["--json"]],
-    ("report", "bom"): [[SAMPLE_SHEET, "--missing-mp", "2", "--replace", "hanwha"]],
-    ("report", "compatibility"): [[SAMPLE_SHEET]],
-    ("report", "ccq"): [[SAMPLE_SHEET, "-o", "form.xlsx"]],
-    ("report", "equivalents"): [[SAMPLE_SHEET, "--no-msrp"]],
+    ("report", "bom"): [
+        [SAMPLE_SHEET, "--spec", "rtsp", "--missing-mp", "2", "--replace", "hanwha"]
+    ],
+    ("report", "compatibility"): [[SAMPLE_SHEET, "--spec", "rtsp"]],
+    ("report", "ccq"): [[SAMPLE_SHEET, "--spec", "rtsp", "-o", "form.xlsx"]],
+    ("report", "equivalents"): [[SAMPLE_SHEET, "--spec", "rtsp", "--no-msrp"]],
 }
 
 #: Exit codes allowed with stdin closed: success, or a usage error.

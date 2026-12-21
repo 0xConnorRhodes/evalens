@@ -63,13 +63,13 @@ def _err_lines(result) -> list[str]:  # type: ignore[no-untyped-def]
 
 
 def test_import_summary_and_idempotence(cli: CliRun, sheet: Path) -> None:
-    first = cli("import", str(sheet))
+    first = cli("import", str(sheet), "--spec", "rtsp")
     assert first.exit_code == 0, first.stderr
     assert "added 3 camera(s)" in first.stdout
     assert "new manufacturer(s): Zenith Cam" in first.stdout
     assert "'Hikvisoin' looks like a typo of 'Hikvision'" in first.stdout
-    assert "evalens: next: evalens research run" in first.stderr
-    second = cli.json("import", str(sheet), "--json")
+    assert "evalens: next: evalens research run --spec all" in first.stderr
+    second = cli.json("import", str(sheet), "--json", "--spec", "rtsp")
     assert second["changed"] is False and second["added"] == 0 and second["flagged"] == 0
     assert {
         "dry_run",
@@ -96,7 +96,9 @@ def test_import_dry_run_and_spec(cli: CliRun, sheet: Path) -> None:
 
 def test_import_spec_from_config_and_no_research(cli: CliRun, sheet: Path) -> None:
     (cli.cwd / "evalens.toml").write_text('[research]\nspec = ["varifocal"]\n')
-    cli("import", str(sheet))
+    missing = cli("import", str(sheet))
+    assert missing.exit_code == 2 and "needs --spec" in missing.stderr
+    cli("import", str(sheet), "--spec", "varifocal")
     assert {tuple(q["fields"]) for q in cli.json("research", "queue", "--json")} == {("varifocal",)}
     other = write_csv(cli.cwd / "b.csv", [["Manufacturer", "Model"], ["Sony", "S1"]])
     cli("import", str(other), "--no-research")
@@ -111,7 +113,10 @@ def test_import_spec_from_config_and_no_research(cli: CliRun, sheet: Path) -> No
         (["import", "site.csv", "--bundle", "site.csv"], "not both"),
         (["import", "--bundle", "site.csv", "--spec", "rtsp"], "apply to spreadsheets"),
         (["import", "site.csv", "--spec", "colour"], "not a researchable field"),
-        (["import", "site.csv", "--model-column", "Nope"], "no column named 'Nope'"),
+        (
+            ["import", "site.csv", "--spec", "rtsp", "--model-column", "Nope"],
+            "no column named 'Nope'",
+        ),
     ],
 )
 def test_import_usage_errors(cli: CliRun, sheet: Path, argv: list[str], message: str) -> None:
@@ -122,7 +127,7 @@ def test_import_usage_errors(cli: CliRun, sheet: Path, argv: list[str], message:
 
 def test_import_missing_column_names_flag_and_config_key(cli: CliRun) -> None:
     f = write_csv(cli.cwd / "odd.csv", [["Thing", "Other"], ["a", "b"]])
-    result = cli("import", str(f))
+    result = cli("import", str(f), "--spec", "rtsp")
     assert result.exit_code == 2
     error, fix = _err_lines(result)
     assert error.startswith("evalens: error: odd.csv: cannot find the model column")
@@ -133,13 +138,13 @@ def test_import_missing_column_names_flag_and_config_key(cli: CliRun) -> None:
 def test_import_columns_from_config(cli: CliRun) -> None:
     f = write_csv(cli.cwd / "odd.csv", [["Thing", "Who"], ["P1", "Axis"]])
     cli("config", "set", "import.model_column", "Thing")
-    result = cli("import", str(f), "--manufacturer-column", "2")
+    result = cli("import", str(f), "--spec", "rtsp", "--manufacturer-column", "2")
     assert result.exit_code == 0, result.stderr
     assert cli.json("list", "--json")[0]["model"] == "P1"
 
 
 def test_export_and_bundle_import(cli: CliRun, sheet: Path, tmp_path: Path) -> None:
-    cli("import", str(sheet))
+    cli("import", str(sheet), "--spec", "rtsp")
     out = cli("export")
     assert out.exit_code == 0
     recs = [json.loads(line) for line in out.stdout.splitlines()]
@@ -230,7 +235,7 @@ def test_destructive_commands_need_yes_before_any_work(cli: CliRun) -> None:
     assert result.exit_code == 2
     assert _err_lines(result) == [
         "evalens: error: camera rm is destructive and needs confirmation",
-        "evalens: fix: add -y (evalens never asks)",
+        "evalens: fix: add -y to confirm",
     ]
 
 
@@ -313,7 +318,15 @@ def test_research_commands(cli: CliRun) -> None:
         "research", "request", "Axis", "P1", "--spec", "rtsp", "--note", "hint", "--json"
     )
     assert one == {"cameras": 1, "added": 1}
-    many = cli.json("research", "request", "-w", "!resolution_mp?", "--json")
+    many = cli.json(
+        "research",
+        "request",
+        "-w",
+        "!resolution_mp?",
+        "--spec",
+        "form_factor,resolution_mp,environment,onvif_status",
+        "--json",
+    )
     assert many["cameras"] == 1 and many["added"] == 4
     queue = cli.json("research", "queue", "--json")
     assert [(q["model"], q["notes"]) for q in queue] == [("P1", ["hint"]), ("X1", [])]

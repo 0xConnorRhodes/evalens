@@ -39,6 +39,8 @@ class RunSummary:
     failed: int
     skipped: int
     cost_usd: float
+    model_cost_usd: float = 0.0
+    external_cost_usd: float = 0.0
     error: str | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     external_cost_usd: float = 0.0
@@ -151,6 +153,8 @@ class Orchestrator:
         )
         done = failed = skipped = 0
         spent = 0.0
+        model_spent = 0.0
+        external_spent = 0.0
         run_status = "completed"
         run_error: str | None = None
         durations: list[float] = []
@@ -165,7 +169,15 @@ class Orchestrator:
                 skipped += len(queue) - index
                 for rest in queue[index:]:
                     self._finish_item(run_id, rest.camera_id, "skipped", "max cost reached")
-                self._emit({"event": "max_cost", "run": run_id, "spent_usd": round(spent, 4)})
+                self._emit(
+                    {
+                        "event": "max_cost",
+                        "run": run_id,
+                        "spent_usd": round(spent, 4),
+                        "model_cost_usd": round(model_spent, 4),
+                        "external_cost_usd": round(external_spent, 4),
+                    }
+                )
                 break
             remaining = len(queue) - index
             eta = None
@@ -188,7 +200,9 @@ class Orchestrator:
             started = time.monotonic()
             outcome = self._work_camera(run_id, entry)
             durations.append(time.monotonic() - started)
-            spent += outcome.cost_usd or 0.0
+            spent += (outcome.cost_usd or 0.0) + (outcome.external_cost_usd or 0.0)
+            model_spent += outcome.cost_usd or 0.0
+            external_spent += outcome.external_cost_usd or 0.0
             if outcome.state == "done":
                 done += 1
             elif outcome.state == "failed":
@@ -226,10 +240,21 @@ class Orchestrator:
                 "failed": failed,
                 "skipped": skipped,
                 "cost_usd": round(spent, 4),
+                "model_cost_usd": round(model_spent, 4),
+                "external_cost_usd": round(external_spent, 4),
             }
         )
         return RunSummary(
-            run_id, run_status, done, failed, skipped, round(spent, 4), run_error, self._events
+            run_id,
+            run_status,
+            done,
+            failed,
+            skipped,
+            round(spent, 4),
+            round(model_spent, 4),
+            round(external_spent, 4),
+            run_error,
+            self._events,
         )
 
     # ------------------------------------------------------------ one camera
@@ -238,6 +263,7 @@ class Orchestrator:
         state: str
         message: str | None
         cost_usd: float | None
+        external_cost_usd: float | None = None
         fatal: str | None = None
 
     def _finish_item(self, run_id: int, camera_id: int, state: str, message: str | None) -> None:
@@ -356,19 +382,29 @@ class Orchestrator:
                 run_id, entry.camera_id, "failed", result.note or "rate limit", result, duration
             )
             return self._Outcome(
-                "failed", result.note, result.cost_usd, fatal=f"rate limit: {result.note}"
+                "failed",
+                result.note,
+                result.cost_usd,
+                getattr(result, "external_cost_usd", None),
+                fatal=f"rate limit: {result.note}",
             )
         if result.error == "auth":
             self._finish_item_full(
                 run_id, entry.camera_id, "failed", result.note or "auth failed", result, duration
             )
             return self._Outcome(
-                "failed", result.note, result.cost_usd, fatal=f"auth: {result.note}"
+                "failed",
+                result.note,
+                result.cost_usd,
+                getattr(result, "external_cost_usd", None),
+                fatal=f"auth: {result.note}",
             )
         if result.outcome == "failed":
             self._finish_item_full(run_id, entry.camera_id, "failed", result.note, result, duration)
             self._register_failure(run_id, entry, result.note)
-            return self._Outcome("failed", result.note, result.cost_usd)
+            return self._Outcome(
+                "failed", result.note, result.cost_usd, getattr(result, "external_cost_usd", None)
+            )
         # success / partial: the worked fields leave the queue.
         with db.transaction(conn):
             if result.outcome == "success":
@@ -389,7 +425,9 @@ class Orchestrator:
                     )
             status.refresh(conn, entry.camera_id)
         self._finish_item_full(run_id, entry.camera_id, "done", result.note, result, duration)
-        return self._Outcome("done", result.note, result.cost_usd)
+        return self._Outcome(
+            "done", result.note, result.cost_usd, getattr(result, "external_cost_usd", None)
+        )
 
     def _finish_item_full(
         self,

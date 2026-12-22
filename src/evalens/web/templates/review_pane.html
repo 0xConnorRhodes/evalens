@@ -7,7 +7,7 @@
 <form method="post" action="{{ url_for('review_datasheet_upload', camera_id=camera.id) }}" enctype="multipart/form-data" class="row g-2 mb-2"><div class="col-auto"><input class="form-control" type="file" name="file" accept="application/pdf" required></div><div class="col-auto"><button class="btn btn-secondary" type="submit">Upload PDF</button></div></form>
 <p>Or approve the camera as-is with the approve button below.</p>{% endif %}
 <table class="table table-sm" id="field-table"><thead><tr><th>Field</th><th>Old</th><th>New</th><th>Evidence</th><th></th></tr></thead><tbody>
-{% for c in changes %}<tr class="review-field {% if c.quote_verified == False %}table-warning unverified{% endif %}" data-field="{{ c.field }}" data-page="{{ c.source_page or '' }}" data-change-id="{{ c.id }}" tabindex="0">
+{% for c in changes %}<tr class="review-field {% if c.quote_verified == False %}table-warning unverified{% endif %}" data-field="{{ c.field }}" data-page="{{ c.source_page or '' }}" data-change-id="{{ c.id }}" data-quote="{{ c.source_quote or '' }}" tabindex="0">
 <td>{{ c.field }}</td><td>{{ c.field|display(c.old) }}</td><td>{{ c.field|display(c.new) }}
 {% if c.quote_verified == False %}<span class="badge text-bg-warning unverified-flag">unverified quote</span>{% endif %}
 <form method="post" action="{{ url_for('review_edit', camera_id=camera.id) }}" class="edit-form d-none"><input type="hidden" name="field" value="{{ c.field }}"><input class="form-control form-control-sm" name="value" value="{{ c.field|display(c.new) }}"><button class="btn btn-sm btn-primary" type="submit">Save edit</button></form></td>

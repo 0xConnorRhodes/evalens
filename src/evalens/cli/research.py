@@ -412,11 +412,7 @@ def run_cmd(
                     fix="evalens config set research.pi_model provider/model",
                 )
             pi_runner.check_model(pi_model_value)
-            err(
-                f"Runner: Pi, model {pi_model_value},"
-                " auth route pi; no Claude credits are used unless this Pi model"
-                " itself routes through Claude"
-            )
+            err(f"Runner: Pi, model {pi_model_value}, auth route pi")
             runner: object = pi_runner.PiRunner(
                 pi_model_value,
                 db_path=store_db_path(data_dir),
@@ -645,11 +641,7 @@ def eval_cmd(
                     fix="evalens config set research.pi_model provider/model",
                 )
             pi_runner.check_model(pi_model_value)
-            err(
-                f"Runner: Pi, model {pi_model_value},"
-                " auth route pi; no Claude credits are used unless this Pi model"
-                " itself routes through Claude"
-            )
+            err(f"Runner: Pi, model {pi_model_value}, auth route pi")
             runner: object = pi_runner.PiRunner(
                 pi_model_value,
                 db_path=store.db_path(data_dir),

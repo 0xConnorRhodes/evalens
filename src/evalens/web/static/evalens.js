@@ -1,44 +1,80 @@
 (function () {
   var dz = document.getElementById('drop-zone');
   if (dz) { dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('dragover'); }); dz.addEventListener('dragleave', function () { dz.classList.remove('dragover'); }); dz.addEventListener('drop', function (e) { e.preventDefault(); dz.classList.remove('dragover'); var input = dz.querySelector('input[type=file]'); if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; } }); }
-  var pdfTimer = null;
-  function setPdfPage(page) {
-    var f = document.getElementById('pdf-frame');
-    if (!f || !page) return;
-    var base = f.dataset.pdfBase || f.src.split('#')[0];
-    if (!base || base === 'about:blank') return;
-    f.dataset.pdfBase = base;
-    var target = base + '#page=' + page;
-    if (f.src === target && !pdfTimer) return;
-    // Chrome's embedded PDF viewer ignores fragment-only src changes once
-    // the document has loaded, so a page change must force a fresh load of
-    // the iframe document at the new fragment: blank the frame, then set
-    // the target on the next tick. The PDF is local, so the reload is cheap.
-    f.dataset.pdfTarget = target;
-    if (pdfTimer) return;
-    f.src = 'about:blank';
-    pdfTimer = setTimeout(function () { pdfTimer = null; f.src = f.dataset.pdfTarget; }, 30);
+
+  var dsZoom = 100, dsPage = 1, dsCount = null;
+  function viewer() { return document.getElementById('datasheet-viewer'); }
+  function showPage(page, quote) {
+    var v = viewer(); if (!v || !page) return;
+    dsPage = Math.max(1, parseInt(page, 10) || 1);
+    if (dsCount) dsPage = Math.min(dsPage, dsCount);
+    v.dataset.page = dsPage;
+    document.getElementById('ds-page-input').value = dsPage;
+    document.getElementById('ds-page-img').src = '/datasheets/' + v.dataset.datasheetId + '/page/' + dsPage;
+    var box = document.getElementById('ds-highlights'); box.innerHTML = '';
+    document.getElementById('ds-not-found').classList.add('d-none');
+    var url = '/datasheets/' + v.dataset.datasheetId + '/highlight?page=' + dsPage + '&quote=' + encodeURIComponent(quote || '');
+    fetch(url).then(function (r) { return r.json(); }).then(function (data) {
+      dsCount = data.page_count;
+      document.getElementById('ds-page-count').textContent = dsCount;
+      if (quote && !data.found) document.getElementById('ds-not-found').classList.remove('d-none');
+      data.rects.forEach(function (r) {
+        var d = document.createElement('div');
+        d.className = 'ds-highlight';
+        d.style.cssText = 'position:absolute;background:rgba(255,213,0,.45);outline:2px solid #d39e00;left:' + (r.x*100) + '%;top:' + (r.y*100) + '%;width:' + (r.w*100) + '%;height:' + (r.h*100) + '%';
+        box.appendChild(d);
+      });
+      var first = box.firstChild;
+      if (first) first.scrollIntoView({block: 'center'});
+    });
   }
-  window.evalensSetPdfPage = setPdfPage;
-  document.addEventListener('click', function (e) { var a = e.target.closest('.page-link-inline'); if (a) { e.preventDefault(); setPdfPage(a.dataset.page); } var row = e.target.closest('tr.review-field'); if (row && row.dataset.page) { setPdfPage(row.dataset.page); } });
+  function selectRow(row) {
+    document.querySelectorAll('tr.review-field.selected').forEach(function (r) { r.classList.remove('selected', 'table-primary'); });
+    if (row) { row.classList.add('selected', 'table-primary'); if (row.dataset.page) showPage(row.dataset.page, row.dataset.quote); }
+  }
+  window.evalensSetPdfPage = function (page) { showPage(page, ''); };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('.page-link-inline');
+    var row = e.target.closest('tr.review-field');
+    if (a) { e.preventDefault(); if (row) selectRow(row); else showPage(a.dataset.page, ''); return; }
+    if (row) selectRow(row);
+    if (e.target.id === 'ds-prev') showPage(dsPage - 1, '');
+    if (e.target.id === 'ds-next') showPage(dsPage + 1, '');
+    if (e.target.id === 'ds-zoom-in' || e.target.id === 'ds-zoom-out') {
+      dsZoom = Math.max(50, Math.min(400, dsZoom + (e.target.id === 'ds-zoom-in' ? 25 : -25)));
+      document.getElementById('ds-page-wrap').style.width = dsZoom + '%';
+    }
+  });
+  document.addEventListener('change', function (e) { if (e.target.id === 'ds-page-input') showPage(e.target.value, ''); });
   document.body.addEventListener('htmx:afterSwap', function () {
     var d = document.getElementById('review-data');
-    var f = document.getElementById('pdf-frame');
     var pane = document.getElementById('pdf-pane');
+    var v = viewer();
+    var none = document.getElementById('ds-none');
     if (!d || !d.dataset.datasheetId) {
-      // No current review item, or none with a datasheet: clear the frame
-      // so a departed camera's PDF does not stay on screen.
-      if (f) { f.dataset.pdfBase = ''; f.src = 'about:blank'; }
-      if (pane) pane.classList.add('d-none');
+      if (pane) pane.classList.remove('d-none');
+      if (v) v.classList.add('d-none');
+      if (none) none.classList.remove('d-none');
       return;
     }
     if (pane) pane.classList.remove('d-none');
-    if (!f) return;
-    if (f.src.indexOf('/datasheets/' + d.dataset.datasheetId) === -1) { f.dataset.pdfBase = '/datasheets/' + d.dataset.datasheetId; f.src = f.dataset.pdfBase + '#page=' + (d.dataset.firstPage || 1); } else { setPdfPage(d.dataset.firstPage); }
+    if (v) v.classList.remove('d-none');
+    if (none) none.classList.add('d-none');
+    if (v && v.dataset.datasheetId !== d.dataset.datasheetId) {
+      v.dataset.datasheetId = d.dataset.datasheetId;
+      document.getElementById('ds-raw').href = '/datasheets/' + d.dataset.datasheetId;
+      dsCount = null;
+    }
+    var first = document.querySelector('tr.review-field[data-page]:not([data-page=""])');
+    if (first) selectRow(first); else showPage(d.dataset.firstPage || 1, '');
   });
+  if (viewer() && viewer().dataset.datasheetId) {
+    var firstRow = document.querySelector('tr.review-field[data-page]:not([data-page=""])');
+    if (firstRow) selectRow(firstRow); else showPage(viewer().dataset.page || 1, '');
+  }
   var idx = 0;
   function rows() { return Array.prototype.slice.call(document.querySelectorAll('tr.review-field')); }
-  function focusRow(i) { var r = rows(); if (!r.length) return; idx = Math.max(0, Math.min(i, r.length - 1)); r[idx].focus(); if (r[idx].dataset.page) setPdfPage(r[idx].dataset.page); }
+  function focusRow(i) { var r = rows(); if (!r.length) return; idx = Math.max(0, Math.min(i, r.length - 1)); r[idx].focus(); selectRow(r[idx]); }
   document.addEventListener('keydown', function (e) {
     var tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;

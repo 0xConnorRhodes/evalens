@@ -17,6 +17,11 @@ coverage.xml
 htmlcov/
 
 # Local data, never committed
+# The private evaluation dataset repo clones beside this checkout,
+# never inside it; the central never-track list audits this entry.
+# The pattern is written with a wildcard because the dataset repo's
+# name is itself a central forbidden string.
+cam-agent-*eval/
 *.db
 *.sqlite
 *.sqlite3

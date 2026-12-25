@@ -356,6 +356,7 @@ class Orchestrator:
             result = AgentResult(
                 "failed", f"{type(exc).__name__}: {exc}", duration_s=time.monotonic() - started
             )
+        result = self._reclassify(run_id, entry, result)
         duration = (
             result.duration_s if result.duration_s is not None else time.monotonic() - started
         )
@@ -426,6 +427,50 @@ class Orchestrator:
         self._finish_item_full(run_id, entry.camera_id, "done", result.note, result, duration)
         return self._Outcome(
             "done", result.note, result.cost_usd, getattr(result, "external_cost_usd", None)
+        )
+
+    def _reclassify(
+        self, run_id: int, entry: research.QueueEntry, result: AgentResult
+    ) -> AgentResult:
+        """Recompute the outcome from recorded changes, not the model's claim.
+
+        The model's finish call (or a runner's guess at one) is advisory;
+        the ground truth is which requested fields actually landed as
+        ``field_change`` rows for this run. A claimed success with no
+        recorded fields is a failure, and a claimed failure with every
+        requested field recorded is a success. The note is kept and the
+        correction is appended so review sees both.
+        """
+        if result.error is not None or not entry.fields:
+            return result  # rate limit and auth failures stay failures
+        marks = ",".join("?" * len(entry.fields))
+        rows = self.conn.execute(
+            "SELECT DISTINCT field FROM field_change"  # noqa: S608 - placeholders only, bound params
+            f" WHERE run_id = ? AND camera_id = ? AND field IN ({marks})",
+            (run_id, entry.camera_id, *entry.fields),
+        ).fetchall()
+        recorded = {str(r[0]) for r in rows}
+        requested = set(entry.fields)
+        if recorded >= requested:
+            outcome = "success"
+        elif recorded:
+            outcome = "partial"
+            # The partial queue path clears only worked fields; claimed
+            # fields that never landed stay requested.
+        else:
+            outcome = "failed"
+        if outcome == result.outcome:
+            return result
+        detail = f"{len(recorded)}/{len(requested)} requested fields recorded"
+        note = f"{result.note} " if result.note else ""
+        note = f"{note}[evidence check: {detail}]".strip()
+        return AgentResult(
+            outcome,
+            note,
+            turns=result.turns,
+            cost_usd=result.cost_usd,
+            duration_s=result.duration_s,
+            error=result.error,
         )
 
     def _finish_item_full(

@@ -633,9 +633,10 @@ class PiRunner:
                 deadline = started + self.timeout_s
                 buffer = b""
                 settled = False
+                last_text: str | None = None
 
                 def handle_line(raw: bytes) -> None:
-                    nonlocal turns, cost, error_text, settled, in_tok, out_tok
+                    nonlocal turns, cost, error_text, settled, in_tok, out_tok, last_text
                     try:
                         event = json.loads(raw.decode("utf-8", errors="replace"))
                     except json.JSONDecodeError:
@@ -646,6 +647,14 @@ class PiRunner:
                         message = event.get("message") or {}
                         if message.get("role") == "assistant":
                             turns += 1
+                            for block in message.get("content") or []:
+                                if (
+                                    isinstance(block, dict)
+                                    and block.get("type") == "text"
+                                    and isinstance(block.get("text"), str)
+                                    and block["text"].strip()
+                                ):
+                                    last_text = block["text"]
                             usage = message.get("usage") or {}
                             total = (usage.get("cost") or {}).get("total")
                             if isinstance(total, (int, float)):
@@ -698,9 +707,17 @@ class PiRunner:
                     duration_s=duration,
                     error=kind,
                 )
+            note = "pi run ended without a finish call"
+            if last_text:
+                # The model ended its turn with prose instead of the finish
+                # tool; its closing words are the only account of why.
+                summary = " ".join(last_text.split())
+                if len(summary) > 200:
+                    summary = summary[:197] + "..."
+                note += f"; model said: {summary}"
             return AgentResult(
                 "failed",
-                "pi run ended without a finish call",
+                note,
                 turns=turns or None,
                 cost_usd=cost or None,
                 duration_s=duration,

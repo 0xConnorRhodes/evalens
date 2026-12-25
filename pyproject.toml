@@ -155,7 +155,7 @@ forbidden_modules = ["typer", "click", "flask", "claude_agent_sdk", "evalens.pla
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "-m", "not live"]
-markers = ["live: needs a real Claude login or network; excluded from CI"]
+markers = ["live: needs a real Claude login or network; excluded from the default run"]
 
 [tool.coverage.run]
 source = ["evalens"]

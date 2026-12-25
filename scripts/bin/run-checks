@@ -8,9 +8,9 @@
 # Two layers:
 #
 # 1. The repo's own suite: the pytest run from CONTRIBUTING.md (no
-#    network, the `live` marker excluded by the pytest config).
-#    Ruff, mypy, and lint-imports run in CI and in the commit-level
-#    pre-commit hook; they are not repeated here.
+#    network, the `live` marker excluded by the pytest config),
+#    plus mypy and lint-imports. Ruff and gitleaks run in the
+#    commit-level pre-commit hook; they are not repeated here.
 #
 # 2. The central public gate, thin pointer by design: the checks
 #    themselves (the secrets scan, the forbidden private strings,
@@ -26,6 +26,8 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 1
 fi
 uv run pytest -q
+uv run mypy
+uv run lint-imports
 root="$(pwd)"
 gate="$HOME/code/home/checks/check-public-gate"
 if [ ! -x "$gate" ]; then

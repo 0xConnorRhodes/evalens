@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Research run outcomes are checked against the changes the run
+  actually recorded. A claimed success with no recorded fields is a
+  failure, a claimed failure with every specified field recorded is
+  a success, and a partial recording completes with only the
+  recorded fields cleared from the queue; each run item's note
+  carries the evidence count. When the Pi runner settles without a
+  finish call, the failure note carries the model's closing text,
+  and the research prompt states that every run must end with a
+  finish call.
+
 - The review datasheet pane renders pages as images that fill the
   pane width, with zoom and page navigation and a link to the raw
   PDF. Selecting a spec row shows its evidence page with the quoted
@@ -39,6 +49,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the rename (format ids camdb-bundle and camdb-eval-set) still import.
 
 ### Added
+
+- Agent guidance for running the CLI in `AGENTS.md` (with `CLAUDE.md`
+  pointing at it): scratch-database isolation, the import, research,
+  and review workflow, research cost bounds, report side effects,
+  the command map, exit codes, and destructive-command rules.
 
 - Selectable Exa and Parallel search and fetch providers, prompt
   overrides for research runs and evals, and run configuration and

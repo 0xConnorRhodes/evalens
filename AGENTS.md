@@ -68,8 +68,16 @@ sheet.
    you to. Run a dry import first and read the JSON:
 
    ```sh
-   uv run evalens --data-dir "$DATA" import --dry-run --json "$SHEET"
+   uv run evalens --data-dir "$DATA" import --dry-run --spec all --json "$SHEET"
    ```
+
+   `--spec` is required for `import`, `research request`, `research run`,
+   and every `report` command: it names the fields to flag for research,
+   as a comma list or `--spec all` for every agent-writable field. Pass
+   it explicitly in agent runs. When it is omitted on a terminal, an fzf
+   multi-select menu picks the fields and a yes/no confirmation follows;
+   with stdin closed or piped, a missing `--spec` is a usage error, not
+   a prompt.
 
    Check `rows`, `added`, `flagged`, `unmatched`, `near_matches`,
    `generic_skipped`, `blank_rows`, and `manufacturers_created`. A dry
@@ -84,13 +92,13 @@ sheet.
 2. Import for real, then look at what landed:
 
    ```sh
-   uv run evalens --data-dir "$DATA" import --json "$SHEET"
+   uv run evalens --data-dir "$DATA" import --spec all --json "$SHEET"
    uv run evalens --data-dir "$DATA" camera list --input "$SHEET" --json
    uv run evalens --data-dir "$DATA" research queue --json
    ```
 
    Importing the same sheet again changes nothing. Imported cameras start
-   unresearched, with the default research fields flagged. That state is
+   unresearched, with the fields named by `--spec` flagged. That state is
    expected. It is not an import failure.
 
 3. Before starting research, check the queue size, the effective runner
@@ -111,6 +119,14 @@ sheet.
    Do not invent a budget the user did not set. If they asked you to
    research the whole sheet, run the whole queue for that sheet.
 
+   `--max-cost` counts model cost plus external provider fees.
+   `research run` can also choose the search and fetch providers with
+   `--search` and `--fetch` (`anthropic`, `exa`, `parallel`, or
+   `open-websearch`; fetch also accepts `none`), and override the
+   prompts with `--prompt-file`, `--no-procedure-prompt`,
+   `--manufacturer-prompt-dir`, or `--no-manufacturer-prompt`. Use
+   those only when the user names a provider or a prompt variant.
+
    The cameras in `examples/example-inventory.xlsx` are invented. Do not
    spend research on them unless the user explicitly wants to test that
    failure path.
@@ -118,7 +134,7 @@ sheet.
 4. Run the research and watch it through the CLI:
 
    ```sh
-   uv run evalens --data-dir "$DATA" research run --limit 1 --json
+   uv run evalens --data-dir "$DATA" research run --spec all --limit 1 --json
    uv run evalens --data-dir "$DATA" research status --json
    ```
 
@@ -147,8 +163,8 @@ sheet.
    the user supplied or approved.
 
 To flag more work without re-importing, use `research request` for one
-camera or a filtered set, with `--spec field,field` and `--note` when
-the user gives a hint. To test research quality itself rather than a
+camera or a filtered set; `--spec field,field` is required there too,
+and `--note` passes a hint the user gave you. To test research quality itself rather than a
 sheet, `research eval` runs the packaged eval set in a scratch database
 and scores field accuracy. It also spends runner budget, so use
 `--limit` for a quick check.
@@ -158,10 +174,10 @@ and scores field accuracy. It also spends runner budget, so use
 Four reports read an inventory sheet and write an `.xlsx` file:
 
 ```sh
-uv run evalens --data-dir "$DATA" report bom "$SHEET" --output "$OUT/bom.xlsx" --no-open
-uv run evalens --data-dir "$DATA" report compatibility "$SHEET" --output "$OUT/compatibility.xlsx" --no-open
-uv run evalens --data-dir "$DATA" report ccq "$SHEET" --output "$OUT/ccq.xlsx" --no-open
-uv run evalens --data-dir "$DATA" report equivalents "$SHEET" --output "$OUT/equivalents.xlsx" --no-open
+uv run evalens --data-dir "$DATA" report bom "$SHEET" --spec all --output "$OUT/bom.xlsx" --no-open
+uv run evalens --data-dir "$DATA" report compatibility "$SHEET" --spec all --output "$OUT/compatibility.xlsx" --no-open
+uv run evalens --data-dir "$DATA" report ccq "$SHEET" --spec all --output "$OUT/ccq.xlsx" --no-open
+uv run evalens --data-dir "$DATA" report equivalents "$SHEET" --spec all --output "$OUT/equivalents.xlsx" --no-open
 ```
 
 Always pass `--output` and `--no-open` in agent runs, so the file lands
@@ -202,7 +218,11 @@ it is inside the task scope.
   Before a destructive command against the real database, take a backup
   with `db backup` and report the backup path.
 - Serve: `serve` runs the web UI in the foreground. Bare `review` also
-  starts the UI. In agent runs, pass `--no-open` and an explicit
+  starts the UI. The review page renders the datasheet itself, one page
+  at a time with page and zoom controls; clicking a change row shows
+  that page with the row's evidence quote highlighted, or a plain
+  not-found message when the quote is not on the page. `Open raw PDF`
+  serves the original file. In agent runs, pass `--no-open` and an explicit
   `--port`, run it in the background with a way to stop it, check that
   it answers, and stop it when done. Do not leave a server running.
 
@@ -213,8 +233,12 @@ output yourself. Do not parse the table format.
 
 ## Output, exit codes, and failures
 
-No command prompts, ever. Every command works with stdin closed.
-Confirmation is a `--yes` flag, not a question. Stdout carries data.
+Almost no command prompts. The one exception is the spec menu above:
+omitting `--spec` on a terminal opens the fzf picker and a yes/no
+confirmation for `import`, `research request`, `research run`, and the
+reports. Every other confirmation is a `--yes` flag, not a question,
+and every command works with stdin closed (where a missing `--spec`
+is an error). Stdout carries data.
 Stderr carries progress, warnings, and the line that names the next step.
 When scripting, capture them separately so JSON on stdout stays parseable.
 

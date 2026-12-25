@@ -119,7 +119,9 @@ def test_limit_bounds_the_run(conn, tmp_path: Path, cam: int) -> None:  # type: 
 
     other = cameras.add(conn, "Acme", "C200", {}).id
     research.request(conn, [other], ["resolution_mp"])
-    summary = run_orchestrator(conn, tmp_path, FakeRunner({0: [FINISH_OK]}), limit=1)
+    summary = run_orchestrator(
+        conn, tmp_path, FakeRunner({0: [FETCH, SET_RES, FINISH_OK]}), limit=1
+    )
     assert summary.done == 1
     assert len(research.queue(conn)) == 1
 
@@ -151,6 +153,10 @@ def test_max_cost_counts_external_fees(conn, tmp_path: Path, cam: int) -> None: 
         auth_route = "login"
 
         def run(self, task, tools):  # type: ignore[no-untyped-def]
+            # Record the field first: a claimed success with no recorded
+            # evidence is a failure under the outcome check.
+            tools.call("fetch_datasheet", dict(FETCH[1]))
+            tools.call("set_fields", dict(SET_RES[1]))
             return AgentResult("success", "done", cost_usd=0.0, external_cost_usd=2.0)
 
     summary = run_orchestrator(conn, tmp_path, ExternalOnly(), max_cost=1.0)
@@ -160,3 +166,42 @@ def test_max_cost_counts_external_fees(conn, tmp_path: Path, cam: int) -> None: 
     assert summary.external_cost_usd == 2.0
     event = next(e for e in summary.events if e["event"] == "max_cost")
     assert event["external_cost_usd"] == 2.0
+
+
+def test_claimed_success_without_evidence_fails(conn, tmp_path: Path, cam: int) -> None:
+    runner = FakeRunner({cam: [FETCH, FINISH_OK]})
+    summary = run_orchestrator(conn, tmp_path, runner)
+    assert (summary.status, summary.done, summary.failed) == ("completed", 0, 1)
+    run = research.get_run(conn, summary.run_id)
+    assert run is not None
+    item = run.items[0]
+    assert item.state == "failed"
+    assert "[evidence check: 0/1 requested fields recorded]" in (item.message or "")
+    assert len(research.queue(conn)) == 1  # the request stays queued
+
+
+def test_claimed_failure_with_full_evidence_succeeds(conn, tmp_path: Path, cam: int) -> None:
+    gave_up = ("finish", {"outcome": "failed", "note": "could not verify the quote"})
+    runner = FakeRunner({cam: [FETCH, SET_RES, gave_up]})
+    summary = run_orchestrator(conn, tmp_path, runner)
+    assert (summary.status, summary.done, summary.failed) == ("completed", 1, 0)
+    run = research.get_run(conn, summary.run_id)
+    assert run is not None
+    item = run.items[0]
+    assert item.state == "done"
+    assert "could not verify the quote" in (item.message or "")
+    assert "[evidence check: 1/1 requested fields recorded]" in (item.message or "")
+    assert len(research.queue(conn)) == 0  # the worked field left the queue
+
+
+def test_claimed_success_with_half_evidence_is_partial(conn, tmp_path: Path, cam: int) -> None:
+    research.request(conn, [cam], ["form_factor"])
+    runner = FakeRunner({cam: [FETCH, SET_RES, FINISH_OK]})
+    summary = run_orchestrator(conn, tmp_path, runner)
+    assert (summary.status, summary.done, summary.failed) == ("completed", 1, 0)
+    run = research.get_run(conn, summary.run_id)
+    assert run is not None
+    assert run.items[0].state == "done"
+    queue = research.queue(conn)
+    assert len(queue) == 1
+    assert queue[0].fields == ["form_factor"]  # only the recorded field cleared

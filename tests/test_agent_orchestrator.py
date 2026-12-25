@@ -166,6 +166,8 @@ def test_max_cost_counts_external_fees(conn, tmp_path: Path, cam: int) -> None: 
     assert summary.external_cost_usd == 2.0
     event = next(e for e in summary.events if e["event"] == "max_cost")
     assert event["external_cost_usd"] == 2.0
+
+
 def test_claimed_success_without_evidence_fails(conn, tmp_path: Path, cam: int) -> None:
     runner = FakeRunner({cam: [FETCH, FINISH_OK]})
     summary = run_orchestrator(conn, tmp_path, runner)

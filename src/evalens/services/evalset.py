@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from evalens import __version__
-from evalens.services import bundle, cameras, research
+from evalens.services import answers, bundle, cameras, research
 from evalens.services.errors import UsageError
 
 DEFAULT_SET = Path(__file__).resolve().parent.parent / "eval_set.json"
@@ -190,3 +190,42 @@ def score(conn: object, cameras_: list[EvalCamera]) -> list[CameraScore]:
                 result.actual[name] = actual
         out.append(result)
     return out
+
+
+def score_answers(
+    conn: object, cameras_: list[EvalCamera], run_id: int
+) -> tuple[list[CameraScore], dict[str, dict[str, int]], dict[tuple[str, str], dict[str, str]]]:
+    """Score an answer-product run from its answer record, not the camera.
+
+    Every returned value counts, verified or not; the split reports how
+    the verified and unverified values scored, and how many expected
+    fields came back with no value. Returns the scores, the split, and
+    each camera's per-field verification status.
+    """
+    out: list[CameraScore] = []
+    split = {
+        "verified": {"correct": 0, "total": 0},
+        "unverified": {"correct": 0, "total": 0},
+        "no_value": {"correct": 0, "total": 0},
+    }
+    statuses: dict[tuple[str, str], dict[str, str]] = {}
+    for cam in cameras_:
+        ref = cameras.resolve(conn, cam.manufacturer, cam.model)  # type: ignore[arg-type]
+        got = answers.values(conn, run_id, ref.id)  # type: ignore[arg-type]
+        result = CameraScore(cam.manufacturer, cam.model)
+        per: dict[str, str] = {}
+        for name, expected in sorted(cam.expected.items()):
+            actual, status_ = got.get(name, (None, "unverified"))
+            ok = _matches(name, expected, actual)
+            result.fields[name] = ok
+            bucket = "no_value" if actual in (None, []) else status_
+            if bucket == "pending":
+                bucket = "unverified"
+            split[bucket]["total"] += 1
+            split[bucket]["correct"] += int(ok)
+            per[name] = bucket
+            if actual not in (None, []):
+                result.actual[name] = actual
+        statuses[(cam.manufacturer, cam.model)] = per
+        out.append(result)
+    return out, split, statuses

@@ -11,6 +11,7 @@ Ctrl-C end the run after the current camera. Transcripts land in
 ``<data dir>/logs/runs/<run id>/`` and are pruned after 30 days.
 """
 
+import dataclasses
 import hashlib
 import json
 import os
@@ -112,27 +113,44 @@ class Orchestrator:
         with db.transaction(conn):
             procedure, source = self.prompt_options.procedure()
             cfg = self.providers
+            config: dict[str, Any] = {
+                "search_provider": cfg.search if cfg else None,
+                "fetch_provider": cfg.fetch if cfg else None,
+                "provider_options": cfg.options() if cfg else None,
+                "tool_names": cfg.tool_names(self.runner_name) if cfg else None,
+                "answer_product": None,
+                "procedure_prompt_hash": hashlib.sha256(procedure.encode()).hexdigest(),
+                "procedure_prompt_source": source,
+            }
+            # A runner that is not a model loop (the answer-product runner)
+            # describes its own configuration.
+            telemetry = getattr(self.runner, "run_telemetry", None)
+            if callable(telemetry):
+                config.update(telemetry())
             cur = conn.execute(
                 "INSERT INTO research_run (status, pid, model, auth_route, max_cost_usd,"
                 " heartbeat_at, runner, search_provider, fetch_provider, provider_options,"
                 " tool_names, procedure_prompt_hash, procedure_prompt_source,"
-                " manufacturer_prompt_mode, evalens_version)"
+                " manufacturer_prompt_mode, evalens_version, answer_product)"
                 " VALUES ('running', ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),"
-                " ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     os.getpid(),
                     self.runner.model,
                     self.runner.auth_route,
                     self.max_cost,
                     self.runner_name or None,
-                    cfg.search if cfg else None,
-                    cfg.fetch if cfg else None,
-                    json.dumps(cfg.options()) if cfg else None,
-                    json.dumps(cfg.tool_names(self.runner_name)) if cfg else None,
-                    hashlib.sha256(procedure.encode()).hexdigest(),
-                    source,
+                    config["search_provider"],
+                    config["fetch_provider"],
+                    None
+                    if config["provider_options"] is None
+                    else json.dumps(config["provider_options"]),
+                    None if config["tool_names"] is None else json.dumps(config["tool_names"]),
+                    config["procedure_prompt_hash"],
+                    config["procedure_prompt_source"],
                     self.prompt_options.manufacturer_mode,
                     __version__,
+                    config["answer_product"],
                 ),
             )
             run_id = int(cur.lastrowid or 0)
@@ -323,7 +341,7 @@ class Orchestrator:
             entry.manufacturer, self.config_dir, self.prompt_options
         )
         values = cameras.read_values(conn, entry.camera_id)
-        if values.get("datasheet") is None:
+        if values.get("datasheet") is None and getattr(self.runner, "uses_presteps", True):
             for template in know.templates:
                 url = template.format(model=entry.model, model_slug=datasheets.slug(entry.model))
                 outcome = tools.fetch_datasheet(url)
@@ -357,6 +375,8 @@ class Orchestrator:
                 "failed", f"{type(exc).__name__}: {exc}", duration_s=time.monotonic() - started
             )
         result = self._reclassify(run_id, entry, result)
+        if result.prompt_hash:
+            self._prompt_hash = result.prompt_hash
         duration = (
             result.duration_s if result.duration_s is not None else time.monotonic() - started
         )
@@ -464,14 +484,8 @@ class Orchestrator:
         detail = f"{len(recorded)}/{len(requested)} requested fields recorded"
         note = f"{result.note} " if result.note else ""
         note = f"{note}[evidence check: {detail}]".strip()
-        return AgentResult(
-            outcome,
-            note,
-            turns=result.turns,
-            cost_usd=result.cost_usd,
-            duration_s=result.duration_s,
-            error=result.error,
-        )
+        # Keep every other field: external fees count toward --max-cost.
+        return dataclasses.replace(result, outcome=outcome, note=note)
 
     def _finish_item_full(
         self,

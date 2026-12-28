@@ -21,7 +21,8 @@ from evalens.cli._core import (
 )
 from evalens.cli.camera import IdOpt, MfrArg, MfrOpt, ModelArg, WhereOpt
 from evalens.cli.spec_select import confirm, resolve_spec
-from evalens.services import cameras, research
+from evalens.services import answers, cameras, research
+from evalens.services.errors import UsageError as _UsageError
 
 app = typer.Typer(help="The research queue and research runs.", no_args_is_help=True)
 
@@ -33,6 +34,109 @@ SpecOpt = Annotated[
         help="Fields to research. Required: omit on a terminal for the fzf menu.",
     ),
 ]
+
+
+AnswerProductOpt = Annotated[
+    str | None,
+    typer.Option(
+        "--answer-product",
+        help="Answer product for --runner answer: parallel-task or exa-agent"
+        " (research.answer_product).",
+    ),
+]
+ParallelProcessorOpt = Annotated[
+    str | None,
+    typer.Option(
+        "--parallel-processor",
+        help="Parallel Task processor: lite, base, core, pro (research.parallel_processor).",
+    ),
+]
+ExaAgentEffortOpt = Annotated[
+    str | None,
+    typer.Option(
+        "--exa-agent-effort",
+        help="Exa Agent effort: minimal, low, medium, high, xhigh (research.exa_agent_effort).",
+    ),
+]
+
+
+def _runner_flags(
+    model: str | None,
+    runner_name: str | None,
+    pi_model: str | None,
+    answer_product: str | None,
+    parallel_processor: str | None,
+    exa_agent_effort: str | None,
+) -> dict[str, object]:
+    return {
+        "research.model": model,
+        "research.runner": runner_name,
+        "research.pi_model": pi_model,
+        "research.answer_product": answer_product,
+        "research.parallel_processor": parallel_processor,
+        "research.exa_agent_effort": exa_agent_effort,
+    }
+
+
+def _make_runner(s: Any, runner_kind: str, cfg: Any, data_dir: Any, datasheets_dir: Any) -> Any:
+    """The configured AgentRunner; prints the route line on stderr."""
+    from evalens.agent import answer_products, answer_runner, claude_runner, pi_runner
+    from evalens.services.store import db_path as store_db_path
+
+    impersonate = bool(s["fetch.impersonate"])
+    if runner_kind == "pi":
+        pi_model_value = str(s["research.pi_model"])
+        if not pi_model_value:
+            raise _UsageError(
+                "research.runner is pi but research.pi_model is not set",
+                fix="evalens config set research.pi_model provider/model",
+            )
+        pi_runner.check_model(pi_model_value)
+        err(f"Runner: Pi, model {pi_model_value}, auth route pi")
+        return pi_runner.PiRunner(
+            pi_model_value,
+            db_path=store_db_path(data_dir),
+            data_dir=data_dir,
+            datasheets_dir=datasheets_dir,
+            impersonate=impersonate,
+            providers=cfg,
+        )
+    if runner_kind == "claude":
+        auth_mode = str(s["research.auth"])
+        auth = claude_runner.preflight(auth_mode)
+        label = auth.label
+        if auth.route == "login":
+            label += "; costs below are list-price estimates, not billed amounts"
+        err(f"auth: {label}")
+        return claude_runner.ClaudeRunner(
+            str(s["research.model"]), auth, mode=auth_mode, providers=cfg
+        )
+    if runner_kind == "answer":
+        product = answer_products.resolve(
+            str(s["research.answer_product"]),
+            parallel_processor=str(s["research.parallel_processor"]),
+            exa_effort=str(s["research.exa_agent_effort"]),
+        )
+        err(
+            f"Runner: answer product {product.label}; values are verified against the"
+            " cited datasheet after each camera"
+        )
+        return answer_runner.AnswerRunner(product)
+    raise _UsageError(f"unknown research.runner {runner_kind!r}")
+
+
+def _model_label(s: Any, runner_kind: str) -> str:
+    if runner_kind == "pi":
+        return str(s["research.pi_model"])
+    if runner_kind == "answer":
+        product = str(s["research.answer_product"])
+        tier = (
+            s["research.parallel_processor"]
+            if product == "parallel-task"
+            else s["research.exa_agent_effort"]
+        )
+        return f"{product}:{tier}"
+    return str(s["research.model"])
 
 
 def _targets(
@@ -68,6 +172,25 @@ def _provider_and_prompt(
     from evalens.agent import knowledge as _k
     from evalens.agent import providers as _prov
 
+    if runner_kind == "answer":
+        if search or fetch or exa_type or par_search or par_extract:
+            raise _UsageError(
+                "--search, --fetch and their mode flags do not apply to the answer runner;"
+                " the answer product does its own searching",
+                fix="drop those flags, or use --runner claude",
+            )
+        opts = _k.PromptOptions(
+            prompt_file=_P(prompt_file) if prompt_file else None,
+            no_procedure=no_procedure,
+            manufacturer_dir=_P(mfr_dir) if mfr_dir else None,
+            no_manufacturer=no_mfr,
+        )
+        if prompt_file or no_procedure or mfr_dir or no_mfr:
+            raise _UsageError(
+                "prompt override flags do not apply to the answer runner;"
+                " its request is built from the field definitions and evidence standard",
+            )
+        return None, opts
     cfg = _prov.resolve(
         runner_kind,
         search or str(s["research.search"]),
@@ -268,11 +391,15 @@ def run_cmd(
     ] = None,
     model: Annotated[str | None, typer.Option("--model", help="Model (research.model).")] = None,
     runner_name: Annotated[
-        str | None, typer.Option("--runner", help="Runner: claude or pi (research.runner).")
+        str | None,
+        typer.Option("--runner", help="Runner: claude, pi, or answer (research.runner)."),
     ] = None,
     pi_model: Annotated[
         str | None, typer.Option("--pi-model", help="Pi model id (research.pi_model).")
     ] = None,
+    answer_product: AnswerProductOpt = None,
+    parallel_processor: ParallelProcessorOpt = None,
+    exa_agent_effort: ExaAgentEffortOpt = None,
     search: Annotated[
         str | None,
         typer.Option("--search", help="Search provider: anthropic, exa, parallel, open-websearch."),
@@ -320,17 +447,13 @@ def run_cmd(
     """Work the research queue with the agent, one fresh invocation per camera."""
     import json as jsonlib
 
-    from evalens.agent import claude_runner, pi_runner
     from evalens.agent.orchestrator import Orchestrator
     from evalens.services import fetching
     from evalens.services.errors import UsageError
-    from evalens.services.store import db_path as store_db_path
 
-    flags: dict[str, object] = {
-        "research.model": model,
-        "research.runner": runner_name,
-        "research.pi_model": pi_model,
-    }
+    flags = _runner_flags(
+        model, runner_name, pi_model, answer_product, parallel_processor, exa_agent_effort
+    )
     s = settings(flags)
     runner_kind = str(s["research.runner"])
     cfg, prompt_opts = _provider_and_prompt(
@@ -382,9 +505,7 @@ def run_cmd(
             as_json=ndjson,
             command="research run",
         )
-        model_label = (
-            str(s["research.pi_model"]) if runner_kind == "pi" else str(s["research.model"])
-        )
+        model_label = _model_label(s, runner_kind)
         confirm(
             [
                 f"Research {len(queue)} camera(s) with runner {runner_kind}, model {model_label}.",
@@ -404,41 +525,13 @@ def run_cmd(
         research.request(conn, [e.camera_id for e in queue], chosen, None)
         data_dir = s.path("data_dir")
         datasheets_dir = s.path("datasheets_dir")
-        if runner_kind == "pi":
-            pi_model_value = str(s["research.pi_model"])
-            if not pi_model_value:
-                raise UsageError(
-                    "research.runner is pi but research.pi_model is not set",
-                    fix="evalens config set research.pi_model provider/model",
-                )
-            pi_runner.check_model(pi_model_value)
-            err(f"Runner: Pi, model {pi_model_value}, auth route pi")
-            runner: object = pi_runner.PiRunner(
-                pi_model_value,
-                db_path=store_db_path(data_dir),
-                data_dir=data_dir,
-                datasheets_dir=datasheets_dir,
-                impersonate=impersonate,
-                providers=cfg,
-            )
-        elif runner_kind == "claude":
-            auth_mode = str(s["research.auth"])
-            auth = claude_runner.preflight(auth_mode)
-            label = auth.label
-            if auth.route == "login":
-                label += "; costs below are list-price estimates, not billed amounts"
-            err(f"auth: {label}")
-            runner = claude_runner.ClaudeRunner(
-                str(s["research.model"]), auth, mode=auth_mode, providers=cfg
-            )
-        else:  # config validation makes this unreachable
-            raise UsageError(f"unknown research.runner {runner_kind!r}")
+        runner = _make_runner(s, runner_kind, cfg, data_dir, datasheets_dir)
         summary = Orchestrator(
             conn,
             data_dir=data_dir,
             datasheets_dir=datasheets_dir,
             fetcher=fetcher,
-            runner=runner,  # type: ignore[arg-type]
+            runner=runner,
             limit=limit,
             max_cost=max_cost,
             camera_ids=camera_ids,
@@ -469,6 +562,98 @@ def run_cmd(
         )
         if summary.error:
             err(f"evalens: {summary.error}")
+
+
+@app.command("answers")
+@handle_errors
+def answers_cmd(
+    run: Annotated[
+        int | None,
+        typer.Argument(metavar="[RUN]", help="Answer-product run id (default: the latest)."),
+    ] = None,
+    camera: Annotated[
+        str | None,
+        typer.Option("--camera", metavar="MFR,MODEL", help="Only this camera."),
+    ] = None,
+    responses: Annotated[
+        bool, typer.Option("--responses", help="Include the raw provider requests and responses.")
+    ] = False,
+    fmt: Annotated[ObjFmt, typer.Option("--format")] = ObjFmt.table,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """An answer-product run's returned values, provenance, and verification status."""
+    with connect(settings()) as conn:
+        run_id = run if run is not None else answers.latest_run(conn)
+        if run_id is None:
+            raise _UsageError(
+                "no answer-product runs yet",
+                fix="evalens research run --runner answer --answer-product parallel-task",
+            )
+        product = answers.run_product(conn, run_id)
+        if product is None:
+            raise _UsageError(f"research run {run_id} is not an answer-product run")
+        camera_id = None
+        if camera:
+            parts = [p.strip() for p in camera.split(",", 1)]
+            if len(parts) != 2 or not all(parts):
+                raise _UsageError("--camera needs MFR,MODEL")
+            camera_id = cameras.resolve(conn, parts[0], parts[1], None).id
+        found = answers.rows(conn, run_id, camera_id)
+        raw = answers.responses(conn, run_id) if responses else None
+    if raw is not None and camera_id is not None:
+        raw = [r for r in raw if r["camera_id"] == camera_id]
+    summary: dict[str, int] = {"verified": 0, "unverified": 0, "pending": 0, "no_value": 0}
+    for r in found:
+        key = "no_value" if r.value is None else r.verification
+        summary[key] = summary.get(key, 0) + 1
+    if pick_format(fmt, as_json) is ObjFmt.json:
+        doc: dict[str, Any] = {
+            "run": run_id,
+            "answer_product": product,
+            "summary": summary,
+            "fields": [
+                {
+                    "camera_id": r.camera_id,
+                    "manufacturer": r.manufacturer,
+                    "model": r.model,
+                    "field": r.field,
+                    "value": r.value,
+                    "valid": r.valid,
+                    "verification": r.verification,
+                    "verified_url": r.verified_url,
+                    "verified_page": r.verified_page,
+                    "verified_excerpt": r.verified_excerpt,
+                    "verification_note": r.verification_note,
+                    "provenance": r.provenance,
+                }
+                for r in found
+            ],
+        }
+        if raw is not None:
+            doc["responses"] = raw
+        out(dump_json(doc))
+        return
+    out(
+        f"run {run_id}: answer product {product};"
+        + ", ".join(f" {v} {k.replace('_', ' ')}" for k, v in summary.items())
+    )
+    out(
+        table_text(
+            [
+                {
+                    "manufacturer": r.manufacturer,
+                    "model": r.model,
+                    "field": r.field,
+                    "value": r.value,
+                    "verification": r.verification
+                    + (f" p{r.verified_page}" if r.verified_page else ""),
+                    "note": r.verification_note or "",
+                }
+                for r in found
+            ],
+            ["manufacturer", "model", "field", "value", "verification", "note"],
+        )
+    )
 
 
 @app.command("verkada")
@@ -538,11 +723,15 @@ def eval_cmd(
         typer.Option("--max-cost", metavar="USD", help="Stop when run cost reaches USD."),
     ] = None,
     runner_name: Annotated[
-        str | None, typer.Option("--runner", help="Runner: claude or pi (research.runner).")
+        str | None,
+        typer.Option("--runner", help="Runner: claude, pi, or answer (research.runner)."),
     ] = None,
     pi_model: Annotated[
         str | None, typer.Option("--pi-model", help="Pi model id (research.pi_model).")
     ] = None,
+    answer_product: AnswerProductOpt = None,
+    parallel_processor: ParallelProcessorOpt = None,
+    exa_agent_effort: ExaAgentEffortOpt = None,
     model: Annotated[str | None, typer.Option("--model", help="Model (research.model).")] = None,
     db_dir: Annotated[
         str | None,
@@ -595,16 +784,12 @@ def eval_cmd(
     import tempfile
     from pathlib import Path
 
-    from evalens.agent import claude_runner, pi_runner
     from evalens.agent.orchestrator import Orchestrator
     from evalens.services import evalset, fetching, store
-    from evalens.services.errors import UsageError
 
-    flags: dict[str, object] = {
-        "research.model": model,
-        "research.runner": runner_name,
-        "research.pi_model": pi_model,
-    }
+    flags = _runner_flags(
+        model, runner_name, pi_model, answer_product, parallel_processor, exa_agent_effort
+    )
     s = settings(flags)
     cameras_ = evalset.load_set(Path(set_path) if set_path else None)
     if limit is not None:
@@ -632,46 +817,28 @@ def eval_cmd(
     datasheets_dir = scratch / "datasheets"
     conn = store.open_store(store.db_path(data_dir), notify=err)
     try:
+        runner = _make_runner(s, runner_kind, cfg, data_dir, datasheets_dir)
         ids = evalset.seed_and_flag(conn, cameras_)
-        if runner_kind == "pi":
-            pi_model_value = str(s["research.pi_model"])
-            if not pi_model_value:
-                raise UsageError(
-                    "research.runner is pi but research.pi_model is not set",
-                    fix="evalens config set research.pi_model provider/model",
-                )
-            pi_runner.check_model(pi_model_value)
-            err(f"Runner: Pi, model {pi_model_value}, auth route pi")
-            runner: object = pi_runner.PiRunner(
-                pi_model_value,
-                db_path=store.db_path(data_dir),
-                data_dir=data_dir,
-                datasheets_dir=datasheets_dir,
-                impersonate=impersonate,
-                providers=cfg,
-            )
-        elif runner_kind == "claude":
-            auth_mode = str(s["research.auth"])
-            auth = claude_runner.preflight(auth_mode)
-            err(f"auth: {auth.label}")
-            runner = claude_runner.ClaudeRunner(
-                str(s["research.model"]), auth, mode=auth_mode, providers=cfg
-            )
-        else:  # config validation makes this unreachable
-            raise UsageError(f"unknown research.runner {runner_kind!r}")
         summary = Orchestrator(
             conn,
             data_dir=data_dir,
             datasheets_dir=datasheets_dir,
             fetcher=fetcher,
-            runner=runner,  # type: ignore[arg-type]
+            runner=runner,
             max_cost=max_cost,
             camera_ids=ids,
             providers=cfg,
             prompt_options=prompt_opts,
             runner_name=runner_kind,
         ).run()
-        report = evalset.EvalReport(evalset.score(conn, cameras_), summary.cost_usd, summary.status)
+        product = answers.run_product(conn, summary.run_id)
+        split: dict[str, dict[str, int]] | None = None
+        statuses: dict[tuple[str, str], dict[str, str]] = {}
+        if product is not None:
+            scores, split, statuses = evalset.score_answers(conn, cameras_, summary.run_id)
+        else:
+            scores = evalset.score(conn, cameras_)
+        report = evalset.EvalReport(scores, summary.cost_usd, summary.status)
         run_row = conn.execute(
             "SELECT runner, model, auth_route, search_provider, fetch_provider,"
             " provider_options, tool_names, procedure_prompt_hash, procedure_prompt_source,"
@@ -703,6 +870,7 @@ def eval_cmd(
             "procedure_prompt_source": run_row[8],
             "manufacturer_prompt_mode": run_row[9],
             "evalens_version": run_row[10],
+            "answer_product": product,
         }
     finally:
         conn.close()
@@ -725,6 +893,8 @@ def eval_cmd(
                         name: {"correct": c, "total": t}
                         for name, (c, t) in report.per_field().items()
                     },
+                    "answer_product": product,
+                    "verification_split": split,
                     "per_camera": [
                         {
                             "manufacturer": sc.manufacturer,
@@ -733,6 +903,11 @@ def eval_cmd(
                             "total": sc.total,
                             "fields": sc.fields,
                             "actual": sc.actual,
+                            **(
+                                {"verification": statuses.get((sc.manufacturer, sc.model), {})}
+                                if product is not None
+                                else {}
+                            ),
                         }
                         for sc in report.scores
                     ],
@@ -748,6 +923,10 @@ def eval_cmd(
         )
         for name, (c, t) in report.per_field().items():
             out(f"  {name}: {c}/{t}")
+        if split is not None:
+            out(f"  answer product {product}; graded separately from agent runs:")
+            for status_name, b in split.items():
+                out(f"    {status_name}: {b.get('correct', 0)}/{b['total']} correct")
         for sc in report.scores:
             missed = [name for name, ok in sc.fields.items() if not ok]
             out(

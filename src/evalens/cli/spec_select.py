@@ -33,14 +33,14 @@ def expand_spec(values: Sequence[str] | None) -> list[str] | None:
     if not names:
         return None
     if "all" in names:
-        names = [n for n in names if n != "all"] + [
-            n for n in ALL_SPEC_FIELDS if n not in names
-        ]
+        names = [n for n in names if n != "all"] + [n for n in ALL_SPEC_FIELDS if n not in names]
     return check_fields(names)
 
 
 def _is_tty() -> bool:
-    return sys.stdin.isatty() and sys.stdout.isatty()
+    # A closed stdin (not just an empty one) leaves sys.stdin as None.
+    stdin, stdout = sys.stdin, sys.stdout
+    return bool(stdin and stdout and stdin.isatty() and stdout.isatty())
 
 
 def _menu_lines(defaults: Sequence[str]) -> list[str]:

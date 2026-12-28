@@ -37,6 +37,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   closed.
 - `--max-cost` counts external fees on cameras whose outcome the
   evidence check reclassified.
+- On the Claude runner, each Exa or Parallel search and fetch call is
+  counted once. Earlier calls were re-added to the run item on every
+  new call, inflating stored call counts and external cost and
+  stopping `--max-cost` runs early.
 
 ### Changed
 

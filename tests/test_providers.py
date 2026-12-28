@@ -244,3 +244,33 @@ def test_external_telemetry_accumulates_across_tool_hosts(tmp_path):
     assert json.loads(row[0]) == {"exa.search": 2}
     assert row[1] == 0.014
     conn.close()
+
+
+def test_in_process_provider_calls_are_counted_once(conn, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """One ProviderTools across a camera's calls (the Claude runner) must not
+    re-add earlier calls to the run item on every new call."""
+    from evalens.agent.tools import AgentTools
+    from evalens.services import cameras, fetching, manufacturers
+
+    manufacturers.add(conn, "Acme")
+    cam = cameras.add(conn, "Acme", "C100", {}).id
+    run = conn.execute("INSERT INTO research_run (status, pid) VALUES ('running', 1)").lastrowid
+    conn.execute("INSERT INTO research_run_item (run_id, camera_id) VALUES (?, ?)", (run, cam))
+    conn.commit()
+    cfg = providers.resolve("claude", "exa", "exa", env={"EXA_API_KEY": "k"})
+    ptools = providers.ProviderTools(
+        cfg,
+        env={"EXA_API_KEY": "k"},
+        post=fake_post_factory({"results": [{"url": "u", "text": "t"}]}, []),
+    )
+    tools = AgentTools(
+        conn, cam, run, tmp_path, fetching.FakeFetcher({}), "Acme", provider_tools=ptools
+    )
+    for _ in range(5):
+        tools.web_search(query="q")
+    tools.web_fetch("https://example.com/x")
+    row = conn.execute(
+        "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
+    ).fetchone()
+    assert json.loads(row[0]) == {"exa.search": 5, "exa.fetch": 1}
+    assert row[1] == round(5 * 0.007 + 0.001, 6)

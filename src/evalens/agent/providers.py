@@ -331,10 +331,11 @@ class ProviderTools:
             "text": str(text)[:MAX_FETCH_CHARS],
         }
 
-    def summary(self) -> dict[str, Any]:
+    def summary(self, since: int = 0) -> dict[str, Any]:
+        """Counts and fees for ``records[since:]`` (all calls by default)."""
         counts: dict[str, int] = {}
         failed: dict[str, int] = {}
-        for r in self.records:
+        for r in self.records[since:]:
             key = f"{r.provider}.{r.operation}"
             counts[key] = counts.get(key, 0) + 1
             if not r.ok:
@@ -342,5 +343,5 @@ class ProviderTools:
         return {
             "counts": counts,
             "failed": failed,
-            "external_cost_usd": round(sum(r.cost_usd for r in self.records), 6),
+            "external_cost_usd": round(sum(r.cost_usd for r in self.records[since:]), 6),
         }

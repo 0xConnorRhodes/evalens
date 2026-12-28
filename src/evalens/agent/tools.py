@@ -53,6 +53,7 @@ class AgentTools:
         self.provider_tools = provider_tools
         self.finished: tuple[str, str] | None = None
         self.calls = 0
+        self._persisted = 0  # provider records already added to the run item
 
     # -------------------------------------------------------------- plumbing
     def _done(self, name: str, args: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
@@ -80,11 +81,14 @@ class AgentTools:
     def _persist_provider(self) -> None:
         import json as _json
 
-        s = self.provider_tools.summary()
+        # Only the calls since the last persist: in-process runners (Claude)
+        # keep one ProviderTools for the whole camera, so its records grow
+        # across calls, while the Pi tool host starts fresh on every call.
+        s = self.provider_tools.summary(self._persisted)
+        self._persisted = len(self.provider_tools.records)
         try:
             with db.transaction(self.conn):
-                # Accumulate: the Pi tool host is one process per call, so
-                # each summary covers only that call. Merge into stored.
+                # Accumulate: merge this call's counts and fees into stored.
                 row = self.conn.execute(
                     "SELECT external_tool_counts, external_cost_usd FROM research_run_item"
                     " WHERE run_id = ? AND camera_id = ?",

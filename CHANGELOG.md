@@ -41,6 +41,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   counted once. Earlier calls were re-added to the run item on every
   new call, inflating stored call counts and external cost and
   stopping `--max-cost` runs early.
+- The Parallel search provider sends `max_results` under
+  `advanced_settings`; the Search API rejected the top-level field
+  with HTTP 422, so every Parallel search failed. Parallel extract
+  asks for full page content up to the fetch limit explicitly.
 
 ### Changed
 

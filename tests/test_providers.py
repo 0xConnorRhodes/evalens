@@ -56,9 +56,14 @@ def test_parallel_search_shape_and_fetch():
     out = tools.web_search(objective="find datasheet", search_queries=["axis", "pdf"])
     assert seen[0][2]["objective"] == "find datasheet"
     assert seen[0][2]["search_queries"] == ["axis", "pdf"]
+    assert "max_results" not in seen[0][2]  # the API answers 422 to a top-level max_results
+    assert seen[0][2]["advanced_settings"] == {"max_results": providers.MAX_RESULTS}
     assert out["results"][0]["excerpt"] == "a b"
     tools.web_fetch("https://example.com")
     assert seen[1][0].endswith("/v1/extract")
+    assert seen[1][2]["advanced_settings"] == {
+        "full_content": {"max_chars_per_result": providers.MAX_FETCH_CHARS}
+    }
     assert tools.summary()["counts"] == {"parallel.search": 1, "parallel.fetch": 1}
 
 

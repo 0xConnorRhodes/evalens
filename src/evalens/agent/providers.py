@@ -25,7 +25,8 @@ MAX_RESULTS = 10
 MAX_EXCERPT_CHARS = 2000
 MAX_FETCH_CHARS = 12000
 
-# Vendor prices checked 2026-12-21, USD per request unless noted.
+# Vendor prices checked 2026-12-21, USD per request unless noted. Request
+# shapes checked against the live APIs 2026-12-28.
 # Exa: lite $4/1000, auto $7/1000, deep-lite/deep $12-15/1000 (use 12/15),
 # contents $1/1000 pages. Parallel: turbo/fast $1/1000, basic/advanced
 # $5/1000, extract fast $1/1000 URLs, advanced $5/1000 URLs.
@@ -299,7 +300,8 @@ class ProviderTools:
                 "objective": str(args.get("objective") or ""),
                 "search_queries": [str(q) for q in queries][:5],
                 "mode": self.cfg.parallel_search_mode,
-                "max_results": MAX_RESULTS,
+                # The Search API rejects a top-level max_results (HTTP 422).
+                "advanced_settings": {"max_results": MAX_RESULTS},
             },
         )
         results = []
@@ -318,7 +320,11 @@ class ProviderTools:
         data = self.post(
             "https://api.parallel.ai/v1/extract",
             {"x-api-key": self.env["PARALLEL_API_KEY"]},
-            {"urls": [url], "mode": self.cfg.parallel_extract_mode},
+            {
+                "urls": [url],
+                "mode": self.cfg.parallel_extract_mode,
+                "advanced_settings": {"full_content": {"max_chars_per_result": MAX_FETCH_CHARS}},
+            },
         )
         items = data.get("results") or []
         if not items:

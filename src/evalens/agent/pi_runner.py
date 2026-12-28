@@ -546,6 +546,10 @@ class PiRunner:
             "--no-context-files",
             "--no-mcp",
             "--no-session",
+            # Host user extensions may register tools whose names collide
+            # with the evalens ones (observed: web_search/web_fetch), which
+            # aborts pi before the first turn; evalens sessions are hermetic.
+            "--no-extensions",
             "-e",
             str(extension),
             "--tools",

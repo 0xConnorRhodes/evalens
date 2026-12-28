@@ -70,6 +70,7 @@ def test_allowlist_is_evalens_tools_plus_bridged_tools(tmp_path: Path) -> None:
     cmd = runner.command(tmp_path / "ext.ts", "prompt")
     assert cmd[cmd.index("--tools") + 1] == ",".join(TOOL_NAMES + tuple(WEB_TOOLS))
     assert "--no-builtin-tools" in cmd
+    assert "--no-extensions" in cmd
 
 
 def test_extension_bridges_open_websearch() -> None:

@@ -33,6 +33,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Pi runner starts Pi with `--no-extensions`. A host with user
+  extensions that register `web_search` or `web_fetch` (for example a
+  desktop shell's web tools) conflicted with the evalens extension's
+  registrations on Exa and Parallel runs, and Pi aborted before the
+  first turn, failing every camera as "pi run ended without a finish
+  call".
 - Commands that take `--spec` no longer crash when run with stdin
   closed.
 - `--max-cost` counts external fees on cameras whose outcome the

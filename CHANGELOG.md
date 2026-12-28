@@ -5,6 +5,39 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Answer-product research runs. `research run` and `research eval`
+  take `--runner answer --answer-product parallel-task|exa-agent`,
+  with `--parallel-processor` (default `core`) and
+  `--exa-agent-effort` (default `medium`), and the matching
+  research.answer_product, research.parallel_processor and
+  research.exa_agent_effort settings. One Parallel Task or Exa Agent
+  run per camera answers the flagged fields through a structured
+  output schema built from the field definitions and the research
+  prompt's evidence standard. Migration 0014 stores each raw response
+  and every returned value with its provenance, and marks the run
+  with research_run.answer_product. A separate verification pass
+  fetches each cited datasheet and searches its pages for the
+  provenance excerpt, recording each value as verified (with the
+  page) or unverified (with a note). Only verified values reach the
+  camera as pending changes. `research answers [RUN]` shows a run's
+  values, provenance and verification; `--responses` adds the raw
+  provider requests and responses. `research eval` scores answer
+  runs from the answer record and reports the verified and
+  unverified split.
+- The provider API keys are kept SOPS-encrypted in `secrets.yaml`,
+  and `scripts/bin/with-provider-keys COMMAND...` runs one command
+  with them decrypted into its environment. Keys exported in the
+  environment keep working and take precedence.
+
+### Fixed
+
+- Commands that take `--spec` no longer crash when run with stdin
+  closed.
+- `--max-cost` counts external fees on cameras whose outcome the
+  evidence check reclassified.
+
 ### Changed
 
 - Research run outcomes are checked against the changes the run

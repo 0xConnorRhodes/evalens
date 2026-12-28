@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# with-provider-keys: run one command with the provider API keys from
+# secrets.yaml in its environment.
+#
+#   scripts/bin/with-provider-keys uv run evalens --data-dir "$DATA" \
+#       research run --runner answer --answer-product exa-agent ...
+#
+# The keys (EXA_API_KEY, PARALLEL_API_KEY) are decrypted with sops into
+# this process's environment and handed to the command through exec.
+# Nothing is written to disk and nothing is printed. A key already set
+# in the environment wins over the decrypted one, so an explicit export
+# still behaves as before. Decryption needs the maintainer's age key
+# (sops looks in ~/.config/sops/age/keys.txt, or SOPS_AGE_KEY_FILE).
+set -euo pipefail
+if [ $# -eq 0 ]; then
+  echo "usage: with-provider-keys COMMAND [ARGS...]" >&2
+  exit 2
+fi
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+secrets="${EVALENS_SECRETS_FILE:-$root/secrets.yaml}"
+if ! command -v sops >/dev/null 2>&1; then
+  echo "with-provider-keys: sops is not on PATH (try: nix shell nixpkgs#sops)" >&2
+  exit 1
+fi
+if ! plain="$(sops --decrypt --output-type dotenv "$secrets")"; then
+  echo "with-provider-keys: could not decrypt $secrets" >&2
+  exit 1
+fi
+while IFS= read -r line; do
+  case "$line" in
+    EXA_API_KEY=* | PARALLEL_API_KEY=*)
+      name="${line%%=*}"
+      if [ -z "${!name:-}" ]; then
+        export "$name=${line#*=}"
+      fi
+      ;;
+  esac
+done <<<"$plain"
+unset plain line name
+exec "$@"

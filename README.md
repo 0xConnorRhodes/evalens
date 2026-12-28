@@ -103,6 +103,38 @@ deep. Parallel options: --parallel-search-mode turbo, fast, basic, or
 advanced, and --parallel-extract-mode fast or advanced. Keys come from
 EXA_API_KEY and PARALLEL_API_KEY in the environment only.
 
+## Answer products
+
+`--runner answer` asks an outside research product for a camera's
+fields instead of running the evalens agent: `--answer-product
+parallel-task` calls Parallel Task (`--parallel-processor lite`, `base`,
+`core`, or `pro`; default `core`), and `--answer-product exa-agent`
+calls Exa Agent (`--exa-agent-effort minimal`, `low`, `medium`, `high`,
+or `xhigh`; default `medium`). Settings: research.answer_product,
+research.parallel_processor, research.exa_agent_effort. Both get the
+same request, built from the requested fields' definitions and the
+research prompt's evidence standard, with an output schema that asks
+for each value plus a verbatim datasheet quote.
+
+Every returned value is stored with its provenance (Parallel's per-field
+basis, Exa's grounding). A verification pass then fetches each cited
+datasheet into the normal cache and searches its pages for the
+provenance excerpt; each value is recorded as verified, with the page,
+or unverified, with the reason. Only verified values reach the camera,
+as pending changes with page and quote evidence; the full answer record
+stays with the run. `evalens research answers [RUN] --json` shows it,
+and `--responses` adds the raw provider requests and responses. Runs
+are marked as answer products (research_run.answer_product), and
+`research eval` scores them from the answer record with the verified
+and unverified split reported separately. Exa Agent cost comes from
+the API response; Parallel Task reports no cost, so a completed run is
+priced from Parallel's published per-run price. `--max-cost` counts
+it. A run refuses to start without the selected product's key.
+
+On the maintainer's machines the provider keys live SOPS-encrypted in
+`secrets.yaml`; `scripts/bin/with-provider-keys COMMAND...` decrypts them
+into that command's environment only, and a key already exported wins.
+
 Prompt overrides for eval use: --prompt-file PATH, --no-procedure-prompt,
 --manufacturer-prompt-dir DIR, and --no-manufacturer-prompt. Runs record
 their configuration, prompt hashes, external tool call counts, and

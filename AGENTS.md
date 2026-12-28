@@ -55,9 +55,14 @@ then defaults. For a one-off test, prefer a flag or an environment
 variable. Do not use `config set` for a temporary value. It writes the
 user config file and changes later runs outside the scratch database.
 
-Evalens never handles credentials. The `claude` and `pi` research
-runners own their own sign-in. Never ask the user to paste a password or
-API key into chat, and never put one in a command, file, or commit.
+Evalens never stores credentials. The `claude` and `pi` research
+runners own their own sign-in. The Exa and Parallel providers and the
+answer runner read `EXA_API_KEY` and `PARALLEL_API_KEY` from the
+environment only. On the maintainer's machines,
+`scripts/bin/with-provider-keys COMMAND...` decrypts them from the
+SOPS-encrypted `secrets.yaml` into that one command's environment.
+Never ask the user to paste a password or API key into chat, never
+print a key, and never put one in a command, file, or commit.
 
 ## Import a sheet and research it
 
@@ -126,6 +131,20 @@ sheet.
    prompts with `--prompt-file`, `--no-procedure-prompt`,
    `--manufacturer-prompt-dir`, or `--no-manufacturer-prompt`. Use
    those only when the user names a provider or a prompt variant.
+
+   `--runner answer` replaces the agent loop with an answer product:
+   `--answer-product parallel-task` (Parallel Task, processor from
+   `--parallel-processor`, default `core`) or `--answer-product
+   exa-agent` (Exa Agent, effort from `--exa-agent-effort`, default
+   `medium`). One provider run per camera returns the fields with
+   provenance; a verification pass then fetches each cited datasheet
+   and searches its pages for the provenance excerpt. Only verified
+   values reach the camera as pending changes; every value, verified
+   or not, is kept in the run's answer record. Inspect it with
+   `research answers [RUN] --json` (`--responses` adds the raw provider
+   requests and responses). These runs are marked as answer products
+   and graded separately from agent runs. Use them only when the user
+   asks for an answer product.
 
    The cameras in `examples/example-inventory.xlsx` are invented. Do not
    spend research on them unless the user explicitly wants to test that
@@ -205,7 +224,7 @@ it is inside the task scope.
 
 - Inspect: `doctor`, `version`, `config show`, `camera list`,
   `camera show`, `manufacturer list`, `research queue`,
-  `research status`, `review list`, `review show`, `db path`,
+  `research status`, `research answers`, `review list`, `review show`, `db path`,
   `db check`, `hcl status`, `export`.
 - Write: `import`, `camera add`, `camera set`, `manufacturer add`,
   `manufacturer alias`, `research request`, `research run`,

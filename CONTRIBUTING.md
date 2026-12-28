@@ -58,12 +58,33 @@ cannot get from a datasheet alone. `tests/test_knowledge.py` checks
 that every seeded manufacturer has a knowledge file whose front
 matter parses.
 
+## Provider API keys
+
+Evalens reads `EXA_API_KEY` and `PARALLEL_API_KEY` from the environment
+and never stores them. The maintainer's copies are in `secrets.yaml`,
+encrypted with SOPS to the admin age recipient named in `.sops.yaml`.
+To run a command with them:
+
+```sh
+scripts/bin/with-provider-keys uv run evalens --data-dir "$DATA" \
+    research run --runner answer --answer-product exa-agent --spec all --limit 1
+```
+
+The wrapper decrypts with `sops` (it needs the age key, in
+`~/.config/sops/age/keys.txt` or `SOPS_AGE_KEY_FILE`), exports only the
+two keys into the command's environment, and writes nothing to disk. A
+key already set in the environment wins, so a plain `export` keeps
+working. To change a key, run `sops secrets.yaml`, and commit only the
+encrypted file. Never commit a plaintext key or print one.
+
 ## How to run the eval
 
 ```sh
 uv run evalens research eval                 # full set, Claude runner
 uv run evalens research eval --limit 5       # first 5 cameras only
 uv run evalens research eval --runner pi --pi-model provider/model
+scripts/bin/with-provider-keys uv run evalens research eval --runner answer \
+    --answer-product parallel-task --limit 5 --max-cost 1
 ```
 
 The eval runs research against the packaged eval set
@@ -73,4 +94,6 @@ It prints field accuracy overall and per field, plus total cost and
 cost per camera. Read accuracy per field, not just the headline: a
 field that drops usually means a knowledge file or the procedure
 prompt regressed. The Claude runner spends real Claude credits or
-API budget; the Pi runner is the cheap pipeline check.
+API budget; the Pi runner is the cheap pipeline check. An answer-product
+eval also prints the verified and unverified split; its accuracy is a
+separate arm and is never compared directly with agent runs.

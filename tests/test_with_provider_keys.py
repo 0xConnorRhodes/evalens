@@ -70,5 +70,12 @@ def test_failures_exit_nonzero_without_running_the_command(tmp_path: Path) -> No
 def test_the_committed_secrets_file_is_encrypted() -> None:
     text = (ROOT / "secrets.yaml").read_text()
     data = [ln for ln in text.splitlines() if ln and not ln.startswith((" ", "sops:"))]
-    assert {ln.split(":", 1)[0] for ln in data} == {"EXA_API_KEY", "PARALLEL_API_KEY"}
+    assert {ln.split(":", 1)[0] for ln in data} == {
+        "EXA_API_KEY",
+        "PARALLEL_API_KEY",
+        "ARIZE_API_KEY",
+        "ARIZE_SPACE_ID",
+        "ARIZE_OTLP_ENDPOINT",
+        "ARIZE_PROJECT_NAME",
+    }
     assert all(ln.split(":", 1)[1].strip().startswith("ENC[AES256_GCM,") for ln in data)

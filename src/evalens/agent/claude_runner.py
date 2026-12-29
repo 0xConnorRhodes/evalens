@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from evalens import tracing
 from evalens.agent import AgentResult, AgentTask
 from evalens.agent.providers import ProviderConfig
 from evalens.agent.tools import AgentTools
@@ -292,6 +293,14 @@ class ClaudeRunner:
         names = self.tool_names()
         env = scrub_env(self.mode)
         env["PWD"] = ""
+        env.update(
+            tracing.claude_telemetry_env(
+                {
+                    "evalens.runner": "claude",
+                    "evalens.camera": f"{task.manufacturer} {task.model}",
+                }
+            )
+        )
         with tempfile.TemporaryDirectory(prefix="evalens-research-") as workdir:
             options = ClaudeAgentOptions(
                 model=self.model,

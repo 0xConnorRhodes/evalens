@@ -58,7 +58,9 @@ user config file and changes later runs outside the scratch database.
 Evalens never stores credentials. The `claude` and `pi` research
 runners own their own sign-in. The Exa and Parallel providers and the
 answer runner read `EXA_API_KEY` and `PARALLEL_API_KEY` from the
-environment only. On the maintainer's machines,
+environment only, and Phoenix tracing (on `EVALENS_PHOENIX=1`) reads
+`ARIZE_API_KEY`, `ARIZE_SPACE_ID`, `ARIZE_OTLP_ENDPOINT`, and
+`ARIZE_PROJECT_NAME` the same way. On the maintainer's machines,
 `scripts/bin/with-provider-keys COMMAND...` decrypts them from the
 SOPS-encrypted `secrets.yaml` into that one command's environment.
 Never ask the user to paste a password or API key into chat, never

@@ -57,6 +57,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from evalens import tracing
 from evalens.agent import AgentResult, AgentTask
 from evalens.agent.providers import ProviderConfig
 from evalens.agent.tools import AgentTools
@@ -534,7 +535,7 @@ class PiRunner:
         return TOOL_NAMES + tuple(web)
 
     def command(self, extension: Path, prompt: str) -> list[str]:
-        return [
+        argv = [
             self.binary,
             "-p",
             "--mode",
@@ -552,6 +553,15 @@ class PiRunner:
             "--no-extensions",
             "-e",
             str(extension),
+        ]
+        # The tracing extension joins the run's Phoenix trace; loaded only
+        # when tracing is on, so untraced runs load no extension.
+        if tracing.enabled():
+            trace_extension = tracing.extension_path()
+            if trace_extension is not None:
+                argv += ["-e", str(trace_extension)]
+        return [
+            *argv,
             "--tools",
             ",".join(self.tool_names()),
             prompt,
@@ -613,6 +623,17 @@ class PiRunner:
                 "1" if cfg is None or "open-websearch" in (cfg.search, cfg.fetch) else "0"
             )
             env["EVALENS_OWS_ENGINES"] = ",".join(cfg.open_websearch_engines) if cfg else "bing"
+            env.update(
+                tracing.pi_extension_env(
+                    {
+                        "mode": "1" if cfg is None else "2",
+                        "runner": "pi",
+                        "model": self.model,
+                        "manufacturer": task.manufacturer,
+                        "camera_model": task.model,
+                    }
+                )
+            )
             prompt = (
                 task.prompt + f"\n\nBegin now: research {task.manufacturer} {task.model}"
                 " and call finish when done."

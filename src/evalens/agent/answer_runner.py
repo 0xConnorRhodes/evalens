@@ -24,6 +24,7 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+from evalens import tracing
 from evalens.agent import AgentResult, AgentTask
 from evalens.agent import answer_products as products
 from evalens.agent.tools import AgentTools
@@ -68,7 +69,13 @@ class AnswerRunner:
         prompt_text = request.get("input") or request.get("query") or ""
         prompt_hash = hashlib.sha256(str(prompt_text).encode()).hexdigest()
         tools._record(self.cfg.product, {"request": request}, {"status": "sent"})
-        result = self.client.run(request, names)
+        with tracing.chain(
+            self.cfg.product,
+            evalens_product=self.cfg.product,
+            evalens_vendor=self.cfg.vendor,
+            evalens_camera=f"{task.manufacturer} {task.model}",
+        ):
+            result = self.client.run(request, names)
         latency = time.monotonic() - started
         answers.store_response(
             conn,
@@ -108,17 +115,23 @@ class AnswerRunner:
                 prompt_hash=prompt_hash,
             )
         answers.store_fields(conn, tools.run_id, tools.camera_id, result.values)
+
+        def spanned_record(name: str, args: dict[str, Any], result_entry: dict[str, Any]) -> None:
+            tools._record(name, args, result_entry)
+            tracing.tool(name, args, result_entry)
+
         # The verification pass: a distinct step over the stored values.
-        report = answers.verify(
-            conn,
-            tools.run_id,
-            tools.camera_id,
-            manufacturer=task.manufacturer,
-            fetcher=tools.fetcher,
-            datasheets_dir=tools.datasheets_dir,
-            datasheet_url=result.datasheet_url,
-            record=tools._record,
-        )
+        with tracing.chain("verification", evalens_product=self.cfg.product):
+            report = answers.verify(
+                conn,
+                tools.run_id,
+                tools.camera_id,
+                manufacturer=task.manufacturer,
+                fetcher=tools.fetcher,
+                datasheets_dir=tools.datasheets_dir,
+                datasheet_url=result.datasheet_url,
+                record=spanned_record,
+            )
         written = answers.apply_verified(conn, tools.run_id, tools.camera_id)
         returned = [v for v in result.values if v.value is not None]
         note = (

@@ -5,7 +5,8 @@
 #   scripts/bin/with-provider-keys uv run evalens --data-dir "$DATA" \
 #       research run --runner answer --answer-product exa-agent ...
 #
-# The keys (EXA_API_KEY, PARALLEL_API_KEY) are decrypted with sops into
+# The keys (EXA_API_KEY, PARALLEL_API_KEY, and the ARIZE_* Phoenix
+# tracing values) are decrypted with sops into
 # this process's environment and handed to the command through exec.
 # Nothing is written to disk and nothing is printed. A key already set
 # in the environment wins over the decrypted one, so an explicit export
@@ -28,7 +29,7 @@ if ! plain="$(sops --decrypt --output-type dotenv "$secrets")"; then
 fi
 while IFS= read -r line; do
   case "$line" in
-    EXA_API_KEY=* | PARALLEL_API_KEY=*)
+    EXA_API_KEY=* | PARALLEL_API_KEY=* | ARIZE_API_KEY=* | ARIZE_SPACE_ID=* | ARIZE_OTLP_ENDPOINT=* | ARIZE_PROJECT_NAME=*)
       name="${line%%=*}"
       if [ -z "${!name:-}" ]; then
         export "$name=${line#*=}"

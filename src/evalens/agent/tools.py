@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from evalens import db
+from evalens import db, tracing
 from evalens.services import answers, cameras, datasheets, fetching
 from evalens.services.cameras import Evidence
 from evalens.services.errors import ServiceError
@@ -57,6 +57,7 @@ class AgentTools:
     def _done(self, name: str, args: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
         self.calls += 1
         self._record(name, args, result)
+        tracing.tool(name, args, result)
         return result
 
     def call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:

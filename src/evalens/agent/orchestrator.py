@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from evalens import __version__, db
+from evalens import __version__, db, tracing
 from evalens.agent import AgentResult, AgentRunner, AgentTask, knowledge
 from evalens.agent.providers import ProviderConfig, ProviderTools
 from evalens.agent.tools import AgentTools
@@ -261,6 +261,7 @@ class Orchestrator:
                 "external_cost_usd": round(external_spent, 4),
             }
         )
+        tracing.flush()
         return RunSummary(
             run_id,
             run_status,
@@ -336,6 +337,23 @@ class Orchestrator:
             provider_tools=provider_tools,
         )
         self._provider_tools = provider_tools
+        mode = (
+            "3"
+            if not getattr(self.runner, "uses_presteps", True)
+            else ("2" if self.providers else "1")
+        )
+        camera = tracing.start_camera(
+            run_id,
+            entry.camera_id,
+            entry.manufacturer,
+            entry.model,
+            runner=self.runner_name,
+            mode=mode,
+            model_name=self.runner.model,
+            search=self.providers.search if self.providers else None,
+            fetch=self.providers.fetch if self.providers else None,
+            auth_route=self.runner.auth_route,
+        )
         # Deterministic pre-steps, before any model call.
         know = knowledge.manufacturer_knowledge(
             entry.manufacturer, self.config_dir, self.prompt_options
@@ -377,8 +395,17 @@ class Orchestrator:
         result = self._reclassify(run_id, entry, result)
         if result.prompt_hash:
             self._prompt_hash = result.prompt_hash
+        camera.set(evalens_prompt_hash=self._prompt_hash)
         duration = (
             result.duration_s if result.duration_s is not None else time.monotonic() - started
+        )
+        camera.finish(
+            result.outcome,
+            result.note,
+            cost_usd=result.cost_usd,
+            external_cost_usd=getattr(result, "external_cost_usd", None),
+            turns=result.turns,
+            duration_s=duration,
         )
         lines.append(
             json.dumps(

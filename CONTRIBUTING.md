@@ -61,7 +61,9 @@ matter parses.
 ## Provider API keys
 
 Evalens reads `EXA_API_KEY` and `PARALLEL_API_KEY` from the environment
-and never stores them. The maintainer's copies are in `secrets.yaml`,
+and never stores them. Phoenix tracing additionally reads `ARIZE_API_KEY`,
+`ARIZE_SPACE_ID`, `ARIZE_OTLP_ENDPOINT`, and `ARIZE_PROJECT_NAME` when
+`EVALENS_PHOENIX=1`. The maintainer's copies are in `secrets.yaml`,
 encrypted with SOPS to the admin age recipient named in `.sops.yaml`.
 To run a command with them:
 
@@ -71,8 +73,8 @@ scripts/bin/with-provider-keys uv run evalens --data-dir "$DATA" \
 ```
 
 The wrapper decrypts with `sops` (it needs the age key, in
-`~/.config/sops/age/keys.txt` or `SOPS_AGE_KEY_FILE`), exports only the
-two keys into the command's environment, and writes nothing to disk. A
+`~/.config/sops/age/keys.txt` or `SOPS_AGE_KEY_FILE`), exports only those
+keys into the command's environment, and writes nothing to disk. A
 key already set in the environment wins, so a plain `export` keeps
 working. To change a key, run `sops secrets.yaml`, and commit only the
 encrypted file. Never commit a plaintext key or print one.

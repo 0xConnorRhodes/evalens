@@ -1,7 +1,9 @@
 # SOPS rules for this repo. secrets.yaml at the repo root holds the
-# search and answer-product API keys (EXA_API_KEY, PARALLEL_API_KEY),
-# encrypted to the maintainer's admin age recipient. Only the encrypted
-# file is ever committed. See CONTRIBUTING.md, "Provider API keys".
+# search and answer-product API keys (EXA_API_KEY, PARALLEL_API_KEY)
+# and the Arize AX Phoenix tracing values (ARIZE_API_KEY, ARIZE_SPACE_ID,
+# ARIZE_OTLP_ENDPOINT, ARIZE_PROJECT_NAME), encrypted to the maintainer's
+# admin age recipient. Only the encrypted file is ever committed.
+# See CONTRIBUTING.md, "Provider API keys".
 keys:
   - &admin age18mxvf7ked5lp0srx93tgu0z6g5ecrp48xhks42d5fu083ktvua8sqpua2n
 creation_rules:

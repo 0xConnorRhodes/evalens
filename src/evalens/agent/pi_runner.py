@@ -626,7 +626,13 @@ class PiRunner:
             env.update(
                 tracing.pi_extension_env(
                     {
-                        "mode": "1" if cfg is None else "2",
+                        "mode": "2"
+                        if cfg is not None
+                        and (
+                            "exa" in (cfg.search, cfg.fetch)
+                            or "parallel" in (cfg.search, cfg.fetch)
+                        )
+                        else "1",
                         "runner": "pi",
                         "model": self.model,
                         "manufacturer": task.manufacturer,

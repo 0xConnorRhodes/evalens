@@ -337,10 +337,19 @@ class Orchestrator:
             provider_tools=provider_tools,
         )
         self._provider_tools = provider_tools
+        providers = self.providers
         mode = (
             "3"
             if not getattr(self.runner, "uses_presteps", True)
-            else ("2" if self.providers else "1")
+            else (
+                "2"
+                if providers
+                and (
+                    "exa" in (providers.search, providers.fetch)
+                    or "parallel" in (providers.search, providers.fetch)
+                )
+                else "1"
+            )
         )
         camera = tracing.start_camera(
             run_id,

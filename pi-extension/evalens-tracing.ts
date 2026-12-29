@@ -23,7 +23,9 @@
  * joins the same trace — this extension spans the harness around them.
  */
 
+import { appendFileSync } from "node:fs";
 import { type Span, spansToOtlp, Tracer } from "./otlp.ts";
+const DBG = (m: string) => { try { appendFileSync("/tmp/ext-debug.log", m + "\n"); } catch {} };
 
 interface PiApi {
   on(event: string, handler: (event: any, ctx: any) => Promise<void> | void): void;
@@ -63,19 +65,24 @@ export default function (pi: PiApi) {
     exporting = true;
     const batch = buffered.splice(0);
     try {
+      DBG(`flush: posting ${batch.length} spans to ${config.url}`);
       const response = await fetch(config.url, {
         method: "POST",
         headers: {
-          "content-type": "application/json",
+          "content-type": "application/x-protobuf",
           api_key: config.apiKey,
           space_id: config.spaceId,
         },
-        body: JSON.stringify(spansToOtlp(batch, config.project)),
+        body: spansToOtlp(batch, config.project),
       });
+      DBG(`flush: response ${response.status}`);
       if (!response.ok) {
+        const text = await response.text().catch(() => "");
+        DBG(`flush: error body ${text.slice(0, 300)}`);
         process.stderr.write(`evalens tracing: otlp export ${response.status}\n`);
       }
     } catch (error) {
+      DBG(`flush: threw ${String(error)}`);
       process.stderr.write(`evalens tracing: export failed: ${String(error)}\n`);
     }
     exporting = false;
@@ -100,7 +107,8 @@ export default function (pi: PiApi) {
   });
 
   pi.on("agent_start", async () => {
-    if (interaction) return; // one interaction per agent run
+    if (interaction) return;
+    // one interaction per agent run
     interaction = tracer.start({
       name: "pi.interaction",
       kind: "AGENT",

@@ -177,7 +177,10 @@ class CameraTrace:
             from opentelemetry.trace import Status, StatusCode
 
             self._span.set_status(
-                Status(StatusCode.ERROR if outcome == "failed" else StatusCode.OK, note[:200])
+                Status(
+                    StatusCode.ERROR if outcome == "failed" else StatusCode.OK,
+                    note[:200] if outcome == "failed" else "",
+                )
             )
             self._span.end()
             if self._token is not None:
@@ -243,6 +246,7 @@ def _remote_parent() -> Any:
     host joins the camera's trace from another process), or None when the
     current span already provides a parent."""
     from opentelemetry import trace as otel_trace
+    from opentelemetry.trace.span import TraceFlags
 
     if otel_trace.get_current_span().get_span_context().is_valid:
         return None
@@ -250,8 +254,14 @@ def _remote_parent() -> Any:
     if len(parts) != 4:
         return None
     try:
+        # The flags byte matters: without the sampled flag the SDK's
+        # ParentBased sampler makes every child non-recording and it is
+        # silently never exported.
         parent = otel_trace.SpanContext(
-            trace_id=int(parts[1], 16), span_id=int(parts[2], 16), is_remote=True
+            trace_id=int(parts[1], 16),
+            span_id=int(parts[2], 16),
+            trace_flags=TraceFlags(int(parts[3], 16) & TraceFlags.SAMPLED),
+            is_remote=True,
         )
     except ValueError:
         return None

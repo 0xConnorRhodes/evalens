@@ -141,6 +141,23 @@ their configuration, prompt hashes, external tool call counts, and
 external cost in the database. Research eval JSON includes model cost,
 external cost, total cost, tool call counts, and run configuration.
 
+## Phoenix tracing (Arize AX)
+
+With `EVALENS_PHOENIX=1` and the `ARIZE_API_KEY`, `ARIZE_SPACE_ID`,
+`ARIZE_OTLP_ENDPOINT`, and `ARIZE_PROJECT_NAME` values in the
+environment (the provider-keys wrapper exports them from
+`secrets.yaml`), every research run emits OpenInference spans to Arize
+AX: one agent span per camera, one tool span per tool call, chain
+spans for the answer-product provider call and verification pass, and
+one span per per-field verify. The Claude runner also passes the CLI
+its own OTel environment (content stays redacted), and the Pi runner
+loads `pi-extension/` so the harness's own interaction, model-request,
+and tool spans land in the same trace. With the flag off none of this
+happens: no imports with side effects, no network, no spans.
+`tools/phoenix_annotations.py` posts field-accuracy and verification
+annotations for a traced run; see `pi-extension/README.md` for the
+trace shape and its gaps.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

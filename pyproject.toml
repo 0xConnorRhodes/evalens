@@ -83,8 +83,9 @@ ban-relative-imports = "all"
 "src/evalens/db/**" = ["TID251"]
 "src/evalens/cli/**" = ["T20"]
 "tests/**" = ["S101", "S603", "TID251"]
-# Dev-only scripts (the parity check) print their report and run both tools.
-"tools/**" = ["T20", "S603"]
+# Dev-only scripts (the parity check and the Phoenix annotation poster)
+# print their report and read the evalens database directly.
+"tools/**" = ["T20", "S603", "TID251", "PTH"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]

@@ -23,9 +23,7 @@
  * joins the same trace — this extension spans the harness around them.
  */
 
-import { appendFileSync } from "node:fs";
 import { type Span, spansToOtlp, Tracer } from "./otlp.ts";
-const DBG = (m: string) => { try { appendFileSync("/tmp/ext-debug.log", m + "\n"); } catch {} };
 
 interface PiApi {
   on(event: string, handler: (event: any, ctx: any) => Promise<void> | void): void;
@@ -65,7 +63,6 @@ export default function (pi: PiApi) {
     exporting = true;
     const batch = buffered.splice(0);
     try {
-      DBG(`flush: posting ${batch.length} spans to ${config.url}`);
       const response = await fetch(config.url, {
         method: "POST",
         headers: {
@@ -75,14 +72,13 @@ export default function (pi: PiApi) {
         },
         body: spansToOtlp(batch, config.project),
       });
-      DBG(`flush: response ${response.status}`);
       if (!response.ok) {
         const text = await response.text().catch(() => "");
-        DBG(`flush: error body ${text.slice(0, 300)}`);
-        process.stderr.write(`evalens tracing: otlp export ${response.status}\n`);
+        process.stderr.write(
+          `evalens tracing: otlp export ${response.status} ${text.slice(0, 200)}\n`,
+        );
       }
     } catch (error) {
-      DBG(`flush: threw ${String(error)}`);
       process.stderr.write(`evalens tracing: export failed: ${String(error)}\n`);
     }
     exporting = false;

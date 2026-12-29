@@ -291,13 +291,13 @@ def _origin() -> str:
 
 
 def _headers() -> str:
-    from urllib.parse import quote
-
+    """The OTLP auth headers, raw: the Claude CLI exports header values
+    verbatim (no URL decoding), so encoding here would corrupt them."""
     pairs = [
         ("api_key", os.environ["ARIZE_API_KEY"]),
         ("space_id", os.environ["ARIZE_SPACE_ID"]),
     ]
-    return ",".join(f"{key}={quote(value, safe='')}" for key, value in pairs)
+    return ",".join(f"{key}={value}" for key, value in pairs)
 
 
 def _current_traceparent() -> str | None:
@@ -318,8 +318,8 @@ def claude_telemetry_env(meta: dict[str, Any] | None = None) -> dict[str, str]:
 
     Enables the CLI's own OTel export (traces need the enhanced telemetry
     beta flag) pointed at the same AX ingest, with content redaction left
-    at its default (prompts, responses, and tool content stay out). When
-    a camera span is active, ``TRACEPARENT`` joins the CLI's interaction
+    at its default (prompts, responses, and tool content stay out). With
+    the camera span active, ``TRACEPARENT`` joins the CLI's interaction
     span to evalens's trace. Disabled: an empty dict, so nothing changes.
     """
     if not enabled():
@@ -339,12 +339,16 @@ def claude_telemetry_env(meta: dict[str, Any] | None = None) -> dict[str, str]:
     parent = _current_traceparent()
     if parent:
         env["TRACEPARENT"] = parent
-    if meta:
-        from urllib.parse import quote
+    # Arize AX routes spans to a project by this resource attribute; the
+    # CLI's own resource only carries service.name. Resource attribute
+    # values are URL-escaped per the OTel spec (the CLI decodes them).
+    attrs = {"openinference.project.name": os.environ.get("ARIZE_PROJECT_NAME", "evalens")}
+    attrs.update(meta or {})
+    from urllib.parse import quote
 
-        env["OTEL_RESOURCE_ATTRIBUTES"] = ",".join(
-            f"{key}={quote(str(value), safe='')}" for key, value in meta.items()
-        )
+    env["OTEL_RESOURCE_ATTRIBUTES"] = ",".join(
+        f"{key}={quote(str(value), safe='')}" for key, value in attrs.items()
+    )
     return env
 
 

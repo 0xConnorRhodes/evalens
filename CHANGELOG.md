@@ -5,6 +5,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Phoenix tracing on Arize AX, off by default: with `EVALENS_PHOENIX=1`
+  and the `ARIZE_*` values in the environment (the provider-keys wrapper
+  exports them from `secrets.yaml`), research runs emit OpenInference
+  spans — one agent span per camera, one tool span per tool call, chain
+  spans for the mode 3 provider call and verification pass, and one span
+  per per-field verify — to the `ARIZE_OTLP_ENDPOINT` ingest. Tracing
+  never affects a run's behavior; payloads carry no datasheet text.
+- The Claude runner passes the CLI its own OTel environment (traces need
+  the enhanced telemetry beta flag; content stays redacted) and a
+  `TRACEPARENT`, so the CLI's interaction, model-request, and tool spans
+  land in the same AX project and trace as evalens's spans.
+- `pi-extension/`: a Pi extension that replicates the observed Claude
+  trace shape (interaction, llm_request, tool, tool.execution spans) for
+  Pi runs, loaded by the Pi runner only when tracing is on. See its
+  README.
+
 ### Changed
 
 - The agent loop's write-time evidence check now uses the same matcher

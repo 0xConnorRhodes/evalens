@@ -196,6 +196,7 @@ def test_subprocess_env_and_traceparent(
     traced: InMemorySpanExporter, monkeypatch: pytest.MonkeyPatch
 ) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("ARIZE_OTLP_ENDPOINT", "https://otlp.arize.com/v1")
+    monkeypatch.setenv("ARIZE_PROJECT_NAME", "evalens")
     env = tracing.claude_telemetry_env({"evalens.runner": "claude"})
     assert env["CLAUDE_CODE_ENABLE_TELEMETRY"] == "1"
     assert env["CLAUDE_CODE_ENHANCED_TELEMETRY_BETA"] == "1"
@@ -203,7 +204,10 @@ def test_subprocess_env_and_traceparent(
     assert env["OTEL_EXPORTER_OTLP_ENDPOINT"] == "https://otlp.arize.com"
     assert env["OTEL_EXPORTER_OTLP_HEADERS"].startswith("api_key=")
     assert "TRACEPARENT" not in env  # no ambient span yet
-    assert env["OTEL_RESOURCE_ATTRIBUTES"] == "evalens.runner=claude"
+    assert (
+        env["OTEL_RESOURCE_ATTRIBUTES"]
+        == "openinference.project.name=evalens,evalens.runner=claude"
+    )
     camera = tracing.start_camera(1, 2, "Acme", "C100", runner="pi", mode="1", model_name="m")
     parent = camera.traceparent()
     assert parent is not None and parent.startswith("00-")

@@ -9,25 +9,23 @@ mid-camera failure.
 
 Evidence discipline: every value except ``datasheet`` itself must carry a
 datasheet page number and a short verbatim quote. The service here
-mechanically checks the quote against that page's extracted text
-(whitespace-normalized) and stores the outcome as ``quote_verified``.
+mechanically checks the quote against the cited page's extracted text
+(:func:`evalens.services.answers.find_excerpt`, the same matcher the
+answer-product verification pass uses, falling back to the pages
+immediately before and after when the cited page misses) and stores the
+outcome as ``quote_verified``.
 """
 
-import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from evalens import db
-from evalens.services import cameras, datasheets, fetching
+from evalens.services import answers, cameras, datasheets, fetching
 from evalens.services.cameras import Evidence
 from evalens.services.errors import ServiceError
 
 MAX_PAGE_TEXT = 12000
-
-
-def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip().casefold()
 
 
 class AgentTools:
@@ -253,12 +251,12 @@ class AgentTools:
         if row is None or row[0] is None:
             return False
         try:
-            pages = datasheets.read_pages(self.conn, int(row[0]), [ev.source_page or 0])
+            pages = datasheets.read_pages(self.conn, int(row[0]))
         except ServiceError:
             return False
-        if not pages:
-            return False
-        return _norm(ev.source_quote or "") in _norm(pages[0][1])
+        cited = ev.source_page or 0
+        nearby = [(p, t) for p, t in pages if abs(p - cited) <= 1]
+        return answers.find_excerpt(nearby, [ev.source_quote or ""]) is not None
 
     def finish(self, outcome: str, note: str = "") -> dict[str, Any]:
         if outcome not in ("success", "partial", "failed"):

@@ -198,14 +198,15 @@ def score_answers(
     """Score an answer-product run from its answer record, not the camera.
 
     Every returned value counts, verified or not; the split reports how
-    the verified and unverified values scored, and how many expected
-    fields came back with no value. Returns the scores, the split, and
-    each camera's per-field verification status.
+    the verified, unverified, and unverifiable values scored, and how
+    many expected fields came back with no value. Returns the scores, the
+    split, and each camera's per-field verification status.
     """
     out: list[CameraScore] = []
     split = {
         "verified": {"correct": 0, "total": 0},
         "unverified": {"correct": 0, "total": 0},
+        "unverifiable": {"correct": 0, "total": 0},
         "no_value": {"correct": 0, "total": 0},
     }
     statuses: dict[tuple[str, str], dict[str, str]] = {}
@@ -220,6 +221,8 @@ def score_answers(
             result.fields[name] = ok
             bucket = "no_value" if actual in (None, []) else status_
             if bucket == "pending":
+                bucket = "unverified"
+            if bucket not in split:  # forward compatibility with new statuses
                 bucket = "unverified"
             split[bucket]["total"] += 1
             split[bucket]["correct"] += int(ok)

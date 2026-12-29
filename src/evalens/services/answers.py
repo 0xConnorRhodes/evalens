@@ -8,8 +8,11 @@ the raw response and every returned value with its provenance
 pass as a separate step (:func:`verify`): for each value, fetch the cited
 datasheet through the normal datasheet cache, extract its text page by
 page, and search the pages for the provenance excerpt. Each value ends
-``verified`` (with the page the excerpt was found on) or ``unverified``
-(with a note). Values are kept either way; grading splits the two.
+``verified`` (with the page the excerpt was found on), ``unverified``
+(a document was fetched and searched and the excerpt is not in it), or
+``unverifiable`` (its sources could not be searched at all: every fetch
+failed, or there is no excerpt or no cited source). Values are kept
+either way; grading splits the three.
 
 Only verified values reach the camera record (:func:`apply_verified`), as
 pending agent changes with the page and excerpt as evidence, so the
@@ -19,7 +22,9 @@ not, stays in ``answer_field`` for grading and export.
 
 import json
 import re
+import time
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
@@ -33,9 +38,23 @@ from evalens.services.cameras import Evidence
 from evalens.services.errors import ServiceError
 
 PRODUCTS = ("parallel-task", "exa-agent")
+#: Wait between the first fetch attempt and the one retry the verification
+#: pass makes for a cited URL that failed.
+RETRY_DELAY_S = 2.0
 #: Excerpts shorter than this (after normalization) are too weak to verify.
 MIN_EXCERPT_CHARS = 4
 _ELLIPSIS = re.compile(r"\.{3,}|\u2026")
+_NONALNUM = re.compile(r"[^a-z0-9]+")
+#: Token-window matching: a segment verifies when its tokens all appear
+#: within this many consecutive page tokens (order and spacing ignored).
+TOKEN_WINDOW = 60
+#: Tiers find_excerpt reports, strongest first. The note names the tier
+#: for every tier weaker than exact spacing.
+TIER_NOTES = {
+    "ignoring_whitespace": "matched ignoring whitespace",
+    "ignoring_punctuation": "matched ignoring punctuation",
+    "token_window": "matched by token window",
+}
 _TRANSLATE = str.maketrans(
     {
         "\u2010": "-",
@@ -67,7 +86,7 @@ class AnswerValue:
 @dataclass(frozen=True, slots=True)
 class FieldVerification:
     field: str
-    status: str  # 'verified' or 'unverified'
+    status: str  # 'verified', 'unverified', or 'unverifiable'
     url: str | None = None
     datasheet_id: int | None = None
     page: int | None = None
@@ -247,6 +266,37 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
+def _loose(text: str) -> str:
+    """Punctuation-insensitive form: non-alphanumeric runs become single spaces."""
+    text = unicodedata.normalize("NFKC", text).translate(_TRANSLATE).casefold()
+    return _NONALNUM.sub(" ", text).strip()
+
+
+def _tokens(text: str) -> list[str]:
+    return _loose(text).split()
+
+
+def _window_hit(page_tokens: Sequence[str], needed: Mapping[str, int]) -> bool:
+    """Whether every needed token (with its multiplicity) fits in one window."""
+    missing = len(needed)
+    have: dict[str, int] = {}
+    for i, tok in enumerate(page_tokens):
+        if tok in needed:
+            count = have.get(tok, 0) + 1
+            have[tok] = count
+            if count == needed[tok]:
+                missing -= 1
+                if missing == 0:
+                    return True
+        if i >= TOKEN_WINDOW:
+            old = page_tokens[i - TOKEN_WINDOW]
+            if old in needed:
+                have[old] -= 1
+                if have[old] == needed[old] - 1:
+                    missing += 1
+    return False
+
+
 _MARKDOWN = re.compile(r"\*\*|__|(?m:^\s*#+\s+)|(?<!\w)_(?=\S)|(?<=\S)_(?!\w)")
 
 
@@ -259,29 +309,47 @@ def _segments(excerpt: str) -> list[str]:
 
 def find_excerpt(
     pages: Sequence[tuple[int, str]], excerpts: Sequence[str]
-) -> tuple[int, str, bool] | None:
-    """The first page holding an excerpt: ``(page, excerpt, exact_spacing)``.
+) -> tuple[int, str, str] | None:
+    """The first page holding an excerpt: ``(page, excerpt, tier)``.
 
     Text is NFKC- and whitespace-normalized and case-folded on both sides.
     An excerpt with ellipses verifies when every segment of at least
-    :data:`MIN_EXCERPT_CHARS` characters is on the same page. When no
-    page matches with spacing intact, a second pass ignores whitespace
-    entirely (PDF text extraction often drops or adds spaces); such a hit
-    reports ``exact_spacing`` False.
+    :data:`MIN_EXCERPT_CHARS` characters is on the same page. When the
+    stronger tiers miss, weaker ones run in order and the hit reports its
+    tier: ``exact_spacing``, then whitespace-free (PDF text extraction
+    often drops or adds spaces), then punctuation-insensitive (grounding
+    excerpts often carry markdown-style pipes, symbols, or trademark
+    signs the extracted PDF text lacks), and finally a token window: on
+    a single page, a window of :data:`TOKEN_WINDOW` consecutive tokens
+    holding every token of every segment (table extraction can interleave
+    the cells an excerpt splices together, so the tokens are all there but
+    never contiguous).
     """
     normed = [(p, _norm(t)) for p, t in pages]
     squashed = [(p, t.replace(" ", "")) for p, t in normed]
+    loose = [(p, _loose(t)) for p, t in pages]
+    windowed = [(p, _tokens(t)) for p, t in pages]
     candidates = [(e, _segments(e)) for e in excerpts if e and e.strip()]
     candidates = [(e, segs) for e, segs in candidates if segs]
     for excerpt, segs in candidates:
         for page, text in normed:
             if all(s in text for s in segs):
-                return page, excerpt, True
+                return page, excerpt, "exact_spacing"
     for excerpt, segs in candidates:
         tight = [s.replace(" ", "") for s in segs]
         for page, text in squashed:
             if all(s in text for s in tight):
-                return page, excerpt, False
+                return page, excerpt, "ignoring_whitespace"
+    for excerpt, segs in candidates:
+        soft = [_loose(s) for s in segs]
+        for page, text in loose:
+            if all(s in text for s in soft):
+                return page, excerpt, "ignoring_punctuation"
+    for excerpt, segs in candidates:
+        wanted = [Counter(_tokens(s)) for s in segs]
+        for page, tokens in windowed:
+            if all(_window_hit(tokens, need) for need in wanted):
+                return page, excerpt, "token_window"
     return None
 
 
@@ -322,39 +390,46 @@ def verify(
     """The verification pass over one camera's stored answer values.
 
     For each pending value: try its cited URLs (then the product's
-    ``datasheet_url``) in order, fetch each through the datasheet cache,
-    and search every page for the value's excerpts (the product's quote
-    plus any citation excerpts). The first hit verifies the value with
-    that page. A value with no value, no excerpt, no fetchable PDF among
-    its sources, or no excerpt on any page ends unverified with a note.
+    ``datasheet_url``) in order, fetch each through the datasheet cache
+    (a failed URL is retried once after a short delay), and search every
+    page for the value's excerpts (the product's quote plus any citation
+    excerpts). The first hit verifies the value with that page and a note
+    naming the matching tier when it is weaker than exact spacing. A value
+    with no value, no excerpt, no fetchable PDF among its sources, or no
+    excerpt on any page ends ``unverified`` or ``unverifiable`` with a
+    note: ``unverifiable`` when no source could be searched at all (no
+    excerpt, no cited source, or every fetch failed), ``unverified`` when
+    a document was fetched and searched and the excerpt is not in it.
     """
     log = record or (lambda name, args, result: None)
     report = VerifyReport()
     cache: dict[str, int | str] = {}  # url -> datasheet id, or the error text
 
-    def fetch(url: str) -> int | str:
-        if url in cache:
-            return cache[url]
+    def attempt(url: str) -> tuple[int, int] | str:
+        """(datasheet id, page count), or the failure text."""
         try:
             outcome = datasheets.fetch_and_cache(conn, url, manufacturer, fetcher, datasheets_dir)
         except (ServiceError, fetching.FetchError) as exc:
-            msg = getattr(exc, "message", None) or str(exc)
-            cache[url] = msg
-            report.fetched[url] = msg
-            log("verify_fetch", {"url": url}, {"error": msg})
-            return msg
+            return getattr(exc, "message", None) or str(exc)
         if outcome.scanned:
-            cache[url] = "scanned PDF with no text layer"
+            return "scanned PDF with no text layer"
+        return outcome.datasheet.id, outcome.datasheet.page_count or 0
+
+    def fetch(url: str) -> int | str:
+        if url in cache:
+            return cache[url]
+        got = attempt(url)
+        if isinstance(got, str):  # one retry: some failures (timeouts, 403s) are transient
+            time.sleep(RETRY_DELAY_S)
+            got = attempt(url)
+        if isinstance(got, tuple):
+            cache[url] = got[0]
+            report.fetched[url] = "ok"
+            log("verify_fetch", {"url": url}, {"datasheet_id": got[0], "pages": got[1]})
         else:
-            cache[url] = outcome.datasheet.id
-        report.fetched[url] = "ok" if isinstance(cache[url], int) else str(cache[url])
-        log(
-            "verify_fetch",
-            {"url": url},
-            {"datasheet_id": outcome.datasheet.id, "pages": outcome.datasheet.page_count}
-            if isinstance(cache[url], int)
-            else {"error": cache[url]},
-        )
+            cache[url] = got
+            report.fetched[url] = got
+            log("verify_fetch", {"url": url}, {"error": got})
         return cache[url]
 
     rows = conn.execute(
@@ -407,20 +482,22 @@ def _verify_one(
     conn: db.Connection,
 ) -> FieldVerification:
     if not excerpts:
-        return FieldVerification(name, "unverified", note="no provenance excerpt to search for")
+        return FieldVerification(name, "unverifiable", note="no provenance excerpt to search for")
     if not urls:
-        return FieldVerification(name, "unverified", note="no cited source")
+        return FieldVerification(name, "unverifiable", note="no cited source")
     problems: list[str] = []
+    searched = False  # some cited document was fetched and searched
     for url in urls:
         got = fetch(url)
         if isinstance(got, str):
             problems.append(f"{url}: {got}")
             continue
+        searched = True
         hit = find_excerpt(datasheets.read_pages(conn, got), excerpts)
         if hit is None:
             problems.append(f"{url}: excerpt not found on any page")
             continue
-        page, excerpt, exact = hit
+        page, excerpt, tier = hit
         return FieldVerification(
             name,
             "verified",
@@ -428,8 +505,10 @@ def _verify_one(
             datasheet_id=got,
             page=page,
             excerpt=excerpt,
-            note=None if exact else "matched ignoring whitespace",
+            note=TIER_NOTES.get(tier),
         )
+    if not searched:
+        return FieldVerification(name, "unverifiable", note="; ".join(problems)[:2000])
     return FieldVerification(name, "unverified", note="; ".join(problems)[:2000])
 
 

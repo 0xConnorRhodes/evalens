@@ -80,11 +80,7 @@ def client(web):
 
 def test_multi_line_quote(tmp_path):
     path = tmp_path / "sheet.pdf"
-    path.write_bytes(
-        make_pdf(["Sensor 1/2.8 inch CMOS\nMax resolution 1920 x 1080"])
-    )
-    rects = pdfview.find_quote_rects(
-        path, 1, "1/2.8 inch CMOS Max resolution 1920 x 1080"
-    )
+    path.write_bytes(make_pdf(["Sensor 1/2.8 inch CMOS\nMax resolution 1920 x 1080"]))
+    rects = pdfview.find_quote_rects(path, 1, "1/2.8 inch CMOS Max resolution 1920 x 1080")
     assert len(rects) == 2
     assert rects[0].y < rects[1].y

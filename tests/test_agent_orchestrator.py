@@ -79,6 +79,32 @@ def test_unverifiable_quote_is_recorded_not_hidden(conn, tmp_path: Path, cam: in
     assert change.quote_verified is False
 
 
+def test_quote_on_adjacent_page_verifies(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    # The quote sits on page 2; the model cited page 1. The check searches
+    # the cited page and its neighbours before calling the quote unverified.
+    off = (
+        "set_fields",
+        {"values": {"resolution_mp": {"value": 8, "page": 1, "quote": "Resolution 8 MP"}}},
+    )
+    runner = FakeRunner({cam: [FETCH, off, FINISH_OK]})
+    run_orchestrator(conn, tmp_path, runner)
+    change = next(c for c in review.changes(conn, cam) if c.field == "resolution_mp")
+    assert change.quote_verified is True
+
+
+def test_quote_with_grounding_punctuation_verifies(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
+    # The same matcher as the answer-product pass: punctuation the PDF
+    # text lacks (a markdown-style pipe) no longer fails the quote.
+    quoted = (
+        "set_fields",
+        {"values": {"resolution_mp": {"value": 8, "page": 2, "quote": "Resolution | 8 MP"}}},
+    )
+    runner = FakeRunner({cam: [FETCH, quoted, FINISH_OK]})
+    run_orchestrator(conn, tmp_path, runner)
+    change = next(c for c in review.changes(conn, cam) if c.field == "resolution_mp")
+    assert change.quote_verified is True
+
+
 def test_set_fields_without_datasheet_is_refused(conn, tmp_path: Path, cam: int) -> None:  # type: ignore[no-untyped-def]
     runner = FakeRunner({cam: [SET_RES, ("finish", {"outcome": "failed", "note": "no sheet"})]})
     summary = run_orchestrator(conn, tmp_path, runner)

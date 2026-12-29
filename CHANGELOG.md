@@ -5,6 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The agent loop's write-time evidence check now uses the same matcher
+  as the answer-product verification pass, and when the quoted page
+  misses it also searches the pages immediately before and after
+  before storing ``quote_verified`` false.
+
 ### Added
 
 - Answer-product research runs. `research run` and `research eval`
@@ -18,14 +25,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   prompt's evidence standard. Migration 0014 stores each raw response
   and every returned value with its provenance, and marks the run
   with research_run.answer_product. A separate verification pass
-  fetches each cited datasheet and searches its pages for the
-  provenance excerpt, recording each value as verified (with the
-  page) or unverified (with a note). Only verified values reach the
-  camera as pending changes. `research answers [RUN]` shows a run's
+  fetches each cited datasheet (one retry after a short delay for a
+  failed fetch) and searches its pages for the provenance excerpt
+  with tiered matching — exact spacing, whitespace-free,
+  punctuation-insensitive, then a token window — recording each value
+  as verified (with the page and the matching tier in the note),
+  unverified (a document was fetched and searched and the excerpt is
+  not in it), or unverifiable (no cited source could be searched at
+  all: no excerpt, no citation, or every fetch failed). Only verified
+  values reach the camera as pending changes.
+  `research answers [RUN]` shows a run's
   values, provenance and verification; `--responses` adds the raw
   provider requests and responses. `research eval` scores answer
-  runs from the answer record and reports the verified and
-  unverified split.
+  runs from the answer record and reports the verified, unverified,
+  unverifiable and no-value split. Migration 0015 widens the
+  answer_field verification check to fit.
 - The provider API keys are kept SOPS-encrypted in `secrets.yaml`,
   and `scripts/bin/with-provider-keys COMMAND...` runs one command
   with them decrypted into its environment. Keys exported in the

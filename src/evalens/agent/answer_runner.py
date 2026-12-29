@@ -145,7 +145,13 @@ def _outcome(written: set[str], requested: set[str]) -> str:
 
 def summarize(rows: list[answers.AnswerRow]) -> Mapping[str, int]:
     """Counts by verification status (for CLI output)."""
-    out: dict[str, int] = {"verified": 0, "unverified": 0, "pending": 0, "no_value": 0}
+    out: dict[str, int] = {
+        "verified": 0,
+        "unverified": 0,
+        "unverifiable": 0,
+        "pending": 0,
+        "no_value": 0,
+    }
     for r in rows:
         if r.value is None:
             out["no_value"] += 1

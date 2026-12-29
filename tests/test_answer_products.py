@@ -278,15 +278,51 @@ def test_find_excerpt_handles_ellipses_spacing_and_unicode() -> None:
     assert answers.find_excerpt(pages, ["resolution: 2688x1520"]) == (
         2,
         "resolution: 2688x1520",
-        True,
+        "exact_spacing",
     )
     assert answers.find_excerpt(pages, ["Resolution: 2688x1520 ... 30 fps"])[0] == 2  # type: ignore[index]
     assert answers.find_excerpt(pages, ["**Frame rate** 30 fps"])[0] == 2  # type: ignore[index]
     assert answers.find_excerpt(pages, ["## Resolution: _2688x1520_"])[0] == 2  # type: ignore[index]
     hit = answers.find_excerpt(pages, ["Frame rate30fps"])
-    assert hit is not None and hit[2] is False  # matched ignoring whitespace
+    assert hit is not None and hit[2] == "ignoring_whitespace"
     assert answers.find_excerpt(pages, ["Resolution 12 MP"]) is None
     assert answers.find_excerpt(pages, ["fps"]) is None  # too short to count
+
+
+def test_find_excerpt_reports_punctuation_tier() -> None:
+    """Real mode 3 failure shapes: grounding markdown the PDF text lacks."""
+    # Pipe-separated label/value, and the ONVIF line with its registered sign.
+    pages = [
+        (3, 'Image Sensor 1/2.8" Progressive CMOS'),
+        (4, "ONVIF Profile G / M / S / T"),
+    ]
+    hit = answers.find_excerpt(pages, ['Image Sensor | 1/2.8" Progressive CMOS'])
+    assert hit == (3, 'Image Sensor | 1/2.8" Progressive CMOS', "ignoring_punctuation")
+    hit = answers.find_excerpt(pages, ["ONVIF\u00ae Profile | G / M / S / T"])
+    assert hit is not None and hit[0] == 4 and hit[2] == "ignoring_punctuation"
+    # A punctuation-only difference hits a tier weaker than whitespace-free.
+    pages = [(7, "Dimensions W x H x D 146 x 84.5 mm")]
+    hit = answers.find_excerpt(pages, ["Dimensions (W x H x D) 146 x 84.5 mm"])
+    assert hit is not None and hit[2] == "ignoring_punctuation"
+    # A truly absent token still fails every tier.
+    assert answers.find_excerpt(pages, ["Dimensions (W x H x D) 210 x 84.5 mm"]) is None
+
+
+def test_find_excerpt_token_window_tier() -> None:
+    """Table interleaving: every excerpt token is on the page, never contiguous."""
+    pages = [
+        (
+            5,
+            "Lens Image Size Total Per Sensor 10240 H x 1920 V"
+            " Lens Image Size Total Per Sensor 2560 H x 1920 V",
+        )
+    ]
+    excerpt = "Total Per Sensor 10240 H x 1920 V 2560 H x 1920 V"
+    hit = answers.find_excerpt(pages, [excerpt])
+    assert hit == (5, excerpt, "token_window")
+    # One missing token: no window can match.
+    missing = "Total Per Sensor 10240 H x 1920 V 4096 H x 1920 V"
+    assert answers.find_excerpt(pages, [missing]) is None
 
 
 @pytest.fixture
@@ -369,6 +405,59 @@ def test_full_run_stores_verifies_and_writes_only_verified_values(
     assert change.quote_verified is True and change.source_page == 2
     # The unverified field stays queued for research.
     assert [e.fields for e in research.queue(conn)] == [["onvif_profiles"]]
+
+
+def test_unsearchable_sources_end_unverifiable(conn: sqlite3.Connection) -> None:
+    """A fetch failure (or missing excerpt/citation) is not excerpt-not-found."""
+
+    def fail(url: str) -> int | str:
+        return "fetch failed: HTTP 403"
+
+    got = answers._verify_one(
+        "onvif_profiles", ["Profiles G and S"], ["https://x/d.pdf"], fail, conn
+    )
+    assert got.status == "unverifiable" and "HTTP 403" in (got.note or "")
+    got = answers._verify_one("onvif_profiles", [], ["https://x/d.pdf"], fail, conn)
+    assert got.status == "unverifiable" and got.note == "no provenance excerpt to search for"
+    got = answers._verify_one("onvif_profiles", ["Profiles G and S"], [], fail, conn)
+    assert got.status == "unverifiable" and got.note == "no cited source"
+
+
+def test_fetch_failure_is_unverifiable_not_unverified(
+    conn: sqlite3.Connection, tmp_path: Path, cam: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every source of every field is PAGE_URL, which fetches as HTML, not a
+    # PDF: nothing is searchable, so nothing can be called unverified.
+    sleeps: list[float] = []
+    monkeypatch.setattr(answers.time, "sleep", sleeps.append)
+    content = dict(GOOD_CONTENT)
+    content["datasheet_url"] = PAGE_URL
+    summary = run_answer(conn, tmp_path, parallel_http(content))
+    rows = {r.field: r for r in answers.rows(conn, summary.run_id)}
+    assert rows["onvif_status"].verification == "unverifiable"
+    assert rows["resolution_mp"].verification == "unverifiable"
+    assert all(r.verification != "unverified" for r in rows.values())
+    assert "not a PDF" in (rows["resolution_mp"].verification_note or "")
+    # The failing URL was retried once, after the delay.
+    assert sleeps == [answers.RETRY_DELAY_S]
+    # Nothing verified, so nothing reached the camera.
+    assert [e.fields for e in research.queue(conn)] == [sorted(FIELDS)]
+
+
+def test_eval_scoring_buckets_unverifiable(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cams = [evalset.EvalCamera("Acme", "C100", {"resolution_mp": 4.0})]
+    ids = evalset.seed_and_flag(conn, cams)
+    content = {
+        "datasheet_url": PAGE_URL,  # fetches as HTML: the run is unverifiable
+        "resolution_mp": {"value": 4.1, "quote": "resolution 2688 x 1520 (4 MP)"},
+    }
+    summary = run_answer(conn, tmp_path, parallel_http(content), camera_ids=ids)
+    scores, split, statuses = evalset.score_answers(conn, cams, summary.run_id)
+    assert scores[0].correct == 1 and scores[0].total == 1
+    assert split["unverifiable"] == {"correct": 1, "total": 1}
+    assert statuses[("Acme", "C100")]["resolution_mp"] == "unverifiable"
 
 
 def test_failed_provider_run_records_the_response_and_fails_the_camera(

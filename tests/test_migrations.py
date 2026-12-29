@@ -141,10 +141,11 @@ def test_v0_database_with_content_is_backed_up(tmp_path: Path) -> None:
 
 def test_data_survives_migration_and_backup_holds_old_state(tmp_path: Path) -> None:
     path = tmp_path / "evalens.db"
-    # Build at head-5: migration 0010 adds camera.latest, 0011 (M4) rebuilds
+    # Build at head-6: migration 0010 adds camera.latest, 0011 (M4) rebuilds
     # research_run, 0012 (M5) adds verkada_sync, 0013 adds run telemetry,
-    # 0014 adds answer-product records; backup must hold pre-0010 state.
-    conn = _open(path, ALL[:-5])
+    # 0014 adds answer-product records, 0015 widens the verification check;
+    # backup must hold pre-0010 state.
+    conn = _open(path, ALL[:-6])
     conn.execute("INSERT INTO manufacturer (name, kind) VALUES ('Acme', 'third_party')")
     conn.execute("INSERT INTO camera (manufacturer_id, model, model_key) VALUES (1, 'M1', 'm1')")
     conn.close()

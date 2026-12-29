@@ -602,7 +602,13 @@ def answers_cmd(
         raw = answers.responses(conn, run_id) if responses else None
     if raw is not None and camera_id is not None:
         raw = [r for r in raw if r["camera_id"] == camera_id]
-    summary: dict[str, int] = {"verified": 0, "unverified": 0, "pending": 0, "no_value": 0}
+    summary: dict[str, int] = {
+        "verified": 0,
+        "unverified": 0,
+        "unverifiable": 0,
+        "pending": 0,
+        "no_value": 0,
+    }
     for r in found:
         key = "no_value" if r.value is None else r.verification
         summary[key] = summary.get(key, 0) + 1

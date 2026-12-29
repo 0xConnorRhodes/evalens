@@ -42,18 +42,14 @@ def test_spec_unknown_lists_allowed() -> None:
 def test_menu_selection_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
     _tty(monkeypatch, True)
     seen = _fzf(monkeypatch, "rtsp\tRTSP\nvarifocal\tVarifocal\n")
-    chosen = spec_select.resolve_spec(
-        None, defaults=["rtsp"], as_json=False, command="import"
-    )
+    chosen = spec_select.resolve_spec(None, defaults=["rtsp"], as_json=False, command="import")
     assert chosen == ["rtsp", "varifocal"]
     assert "--multi" in seen["argv"]
     assert "rtsp\tRTSP (suggested)" in seen["input"]
 
 
 @pytest.mark.parametrize("stdout,code", [("", 0), ("", 130), ("", 1)])
-def test_menu_empty_or_esc_aborts(
-    monkeypatch: pytest.MonkeyPatch, stdout: str, code: int
-) -> None:
+def test_menu_empty_or_esc_aborts(monkeypatch: pytest.MonkeyPatch, stdout: str, code: int) -> None:
     _tty(monkeypatch, True)
     _fzf(monkeypatch, stdout, code)
     with pytest.raises(UsageError, match=r"aborted|no fields"):
@@ -68,9 +64,7 @@ def test_fzf_missing(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("as_json", [False, True])
-def test_non_tty_missing_spec_errors(
-    monkeypatch: pytest.MonkeyPatch, as_json: bool
-) -> None:
+def test_non_tty_missing_spec_errors(monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
     _tty(monkeypatch, False)
     with pytest.raises(UsageError, match="needs --spec"):
         spec_select.resolve_spec(None, defaults=["rtsp"], as_json=as_json, command="import")
@@ -78,9 +72,9 @@ def test_non_tty_missing_spec_errors(
 
 def test_explicit_spec_never_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
     _tty(monkeypatch, False)
-    assert spec_select.resolve_spec(
-        ["rtsp"], defaults=[], as_json=False, command="import"
-    ) == ["rtsp"]
+    assert spec_select.resolve_spec(["rtsp"], defaults=[], as_json=False, command="import") == [
+        "rtsp"
+    ]
 
 
 def test_confirmation_yes_and_no(monkeypatch: pytest.MonkeyPatch) -> None:
